@@ -10,9 +10,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.material3.MaterialTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -26,15 +26,6 @@ class MainActivity : ComponentActivity() {
                     if (currentEvent != null) {
                         BackHandler { viewModel.closeGame() }
                     }
-
-                    ScoreboardScreen(
-                        events = viewModel.events,
-                        isLoading = viewModel.isScoreboardLoading,
-                        statusMessage = viewModel.scoreboardMessage,
-                        lastUpdatedMillis = viewModel.lastUpdatedMillis,
-                        onRefresh = { viewModel.fetchScoreboard() },
-                        onGameClick = { selected -> viewModel.openGame(selected) }
-                    )
 
                     AnimatedContent(
                         targetState = currentEvent,
@@ -54,16 +45,27 @@ class MainActivity : ComponentActivity() {
                         label = "screen_transition"
                     ) { event ->
                         if (event != null) {
+                            val competitors = event.competitions.firstOrNull()?.competitors.orEmpty()
+                            val awayTeamId = competitors.find { it.homeAway == "away" }?.team?.id.orEmpty()
+                            val homeTeamId = competitors.find { it.homeAway == "home" }?.team?.id.orEmpty()
+
                             PlayerInfoScreen(
                                 gameTitle = event.shortName.ifEmpty { event.name },
+                                awayTeamId = awayTeamId,
+                                homeTeamId = homeTeamId,
                                 teamPlayers = viewModel.teamPlayers,
                                 isLoading = viewModel.isPlayerLoading,
+                                lastUpdatedMillis = viewModel.playerLastUpdatedMillis,
+                                onRefresh = { viewModel.refreshPlayerInfo() },
                                 onBack = { viewModel.closeGame() }
                             )
                         } else {
                             ScoreboardScreen(
                                 events = viewModel.events,
                                 isLoading = viewModel.isScoreboardLoading,
+                                statusMessage = viewModel.scoreboardMessage,
+                                lastUpdatedMillis = viewModel.lastUpdatedMillis,
+                                onRefresh = { viewModel.fetchScoreboard() },
                                 onGameClick = { selected -> viewModel.openGame(selected) }
                             )
                         }

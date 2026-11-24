@@ -32,6 +32,9 @@ class BasketbolViewModel : ViewModel() {
     var isPlayerLoading by mutableStateOf(false)
         private set
 
+    var playerLastUpdatedMillis by mutableStateOf<Long?>(null)
+        private set
+
     init {
         startLiveScorePolling()
     }
@@ -71,12 +74,19 @@ class BasketbolViewModel : ViewModel() {
     fun openGame(event: NbaEvent) {
         selectedEvent = event
         teamPlayers = emptyList()
+        playerLastUpdatedMillis = null
         fetchPlayerInfo(event.id)
+    }
+
+    fun refreshPlayerInfo() {
+        val currentId = selectedEvent?.id ?: return
+        fetchPlayerInfo(currentId)
     }
 
     fun closeGame() {
         selectedEvent = null
         teamPlayers = emptyList()
+        playerLastUpdatedMillis = null
     }
 
     private fun fetchPlayerInfo(eventId: String) {
@@ -85,6 +95,7 @@ class BasketbolViewModel : ViewModel() {
             try {
                 val response = RetrofitClient.api.getGameSummary(eventId)
                 teamPlayers = response.boxscore?.players.orEmpty()
+                playerLastUpdatedMillis = System.currentTimeMillis()
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {

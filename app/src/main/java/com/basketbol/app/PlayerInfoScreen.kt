@@ -2,8 +2,11 @@ package com.basketbol.app
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,23 +30,76 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+
+enum class PlayerTeamFilter(val label: String) {
+    ALL("All"),
+    AWAY("Away"),
+    HOME("Home")
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerInfoScreen(
     gameTitle: String,
+    awayTeamId: String = "",
+    homeTeamId: String = "",
     teamPlayers: List<TeamPlayerStats>,
     isLoading: Boolean,
+    lastUpdatedMillis: Long? = null,
+    onRefresh: () -> Unit = {},
     onBack: () -> Unit
 ) {
+    var selectedFilter by remember { mutableStateOf(PlayerTeamFilter.ALL) }
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(lastUpdatedMillis) {
+        while (lastUpdatedMillis != null) {
+            nowMillis = System.currentTimeMillis()
+            delay(5_000L)
+        }
+    }
+
+    val filteredTeams = remember(teamPlayers, selectedFilter, awayTeamId, homeTeamId) {
+        when (selectedFilter) {
+            PlayerTeamFilter.ALL -> teamPlayers
+            PlayerTeamFilter.AWAY -> teamPlayers.filterIndexed { index, group ->
+                when {
+                    awayTeamId.isNotEmpty() && group.team.id.isNotEmpty() -> group.team.id == awayTeamId
+                    else -> index == 0
+                }
+            }
+            PlayerTeamFilter.HOME -> teamPlayers.filterIndexed { index, group ->
+                when {
+                    homeTeamId.isNotEmpty() && group.team.id.isNotEmpty() -> group.team.id == homeTeamId
+                    else -> index == 1
+                }
+            }
+        }
+    }
+
+    var isRefreshPressed by remember { mutableStateOf(false) }
+    val refreshScale by animateFloatAsState(
+        targetValue = if (isRefreshPressed) 0.97f else 1f,
+        animationSpec = tween(durationMillis = 100, easing = FastOutSlowInEasing),
+        label = "player_refresh_press_scale"
+    )
+
+    val lastUpdatedText = lastUpdatedMillis?.let { updatedAt ->
+        val elapsedSec = ((nowMillis - updatedAt) / 1000L).coerceAtLeast(0L)
+        if (elapsedSec < 5L) "Updated just now" else "Updated ${elapsedSec}s ago"
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -69,45 +125,146 @@ fun PlayerInfoScreen(
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
+                },
+                actions = {
+                    Text(
+                        text = "Refresh",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(end = 16.dp)
+                            .graphicsLayer {
+                                scaleX = refreshScale
+                                scaleY = refreshScale
+                            }
+                            .pointerInput(Unit) {
+                                detectTapGestures(
+                                    onPress = {
+                                        isRefreshPressed = true
+                                        val released = tryAwaitRelease()
+                                        isRefreshPressed = false
+                                        if (released) {
+                                            onRefresh()
+                                        }
+                                    }
+                                )
+                            }
+                            .padding(horizontal = 4.dp, vertical = 6.dp)
+                    )
                 }
             )
         }
     ) { padding ->
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            if (isLoading && teamPlayers.isEmpty()) {
-                CircularProgressIndicator(
-                    modifier = Modifier.align(Alignment.Center),
-                    color = MaterialTheme.colorScheme.primary
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PlayerTeamFilter.entries.forEach { filter ->
+                    val isSelected = selectedFilter == filter
+                    val labelColor by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+                        label = "player_team_filter_color"
+                    )
+
+                    Text(
+                        text = filter.label,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+                        color = labelColor,
+                        modifier = Modifier
+                            .clickable { selectedFilter = filter }
+                            .padding(vertical = 4.dp)
+                    )
+                }
+            }
+
+            if (lastUpdatedText != null) {
+                Text(
+                    text = lastUpdatedText,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Normal,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
                 )
-            } else {
-                LazyColumn(
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    teamPlayers.forEach { teamGroup ->
-                        item {
-                            Text(
-                                text = teamGroup.team.displayName,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onBackground,
-                                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
-                            )
-                        }
+            }
 
-                        val statGroup = teamGroup.statistics.firstOrNull()
-                        val statNames = statGroup?.names.orEmpty()
-                        val athletes = statGroup?.athletes.orEmpty()
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .weight(1f)
+            ) {
+                if (isLoading && teamPlayers.isEmpty()) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.align(Alignment.Center),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                } else if (filteredTeams.isEmpty()) {
+                    Text(
+                        text = "Player stats not available yet",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Normal,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(24.dp)
+                    )
+                } else {
+                    LazyColumn(
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        filteredTeams.forEachIndexed { index, teamGroup ->
+                            val sideLabel = when {
+                                awayTeamId.isNotEmpty() && teamGroup.team.id == awayTeamId -> "Away"
+                                homeTeamId.isNotEmpty() && teamGroup.team.id == homeTeamId -> "Home"
+                                index == 0 -> "Away"
+                                index == 1 -> "Home"
+                                else -> ""
+                            }
 
-                        items(athletes, key = { it.athlete.id }) { athleteStat ->
-                            PlayerStatCard(
-                                athleteStat = athleteStat,
-                                statNames = statNames
-                            )
+                            item(key = "header_${teamGroup.team.id.ifEmpty { index.toString() }}") {
+                                Column(modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)) {
+                                    Text(
+                                        text = teamGroup.team.displayName,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onBackground
+                                    )
+                                    if (sideLabel.isNotEmpty()) {
+                                        Text(
+                                            text = sideLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Normal,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+
+                            val statGroup = teamGroup.statistics.firstOrNull()
+                            val statNames = statGroup?.names.orEmpty()
+                            val athletes = statGroup?.athletes.orEmpty()
+
+                            items(athletes, key = { "${teamGroup.team.id}_${it.athlete.id}" }) { athleteStat ->
+                                PlayerStatCard(
+                                    athleteStat = athleteStat,
+                                    statNames = statNames
+                                )
+                            }
                         }
                     }
                 }
