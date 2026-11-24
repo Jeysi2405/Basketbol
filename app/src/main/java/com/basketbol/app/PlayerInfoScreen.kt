@@ -2,6 +2,7 @@ package com.basketbol.app
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -39,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
@@ -46,6 +48,12 @@ enum class PlayerTeamFilter(val label: String) {
     ALL("All"),
     AWAY("Away"),
     HOME("Home")
+}
+
+enum class PlayerRoleFilter(val label: String) {
+    ALL("All"),
+    STARTERS("Starters"),
+    BENCH("Bench")
 }
 
 enum class StatFocus(val label: String, val statKey: String?) {
@@ -67,8 +75,10 @@ fun PlayerInfoScreen(
     onRefresh: () -> Unit = {},
     onBack: () -> Unit
 ) {
-    var selectedFilter by remember { mutableStateOf(PlayerTeamFilter.ALL) }
+    var selectedTeamFilter by remember { mutableStateOf(PlayerTeamFilter.ALL) }
+    var selectedRoleFilter by remember { mutableStateOf(PlayerRoleFilter.ALL) }
     var selectedStatFocus by remember { mutableStateOf(StatFocus.ALL) }
+    var isCompact by remember { mutableStateOf(false) }
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     LaunchedEffect(lastUpdatedMillis) {
@@ -78,8 +88,8 @@ fun PlayerInfoScreen(
         }
     }
 
-    val filteredTeams = remember(teamPlayers, selectedFilter, awayTeamId, homeTeamId) {
-        when (selectedFilter) {
+    val filteredTeams = remember(teamPlayers, selectedTeamFilter, awayTeamId, homeTeamId) {
+        when (selectedTeamFilter) {
             PlayerTeamFilter.ALL -> teamPlayers
             PlayerTeamFilter.AWAY -> teamPlayers.filterIndexed { index, group ->
                 when {
@@ -101,6 +111,25 @@ fun PlayerInfoScreen(
         targetValue = if (isRefreshPressed) 0.97f else 1f,
         animationSpec = tween(durationMillis = 100, easing = FastOutSlowInEasing),
         label = "player_refresh_press_scale"
+    )
+
+    var isDensityPressed by remember { mutableStateOf(false) }
+    val densityScale by animateFloatAsState(
+        targetValue = if (isDensityPressed) 0.97f else 1f,
+        animationSpec = tween(durationMillis = 100, easing = FastOutSlowInEasing),
+        label = "player_density_press_scale"
+    )
+
+    val cardPadding by animateDpAsState(
+        targetValue = if (isCompact) 12.dp else 16.dp,
+        animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+        label = "player_card_padding_anim"
+    )
+
+    val listSpacing by animateDpAsState(
+        targetValue = if (isCompact) 8.dp else 12.dp,
+        animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+        label = "player_list_spacing_anim"
     )
 
     val lastUpdatedText = lastUpdatedMillis?.let { updatedAt ->
@@ -173,28 +202,89 @@ fun PlayerInfoScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    PlayerTeamFilter.entries.forEach { filter ->
+                        val isSelected = selectedTeamFilter == filter
+                        val labelColor by animateColorAsState(
+                            targetValue = if (isSelected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+                            label = "player_team_filter_color"
+                        )
+
+                        Text(
+                            text = filter.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+                            color = labelColor,
+                            modifier = Modifier
+                                .clickable { selectedTeamFilter = filter }
+                                .padding(vertical = 4.dp)
+                        )
+                    }
+                }
+
+                Text(
+                    text = if (isCompact) "Compact" else "Standard",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Medium,
+                    color = if (isCompact) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .graphicsLayer {
+                            scaleX = densityScale
+                            scaleY = densityScale
+                        }
+                        .pointerInput(Unit) {
+                            detectTapGestures(
+                                onPress = {
+                                    isDensityPressed = true
+                                    val released = tryAwaitRelease()
+                                    isDensityPressed = false
+                                    if (released) {
+                                        isCompact = !isCompact
+                                    }
+                                }
+                            )
+                        }
+                        .padding(horizontal = 4.dp, vertical = 4.dp)
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                PlayerTeamFilter.entries.forEach { filter ->
-                    val isSelected = selectedFilter == filter
-                    val labelColor by animateColorAsState(
+                PlayerRoleFilter.entries.forEach { roleFilter ->
+                    val isSelected = selectedRoleFilter == roleFilter
+                    val roleColor by animateColorAsState(
                         targetValue = if (isSelected) {
                             MaterialTheme.colorScheme.primary
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
                         animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
-                        label = "player_team_filter_color"
+                        label = "player_role_filter_color"
                     )
 
                     Text(
-                        text = filter.label,
+                        text = roleFilter.label,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
-                        color = labelColor,
+                        color = roleColor,
                         modifier = Modifier
-                            .clickable { selectedFilter = filter }
+                            .clickable { selectedRoleFilter = roleFilter }
                             .padding(vertical = 4.dp)
                     )
                 }
@@ -264,7 +354,7 @@ fun PlayerInfoScreen(
                 } else {
                     LazyColumn(
                         contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(listSpacing)
                     ) {
                         filteredTeams.forEachIndexed { index, teamGroup ->
                             val sideLabel = when {
@@ -277,7 +367,14 @@ fun PlayerInfoScreen(
 
                             val statGroup = teamGroup.statistics.firstOrNull()
                             val statNames = statGroup?.names.orEmpty()
-                            val athletes = statGroup?.athletes.orEmpty()
+                            val athletes = statGroup?.athletes.orEmpty().filter { athleteStat ->
+                                when (selectedRoleFilter) {
+                                    PlayerRoleFilter.ALL -> true
+                                    PlayerRoleFilter.STARTERS -> athleteStat.starter
+                                    PlayerRoleFilter.BENCH -> !athleteStat.starter
+                                }
+                            }
+
                             val playerCountText = if (athletes.size == 1) {
                                 "1 player"
                             } else {
@@ -308,7 +405,8 @@ fun PlayerInfoScreen(
                                 PlayerStatCard(
                                     athleteStat = athleteStat,
                                     statNames = statNames,
-                                    focusedStatKey = selectedStatFocus.statKey
+                                    focusedStatKey = selectedStatFocus.statKey,
+                                    cardPadding = cardPadding
                                 )
                             }
                         }
@@ -323,7 +421,8 @@ fun PlayerInfoScreen(
 fun PlayerStatCard(
     athleteStat: AthleteStat,
     statNames: List<String>,
-    focusedStatKey: String? = null
+    focusedStatKey: String? = null,
+    cardPadding: Dp = 16.dp
 ) {
     fun getStat(label: String): String {
         val index = statNames.indexOf(label)
@@ -351,7 +450,7 @@ fun PlayerStatCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(cardPadding),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
