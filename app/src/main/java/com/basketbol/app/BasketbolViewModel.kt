@@ -17,6 +17,9 @@ class BasketbolViewModel : ViewModel() {
     var isScoreboardLoading by mutableStateOf(false)
         private set
 
+    var scoreboardMessage by mutableStateOf<String?>(null)
+        private set
+
     var selectedEvent by mutableStateOf<NbaEvent?>(null)
         private set
 
@@ -34,7 +37,7 @@ class BasketbolViewModel : ViewModel() {
         viewModelScope.launch {
             while (isActive) {
                 fetchScoreboard()
-                delay(20_000L) // Mag-a-update every 20 seconds
+                delay(20_000L)
             }
         }
     }
@@ -45,8 +48,16 @@ class BasketbolViewModel : ViewModel() {
             try {
                 val response = RetrofitClient.api.getScoreboard()
                 events = response.events
+                scoreboardMessage = if (response.events.isEmpty()) {
+                    "No games available right now"
+                } else {
+                    null
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
+                if (events.isEmpty()) {
+                    scoreboardMessage = "Unable to load live scores right now"
+                }
             } finally {
                 isScoreboardLoading = false
             }

@@ -128,6 +128,11 @@ fun PlayerStatCard(
 
     val jersey = athleteStat.athlete.jersey.ifEmpty { "-" }
     val pos = athleteStat.athlete.position?.abbreviation ?: "-"
+    val metaLine = if (athleteStat.starter) {
+        "#$jersey · $pos · Starter"
+    } else {
+        "#$jersey · $pos"
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -154,14 +159,15 @@ fun PlayerStatCard(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "#$jersey · $pos",
+                    text = metaLine,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Normal,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                StatItem(label = "Min", value = getStat("MIN"))
                 StatItem(label = "Pts", value = getStat("PTS"))
                 StatItem(label = "Reb", value = getStat("REB"))
                 StatItem(label = "Ast", value = getStat("AST"))

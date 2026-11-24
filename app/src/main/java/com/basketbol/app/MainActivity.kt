@@ -27,6 +27,13 @@ class MainActivity : ComponentActivity() {
                         BackHandler { viewModel.closeGame() }
                     }
 
+                    ScoreboardScreen(
+                        events = viewModel.events,
+                        isLoading = viewModel.isScoreboardLoading,
+                        statusMessage = viewModel.scoreboardMessage,
+                        onGameClick = { selected -> viewModel.openGame(selected) }
+                    )
+
                     AnimatedContent(
                         targetState = currentEvent,
                         transitionSpec = {

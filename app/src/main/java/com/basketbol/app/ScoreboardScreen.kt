@@ -46,6 +46,7 @@ import kotlinx.coroutines.delay
 fun ScoreboardScreen(
     events: List<NbaEvent>,
     isLoading: Boolean,
+    statusMessage: String? = null,
     onGameClick: (NbaEvent) -> Unit
 ) {
     Scaffold(
@@ -75,6 +76,16 @@ fun ScoreboardScreen(
                 CircularProgressIndicator(
                     modifier = Modifier.align(Alignment.Center),
                     color = MaterialTheme.colorScheme.primary
+                )
+            } else if (events.isEmpty() && statusMessage != null) {
+                Text(
+                    text = statusMessage,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Normal,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(24.dp)
                 )
             } else {
                 LazyColumn(
@@ -151,13 +162,15 @@ fun GameScoreCard(
 
             TeamScoreRow(
                 teamName = awayTeam?.team?.displayName ?: "Away",
+                abbreviation = awayTeam?.team?.abbreviation ?: "",
                 score = awayTeam?.score ?: "0"
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             TeamScoreRow(
                 teamName = homeTeam?.team?.displayName ?: "Home",
+                abbreviation = homeTeam?.team?.abbreviation ?: "",
                 score = homeTeam?.score ?: "0"
             )
         }
@@ -165,7 +178,11 @@ fun GameScoreCard(
 }
 
 @Composable
-fun TeamScoreRow(teamName: String, score: String) {
+fun TeamScoreRow(
+    teamName: String,
+    abbreviation: String,
+    score: String
+) {
     var highlighted by remember { mutableStateOf(false) }
     var previousScore by remember { mutableStateOf(score) }
 
@@ -189,12 +206,22 @@ fun TeamScoreRow(teamName: String, score: String) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = teamName,
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.Normal,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = teamName,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Normal,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            if (abbreviation.isNotEmpty()) {
+                Text(
+                    text = abbreviation,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Normal,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
         Text(
             text = score,
             style = MaterialTheme.typography.titleLarge,
