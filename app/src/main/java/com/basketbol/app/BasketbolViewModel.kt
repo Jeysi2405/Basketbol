@@ -20,6 +20,9 @@ class BasketbolViewModel : ViewModel() {
     var scoreboardMessage by mutableStateOf<String?>(null)
         private set
 
+    var lastUpdatedMillis by mutableStateOf<Long?>(null)
+        private set
+
     var selectedEvent by mutableStateOf<NbaEvent?>(null)
         private set
 
@@ -48,6 +51,7 @@ class BasketbolViewModel : ViewModel() {
             try {
                 val response = RetrofitClient.api.getScoreboard()
                 events = response.events
+                lastUpdatedMillis = System.currentTimeMillis()
                 scoreboardMessage = if (response.events.isEmpty()) {
                     "No games available right now"
                 } else {

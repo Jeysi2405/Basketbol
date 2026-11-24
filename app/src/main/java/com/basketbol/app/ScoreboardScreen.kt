@@ -2,6 +2,7 @@ package com.basketbol.app
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -33,6 +34,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -42,9 +44,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
+import kotlin.math.abs
 
 enum class GameFilter(val baseLabel: String) {
     ALL("All"),
@@ -58,13 +62,27 @@ fun ScoreboardScreen(
     events: List<NbaEvent>,
     isLoading: Boolean,
     statusMessage: String? = null,
+    lastUpdatedMillis: Long? = null,
     onRefresh: () -> Unit = {},
     onGameClick: (NbaEvent) -> Unit
 ) {
     var selectedFilter by remember { mutableStateOf(GameFilter.ALL) }
+    var isCompact by remember { mutableStateOf(false) }
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(lastUpdatedMillis) {
+        while (lastUpdatedMillis != null) {
+            nowMillis = System.currentTimeMillis()
+            delay(5_000L)
+        }
+    }
 
     val liveCount = remember(events) {
         events.count { it.status?.type?.state == "in" }
+    }
+
+    val finalCount = remember(events) {
+        events.count { it.status?.type?.state == "post" }
     }
 
     val filteredEvents = remember(events, selectedFilter) {
@@ -81,6 +99,30 @@ fun ScoreboardScreen(
         animationSpec = tween(durationMillis = 100, easing = FastOutSlowInEasing),
         label = "refresh_press_scale"
     )
+
+    var isDensityPressed by remember { mutableStateOf(false) }
+    val densityScale by animateFloatAsState(
+        targetValue = if (isDensityPressed) 0.97f else 1f,
+        animationSpec = tween(durationMillis = 100, easing = FastOutSlowInEasing),
+        label = "density_press_scale"
+    )
+
+    val cardPadding by animateDpAsState(
+        targetValue = if (isCompact) 14.dp else 20.dp,
+        animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+        label = "card_padding_anim"
+    )
+
+    val listSpacing by animateDpAsState(
+        targetValue = if (isCompact) 10.dp else 12.dp,
+        animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+        label = "list_spacing_anim"
+    )
+
+    val lastUpdatedText = lastUpdatedMillis?.let { updatedAt ->
+        val elapsedSec = ((nowMillis - updatedAt) / 1000L).coerceAtLeast(0L)
+        if (elapsedSec < 5L) "Updated just now" else "Updated ${elapsedSec}s ago"
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -135,38 +177,84 @@ fun ScoreboardScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                GameFilter.entries.forEach { filter ->
-                    val isSelected = selectedFilter == filter
-                    val labelColor by animateColorAsState(
-                        targetValue = if (isSelected) {
-                            MaterialTheme.colorScheme.primary
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    GameFilter.entries.forEach { filter ->
+                        val isSelected = selectedFilter == filter
+                        val labelColor by animateColorAsState(
+                            targetValue = if (isSelected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+                            label = "filter_label_color"
+                        )
+
+                        val count = when (filter) {
+                            GameFilter.LIVE -> liveCount
+                            GameFilter.FINAL -> finalCount
+                            GameFilter.ALL -> 0
+                        }
+
+                        val filterText = if (count > 0) {
+                            "${filter.baseLabel} ($count)"
                         } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
-                        label = "filter_label_color"
-                    )
+                            filter.baseLabel
+                        }
 
-                    val filterText = if (filter == GameFilter.LIVE && liveCount > 0) {
-                        "${filter.baseLabel} ($liveCount)"
-                    } else {
-                        filter.baseLabel
+                        Text(
+                            text = filterText,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+                            color = labelColor,
+                            modifier = Modifier
+                                .clickable { selectedFilter = filter }
+                                .padding(vertical = 4.dp)
+                        )
                     }
-
-                    Text(
-                        text = filterText,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
-                        color = labelColor,
-                        modifier = Modifier
-                            .clickable { selectedFilter = filter }
-                            .padding(vertical = 4.dp)
-                    )
                 }
+
+                Text(
+                    text = if (isCompact) "Compact" else "Standard",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Medium,
+                    color = if (isCompact) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .graphicsLayer {
+                            scaleX = densityScale
+                            scaleY = densityScale
+                        }
+                        .pointerInput(Unit) {
+                            detectTapGestures(
+                                onPress = {
+                                    isDensityPressed = true
+                                    val released = tryAwaitRelease()
+                                    isDensityPressed = false
+                                    if (released) {
+                                        isCompact = !isCompact
+                                    }
+                                }
+                            )
+                        }
+                        .padding(horizontal = 4.dp, vertical = 4.dp)
+                )
+            }
+
+            if (lastUpdatedText != null) {
+                Text(
+                    text = lastUpdatedText,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Normal,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+                )
             }
 
             Box(
@@ -185,23 +273,42 @@ fun ScoreboardScreen(
                     } else {
                         "No ${selectedFilter.baseLabel.lowercase()} games"
                     }
-                    Text(
-                        text = emptyText,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Normal,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier
                             .align(Alignment.Center)
                             .padding(24.dp)
-                    )
+                    ) {
+                        Text(
+                            text = emptyText,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Normal,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        if (selectedFilter != GameFilter.ALL && events.isNotEmpty()) {
+                            Text(
+                                text = "Show all games",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .clickable { selectedFilter = GameFilter.ALL }
+                                    .padding(vertical = 4.dp)
+                            )
+                        }
+                    }
                 } else {
                     LazyColumn(
                         contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(listSpacing)
                     ) {
                         items(filteredEvents, key = { it.id }) { event ->
                             GameScoreCard(
                                 event = event,
+                                cardPadding = cardPadding,
                                 onClick = { onGameClick(event) }
                             )
                         }
@@ -215,6 +322,7 @@ fun ScoreboardScreen(
 @Composable
 fun GameScoreCard(
     event: NbaEvent,
+    cardPadding: Dp,
     onClick: () -> Unit
 ) {
     val competitors = event.competitions.firstOrNull()?.competitors.orEmpty()
@@ -229,6 +337,13 @@ fun GameScoreCard(
 
     val awayScoreNum = awayTeam?.score?.toIntOrNull() ?: 0
     val homeScoreNum = homeTeam?.score?.toIntOrNull() ?: 0
+    val scoreDiff = abs(awayScoreNum - homeScoreNum)
+
+    val diffText = if (hasScores) {
+        if (scoreDiff == 0) "Tied" else "By $scoreDiff"
+    } else {
+        ""
+    }
 
     val awayLeading = hasScores && awayScoreNum > homeScoreNum
     val homeLeading = hasScores && homeScoreNum > awayScoreNum
@@ -267,15 +382,30 @@ fun GameScoreCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            Text(
-                text = statusLabel,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Medium,
-                color = if (isLive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        Column(modifier = Modifier.padding(cardPadding)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = statusLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Medium,
+                    color = if (isLive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
 
-            Spacer(modifier = Modifier.height(12.dp))
+                if (diffText.isNotEmpty()) {
+                    Text(
+                        text = diffText,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Normal,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(if (cardPadding < 18.dp) 8.dp else 12.dp))
 
             TeamScoreRow(
                 teamName = awayTeam?.team?.displayName ?: "Away",
@@ -289,7 +419,7 @@ fun GameScoreCard(
                 isLeading = awayLeading
             )
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(if (cardPadding < 18.dp) 6.dp else 10.dp))
 
             TeamScoreRow(
                 teamName = homeTeam?.team?.displayName ?: "Home",
