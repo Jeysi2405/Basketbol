@@ -5,6 +5,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,6 +42,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
+enum class GameFilter(val label: String) {
+    ALL("All"),
+    LIVE("Live"),
+    FINAL("Final")
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScoreboardScreen(
@@ -49,6 +56,16 @@ fun ScoreboardScreen(
     statusMessage: String? = null,
     onGameClick: (NbaEvent) -> Unit
 ) {
+    var selectedFilter by remember { mutableStateOf(GameFilter.ALL) }
+
+    val filteredEvents = remember(events, selectedFilter) {
+        when (selectedFilter) {
+            GameFilter.ALL -> events
+            GameFilter.LIVE -> events.filter { it.status?.type?.state == "in" }
+            GameFilter.FINAL -> events.filter { it.status?.type?.state == "post" }
+        }
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -67,36 +84,78 @@ fun ScoreboardScreen(
             )
         }
     ) { padding ->
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            if (isLoading && events.isEmpty()) {
-                CircularProgressIndicator(
-                    modifier = Modifier.align(Alignment.Center),
-                    color = MaterialTheme.colorScheme.primary
-                )
-            } else if (events.isEmpty() && statusMessage != null) {
-                Text(
-                    text = statusMessage,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Normal,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(24.dp)
-                )
-            } else {
-                LazyColumn(
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(events, key = { it.id }) { event ->
-                        GameScoreCard(
-                            event = event,
-                            onClick = { onGameClick(event) }
-                        )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                GameFilter.entries.forEach { filter ->
+                    val isSelected = selectedFilter == filter
+                    val labelColor by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+                        label = "filter_label_color"
+                    )
+
+                    Text(
+                        text = filter.label,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+                        color = labelColor,
+                        modifier = Modifier
+                            .clickable { selectedFilter = filter }
+                            .padding(vertical = 4.dp)
+                    )
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .weight(1f)
+            ) {
+                if (isLoading && events.isEmpty()) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.align(Alignment.Center),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                } else if (filteredEvents.isEmpty()) {
+                    val emptyText = if (events.isEmpty() && statusMessage != null) {
+                        statusMessage
+                    } else {
+                        "No ${selectedFilter.label.lowercase()} games"
+                    }
+                    Text(
+                        text = emptyText,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Normal,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(24.dp)
+                    )
+                } else {
+                    LazyColumn(
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(filteredEvents, key = { it.id }) { event ->
+                            GameScoreCard(
+                                event = event,
+                                onClick = { onGameClick(event) }
+                            )
+                        }
                     }
                 }
             }
@@ -112,9 +171,18 @@ fun GameScoreCard(
     val competitors = event.competitions.firstOrNull()?.competitors.orEmpty()
     val awayTeam = competitors.find { it.homeAway == "away" }
     val homeTeam = competitors.find { it.homeAway == "home" }
+
+    val state = event.status?.type?.state.orEmpty()
     val statusText = event.status?.type?.shortDetail ?: "Scheduled"
-    val isLive = event.status?.type?.state == "in"
+    val isLive = state == "in"
+    val hasScores = state == "in" || state == "post"
     val statusLabel = if (isLive) "Live · $statusText" else statusText
+
+    val awayScoreNum = awayTeam?.score?.toIntOrNull() ?: 0
+    val homeScoreNum = homeTeam?.score?.toIntOrNull() ?: 0
+
+    val awayLeading = hasScores && awayScoreNum > homeScoreNum
+    val homeLeading = hasScores && homeScoreNum > awayScoreNum
 
     var isPressed by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
@@ -162,26 +230,44 @@ fun GameScoreCard(
 
             TeamScoreRow(
                 teamName = awayTeam?.team?.displayName ?: "Away",
-                abbreviation = awayTeam?.team?.abbreviation ?: "",
-                score = awayTeam?.score ?: "0"
+                metaText = buildTeamMeta(
+                    abbreviation = awayTeam?.team?.abbreviation.orEmpty(),
+                    record = awayTeam?.records?.firstOrNull()?.summary.orEmpty()
+                ),
+                score = awayTeam?.score ?: "0",
+                isLeading = awayLeading
             )
 
             Spacer(modifier = Modifier.height(10.dp))
 
             TeamScoreRow(
                 teamName = homeTeam?.team?.displayName ?: "Home",
-                abbreviation = homeTeam?.team?.abbreviation ?: "",
-                score = homeTeam?.score ?: "0"
+                metaText = buildTeamMeta(
+                    abbreviation = homeTeam?.team?.abbreviation.orEmpty(),
+                    record = homeTeam?.records?.firstOrNull()?.summary.orEmpty()
+                ),
+                score = homeTeam?.score ?: "0",
+                isLeading = homeLeading
             )
         }
+    }
+}
+
+private fun buildTeamMeta(abbreviation: String, record: String): String {
+    return when {
+        abbreviation.isNotEmpty() && record.isNotEmpty() -> "$abbreviation · $record"
+        abbreviation.isNotEmpty() -> abbreviation
+        record.isNotEmpty() -> record
+        else -> ""
     }
 }
 
 @Composable
 fun TeamScoreRow(
     teamName: String,
-    abbreviation: String,
-    score: String
+    metaText: String,
+    score: String,
+    isLeading: Boolean
 ) {
     var highlighted by remember { mutableStateOf(false) }
     var previousScore by remember { mutableStateOf(score) }
@@ -195,8 +281,14 @@ fun TeamScoreRow(
         }
     }
 
+    val targetScoreColor = when {
+        highlighted -> MaterialTheme.colorScheme.primary
+        isLeading -> MaterialTheme.colorScheme.onSurface
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
     val scoreColor by animateColorAsState(
-        targetValue = if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+        targetValue = targetScoreColor,
         animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
         label = "score_update_color"
     )
@@ -210,12 +302,12 @@ fun TeamScoreRow(
             Text(
                 text = teamName,
                 style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Normal,
+                fontWeight = if (isLeading) FontWeight.Medium else FontWeight.Normal,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            if (abbreviation.isNotEmpty()) {
+            if (metaText.isNotEmpty()) {
                 Text(
-                    text = abbreviation,
+                    text = metaText,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Normal,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -225,7 +317,7 @@ fun TeamScoreRow(
         Text(
             text = score,
             style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Medium,
+            fontWeight = if (isLeading) FontWeight.Medium else FontWeight.Normal,
             color = scoreColor
         )
     }

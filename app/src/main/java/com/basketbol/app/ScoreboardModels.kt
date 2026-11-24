@@ -19,7 +19,12 @@ data class Competition(
 data class Competitor(
     val homeAway: String = "", // "home" o "away"
     val score: String = "0",
-    val team: TeamInfo = TeamInfo()
+    val team: TeamInfo = TeamInfo(),
+    val records: List<TeamRecord> = emptyList()
+)
+
+data class TeamRecord(
+    val summary: String = "" // hal. "10-6"
 )
 
 data class TeamInfo(
