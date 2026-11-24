@@ -48,6 +48,13 @@ enum class PlayerTeamFilter(val label: String) {
     HOME("Home")
 }
 
+enum class StatFocus(val label: String, val statKey: String?) {
+    ALL("All", null),
+    PTS("Pts", "PTS"),
+    REB("Reb", "REB"),
+    AST("Ast", "AST")
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerInfoScreen(
@@ -61,6 +68,7 @@ fun PlayerInfoScreen(
     onBack: () -> Unit
 ) {
     var selectedFilter by remember { mutableStateOf(PlayerTeamFilter.ALL) }
+    var selectedStatFocus by remember { mutableStateOf(StatFocus.ALL) }
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     LaunchedEffect(lastUpdatedMillis) {
@@ -192,6 +200,37 @@ fun PlayerInfoScreen(
                 }
             }
 
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                StatFocus.entries.forEach { statFocus ->
+                    val isSelected = selectedStatFocus == statFocus
+                    val statLabelColor by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+                        label = "player_stat_focus_color"
+                    )
+
+                    Text(
+                        text = statFocus.label,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+                        color = statLabelColor,
+                        modifier = Modifier
+                            .clickable { selectedStatFocus = statFocus }
+                            .padding(vertical = 4.dp)
+                    )
+                }
+            }
+
             if (lastUpdatedText != null) {
                 Text(
                     text = lastUpdatedText,
@@ -236,6 +275,18 @@ fun PlayerInfoScreen(
                                 else -> ""
                             }
 
+                            val statGroup = teamGroup.statistics.firstOrNull()
+                            val statNames = statGroup?.names.orEmpty()
+                            val athletes = statGroup?.athletes.orEmpty()
+                            val playerCountText = if (athletes.size == 1) {
+                                "1 player"
+                            } else {
+                                "${athletes.size} players"
+                            }
+                            val headerSubline = listOf(sideLabel, playerCountText)
+                                .filter { it.isNotEmpty() }
+                                .joinToString(" · ")
+
                             item(key = "header_${teamGroup.team.id.ifEmpty { index.toString() }}") {
                                 Column(modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)) {
                                     Text(
@@ -244,25 +295,20 @@ fun PlayerInfoScreen(
                                         fontWeight = FontWeight.Medium,
                                         color = MaterialTheme.colorScheme.onBackground
                                     )
-                                    if (sideLabel.isNotEmpty()) {
-                                        Text(
-                                            text = sideLabel,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Normal,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
+                                    Text(
+                                        text = headerSubline,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Normal,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                             }
-
-                            val statGroup = teamGroup.statistics.firstOrNull()
-                            val statNames = statGroup?.names.orEmpty()
-                            val athletes = statGroup?.athletes.orEmpty()
 
                             items(athletes, key = { "${teamGroup.team.id}_${it.athlete.id}" }) { athleteStat ->
                                 PlayerStatCard(
                                     athleteStat = athleteStat,
-                                    statNames = statNames
+                                    statNames = statNames,
+                                    focusedStatKey = selectedStatFocus.statKey
                                 )
                             }
                         }
@@ -276,7 +322,8 @@ fun PlayerInfoScreen(
 @Composable
 fun PlayerStatCard(
     athleteStat: AthleteStat,
-    statNames: List<String>
+    statNames: List<String>,
+    focusedStatKey: String? = null
 ) {
     fun getStat(label: String): String {
         val index = statNames.indexOf(label)
@@ -325,16 +372,32 @@ fun PlayerStatCard(
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatItem(label = "Min", value = getStat("MIN"))
-                StatItem(label = "Pts", value = getStat("PTS"))
-                StatItem(label = "Reb", value = getStat("REB"))
-                StatItem(label = "Ast", value = getStat("AST"))
+                StatItem(
+                    label = "Pts",
+                    value = getStat("PTS"),
+                    isFocused = focusedStatKey == "PTS"
+                )
+                StatItem(
+                    label = "Reb",
+                    value = getStat("REB"),
+                    isFocused = focusedStatKey == "REB"
+                )
+                StatItem(
+                    label = "Ast",
+                    value = getStat("AST"),
+                    isFocused = focusedStatKey == "AST"
+                )
             }
         }
     }
 }
 
 @Composable
-fun StatItem(label: String, value: String) {
+fun StatItem(
+    label: String,
+    value: String,
+    isFocused: Boolean = false
+) {
     var highlighted by remember { mutableStateOf(false) }
     var previousValue by remember { mutableStateOf(value) }
 
@@ -348,7 +411,11 @@ fun StatItem(label: String, value: String) {
     }
 
     val valueColor by animateColorAsState(
-        targetValue = if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+        targetValue = if (highlighted || isFocused) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
         animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
         label = "stat_value_color"
     )
@@ -364,7 +431,7 @@ fun StatItem(label: String, value: String) {
             text = label,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Normal,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = if (isFocused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
