@@ -81,6 +81,24 @@ fun PlayerInfoScreen(
     var isCompact by remember { mutableStateOf(false) }
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
+    val hasActiveFilter = selectedTeamFilter != PlayerTeamFilter.ALL ||
+            selectedRoleFilter != PlayerRoleFilter.ALL ||
+            selectedStatFocus != StatFocus.ALL
+
+    val activeFilterSummary = remember(selectedTeamFilter, selectedRoleFilter, selectedStatFocus) {
+        val parts = mutableListOf<String>()
+        if (selectedTeamFilter != PlayerTeamFilter.ALL) {
+            parts.add(selectedTeamFilter.label)
+        }
+        if (selectedRoleFilter != PlayerRoleFilter.ALL) {
+            parts.add(selectedRoleFilter.label)
+        }
+        if (selectedStatFocus != StatFocus.ALL) {
+            parts.add("${selectedStatFocus.label} focus")
+        }
+        if (parts.isEmpty()) "Showing all players" else "Showing ${parts.joinToString(" · ")}"
+    }
+
     LaunchedEffect(lastUpdatedMillis) {
         while (lastUpdatedMillis != null) {
             nowMillis = System.currentTimeMillis()
@@ -118,6 +136,13 @@ fun PlayerInfoScreen(
         targetValue = if (isDensityPressed) 0.97f else 1f,
         animationSpec = tween(durationMillis = 100, easing = FastOutSlowInEasing),
         label = "player_density_press_scale"
+    )
+
+    var isResetPressed by remember { mutableStateOf(false) }
+    val resetScale by animateFloatAsState(
+        targetValue = if (isResetPressed) 0.97f else 1f,
+        animationSpec = tween(durationMillis = 100, easing = FastOutSlowInEasing),
+        label = "player_reset_press_scale"
     )
 
     val cardPadding by animateDpAsState(
@@ -317,6 +342,51 @@ fun PlayerInfoScreen(
                         modifier = Modifier
                             .clickable { selectedStatFocus = statFocus }
                             .padding(vertical = 4.dp)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = activeFilterSummary,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Normal,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+
+                if (hasActiveFilter) {
+                    Text(
+                        text = "Reset filters",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .graphicsLayer {
+                                scaleX = resetScale
+                                scaleY = resetScale
+                            }
+                            .pointerInput(Unit) {
+                                detectTapGestures(
+                                    onPress = {
+                                        isResetPressed = true
+                                        val released = tryAwaitRelease()
+                                        isResetPressed = false
+                                        if (released) {
+                                            selectedTeamFilter = PlayerTeamFilter.ALL
+                                            selectedRoleFilter = PlayerRoleFilter.ALL
+                                            selectedStatFocus = StatFocus.ALL
+                                        }
+                                    }
+                                )
+                            }
+                            .padding(start = 12.dp, top = 2.dp, bottom = 2.dp)
                     )
                 }
             }
