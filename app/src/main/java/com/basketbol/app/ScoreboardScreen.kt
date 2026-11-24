@@ -46,7 +46,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 
-enum class GameFilter(val label: String) {
+enum class GameFilter(val baseLabel: String) {
     ALL("All"),
     LIVE("Live"),
     FINAL("Final")
@@ -58,9 +58,14 @@ fun ScoreboardScreen(
     events: List<NbaEvent>,
     isLoading: Boolean,
     statusMessage: String? = null,
+    onRefresh: () -> Unit = {},
     onGameClick: (NbaEvent) -> Unit
 ) {
     var selectedFilter by remember { mutableStateOf(GameFilter.ALL) }
+
+    val liveCount = remember(events) {
+        events.count { it.status?.type?.state == "in" }
+    }
 
     val filteredEvents = remember(events, selectedFilter) {
         when (selectedFilter) {
@@ -69,6 +74,13 @@ fun ScoreboardScreen(
             GameFilter.FINAL -> events.filter { it.status?.type?.state == "post" }
         }
     }
+
+    var isRefreshPressed by remember { mutableStateOf(false) }
+    val refreshScale by animateFloatAsState(
+        targetValue = if (isRefreshPressed) 0.97f else 1f,
+        animationSpec = tween(durationMillis = 100, easing = FastOutSlowInEasing),
+        label = "refresh_press_scale"
+    )
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -83,6 +95,33 @@ fun ScoreboardScreen(
                         text = "Basketbol",
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Medium
+                    )
+                },
+                actions = {
+                    Text(
+                        text = "Refresh",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(end = 16.dp)
+                            .graphicsLayer {
+                                scaleX = refreshScale
+                                scaleY = refreshScale
+                            }
+                            .pointerInput(Unit) {
+                                detectTapGestures(
+                                    onPress = {
+                                        isRefreshPressed = true
+                                        val released = tryAwaitRelease()
+                                        isRefreshPressed = false
+                                        if (released) {
+                                            onRefresh()
+                                        }
+                                    }
+                                )
+                            }
+                            .padding(horizontal = 4.dp, vertical = 6.dp)
                     )
                 }
             )
@@ -112,8 +151,14 @@ fun ScoreboardScreen(
                         label = "filter_label_color"
                     )
 
+                    val filterText = if (filter == GameFilter.LIVE && liveCount > 0) {
+                        "${filter.baseLabel} ($liveCount)"
+                    } else {
+                        filter.baseLabel
+                    }
+
                     Text(
-                        text = filter.label,
+                        text = filterText,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
                         color = labelColor,
@@ -138,7 +183,7 @@ fun ScoreboardScreen(
                     val emptyText = if (events.isEmpty() && statusMessage != null) {
                         statusMessage
                     } else {
-                        "No ${selectedFilter.label.lowercase()} games"
+                        "No ${selectedFilter.baseLabel.lowercase()} games"
                     }
                     Text(
                         text = emptyText,
@@ -236,7 +281,8 @@ fun GameScoreCard(
                 teamName = awayTeam?.team?.displayName ?: "Away",
                 metaText = buildTeamMeta(
                     abbreviation = awayTeam?.team?.abbreviation.orEmpty(),
-                    record = awayTeam?.records?.firstOrNull()?.summary.orEmpty()
+                    record = awayTeam?.records?.firstOrNull()?.summary.orEmpty(),
+                    sideLabel = "Away"
                 ),
                 logoUrl = awayTeam?.team?.logo.orEmpty(),
                 score = awayTeam?.score ?: "0",
@@ -249,7 +295,8 @@ fun GameScoreCard(
                 teamName = homeTeam?.team?.displayName ?: "Home",
                 metaText = buildTeamMeta(
                     abbreviation = homeTeam?.team?.abbreviation.orEmpty(),
-                    record = homeTeam?.records?.firstOrNull()?.summary.orEmpty()
+                    record = homeTeam?.records?.firstOrNull()?.summary.orEmpty(),
+                    sideLabel = "Home"
                 ),
                 logoUrl = homeTeam?.team?.logo.orEmpty(),
                 score = homeTeam?.score ?: "0",
@@ -259,13 +306,14 @@ fun GameScoreCard(
     }
 }
 
-private fun buildTeamMeta(abbreviation: String, record: String): String {
-    return when {
-        abbreviation.isNotEmpty() && record.isNotEmpty() -> "$abbreviation · $record"
-        abbreviation.isNotEmpty() -> abbreviation
-        record.isNotEmpty() -> record
-        else -> ""
-    }
+private fun buildTeamMeta(
+    abbreviation: String,
+    record: String,
+    sideLabel: String
+): String {
+    return listOf(abbreviation, record, sideLabel)
+        .filter { it.isNotEmpty() }
+        .joinToString(" · ")
 }
 
 @Composable

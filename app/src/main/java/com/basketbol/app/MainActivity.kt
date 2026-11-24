@@ -31,6 +31,7 @@ class MainActivity : ComponentActivity() {
                         events = viewModel.events,
                         isLoading = viewModel.isScoreboardLoading,
                         statusMessage = viewModel.scoreboardMessage,
+                        onRefresh = { viewModel.fetchScoreboard() },
                         onGameClick = { selected -> viewModel.openGame(selected) }
                     )
 
