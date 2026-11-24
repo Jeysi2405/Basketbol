@@ -56,8 +56,8 @@ enum class PlayerRoleFilter(val label: String) {
     BENCH("Bench")
 }
 
-enum class StatFocus(val label: String, val statKey: String?) {
-    ALL("All", null),
+enum class PlayerStatSort(val label: String, val statKey: String?) {
+    DEFAULT("Default", null),
     PTS("Pts", "PTS"),
     REB("Reb", "REB"),
     AST("Ast", "AST")
@@ -67,6 +67,9 @@ enum class StatFocus(val label: String, val statKey: String?) {
 @Composable
 fun PlayerInfoScreen(
     gameTitle: String,
+    statusLabel: String = "",
+    isGameLive: Boolean = false,
+    scoreSummary: String = "",
     awayTeamId: String = "",
     homeTeamId: String = "",
     teamPlayers: List<TeamPlayerStats>,
@@ -77,15 +80,15 @@ fun PlayerInfoScreen(
 ) {
     var selectedTeamFilter by remember { mutableStateOf(PlayerTeamFilter.ALL) }
     var selectedRoleFilter by remember { mutableStateOf(PlayerRoleFilter.ALL) }
-    var selectedStatFocus by remember { mutableStateOf(StatFocus.ALL) }
+    var selectedStatSort by remember { mutableStateOf(PlayerStatSort.DEFAULT) }
     var isCompact by remember { mutableStateOf(false) }
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     val hasActiveFilter = selectedTeamFilter != PlayerTeamFilter.ALL ||
             selectedRoleFilter != PlayerRoleFilter.ALL ||
-            selectedStatFocus != StatFocus.ALL
+            selectedStatSort != PlayerStatSort.DEFAULT
 
-    val activeFilterSummary = remember(selectedTeamFilter, selectedRoleFilter, selectedStatFocus) {
+    val activeFilterSummary = remember(selectedTeamFilter, selectedRoleFilter, selectedStatSort) {
         val parts = mutableListOf<String>()
         if (selectedTeamFilter != PlayerTeamFilter.ALL) {
             parts.add(selectedTeamFilter.label)
@@ -93,8 +96,8 @@ fun PlayerInfoScreen(
         if (selectedRoleFilter != PlayerRoleFilter.ALL) {
             parts.add(selectedRoleFilter.label)
         }
-        if (selectedStatFocus != StatFocus.ALL) {
-            parts.add("${selectedStatFocus.label} focus")
+        if (selectedStatSort != PlayerStatSort.DEFAULT) {
+            parts.add("Sorted by ${selectedStatSort.label}")
         }
         if (parts.isEmpty()) "Showing all players" else "Showing ${parts.joinToString(" · ")}"
     }
@@ -162,6 +165,10 @@ fun PlayerInfoScreen(
         if (elapsedSec < 5L) "Updated just now" else "Updated ${elapsedSec}s ago"
     }
 
+    val liveHeaderLine = listOf(statusLabel, scoreSummary)
+        .filter { it.isNotEmpty() }
+        .joinToString(" · ")
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -223,6 +230,16 @@ fun PlayerInfoScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
+            if (liveHeaderLine.isNotEmpty()) {
+                Text(
+                    text = liveHeaderLine,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = if (isGameLive) FontWeight.Medium else FontWeight.Normal,
+                    color = if (isGameLive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+            }
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -322,8 +339,8 @@ fun PlayerInfoScreen(
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                StatFocus.entries.forEach { statFocus ->
-                    val isSelected = selectedStatFocus == statFocus
+                PlayerStatSort.entries.forEach { statSort ->
+                    val isSelected = selectedStatSort == statSort
                     val statLabelColor by animateColorAsState(
                         targetValue = if (isSelected) {
                             MaterialTheme.colorScheme.primary
@@ -331,16 +348,16 @@ fun PlayerInfoScreen(
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
                         animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
-                        label = "player_stat_focus_color"
+                        label = "player_stat_sort_color"
                     )
 
                     Text(
-                        text = statFocus.label,
+                        text = statSort.label,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
                         color = statLabelColor,
                         modifier = Modifier
-                            .clickable { selectedStatFocus = statFocus }
+                            .clickable { selectedStatSort = statSort }
                             .padding(vertical = 4.dp)
                     )
                 }
@@ -381,7 +398,7 @@ fun PlayerInfoScreen(
                                         if (released) {
                                             selectedTeamFilter = PlayerTeamFilter.ALL
                                             selectedRoleFilter = PlayerRoleFilter.ALL
-                                            selectedStatFocus = StatFocus.ALL
+                                            selectedStatSort = PlayerStatSort.DEFAULT
                                         }
                                     }
                                 )
@@ -437,12 +454,23 @@ fun PlayerInfoScreen(
 
                             val statGroup = teamGroup.statistics.firstOrNull()
                             val statNames = statGroup?.names.orEmpty()
-                            val athletes = statGroup?.athletes.orEmpty().filter { athleteStat ->
+                            val sortKey = selectedStatSort.statKey
+                            val sortIndex = if (sortKey != null) statNames.indexOf(sortKey) else -1
+
+                            val roleFiltered = statGroup?.athletes.orEmpty().filter { athleteStat ->
                                 when (selectedRoleFilter) {
                                     PlayerRoleFilter.ALL -> true
                                     PlayerRoleFilter.STARTERS -> athleteStat.starter
                                     PlayerRoleFilter.BENCH -> !athleteStat.starter
                                 }
+                            }
+
+                            val athletes = if (sortIndex != -1) {
+                                roleFiltered.sortedByDescending { athleteStat ->
+                                    athleteStat.stats.getOrNull(sortIndex)?.toIntOrNull() ?: Int.MIN_VALUE
+                                }
+                            } else {
+                                roleFiltered
                             }
 
                             val playerCountText = if (athletes.size == 1) {
@@ -475,7 +503,7 @@ fun PlayerInfoScreen(
                                 PlayerStatCard(
                                     athleteStat = athleteStat,
                                     statNames = statNames,
-                                    focusedStatKey = selectedStatFocus.statKey,
+                                    focusedStatKey = sortKey,
                                     cardPadding = cardPadding
                                 )
                             }
