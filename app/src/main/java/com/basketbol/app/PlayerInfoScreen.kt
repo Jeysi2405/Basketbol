@@ -74,6 +74,7 @@ fun PlayerInfoScreen(
     homeTeamId: String = "",
     teamPlayers: List<TeamPlayerStats>,
     isLoading: Boolean,
+    errorMessage: String? = null,
     lastUpdatedMillis: Long? = null,
     onRefresh: () -> Unit = {},
     onBack: () -> Unit
@@ -82,7 +83,6 @@ fun PlayerInfoScreen(
     var selectedRoleFilter by remember { mutableStateOf(PlayerRoleFilter.ALL) }
     var selectedStatSort by remember { mutableStateOf(PlayerStatSort.DEFAULT) }
     var isCompact by remember { mutableStateOf(false) }
-    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     val hasActiveFilter = selectedTeamFilter != PlayerTeamFilter.ALL ||
             selectedRoleFilter != PlayerRoleFilter.ALL ||
@@ -100,13 +100,6 @@ fun PlayerInfoScreen(
             parts.add("Sorted by ${selectedStatSort.label}")
         }
         if (parts.isEmpty()) "Showing all players" else "Showing ${parts.joinToString(" · ")}"
-    }
-
-    LaunchedEffect(lastUpdatedMillis) {
-        while (lastUpdatedMillis != null) {
-            nowMillis = System.currentTimeMillis()
-            delay(5_000L)
-        }
     }
 
     val filteredTeams = remember(teamPlayers, selectedTeamFilter, awayTeamId, homeTeamId) {
@@ -159,11 +152,6 @@ fun PlayerInfoScreen(
         animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
         label = "player_list_spacing_anim"
     )
-
-    val lastUpdatedText = lastUpdatedMillis?.let { updatedAt ->
-        val elapsedSec = ((nowMillis - updatedAt) / 1000L).coerceAtLeast(0L)
-        if (elapsedSec < 5L) "Updated just now" else "Updated ${elapsedSec}s ago"
-    }
 
     val liveHeaderLine = listOf(statusLabel, scoreSummary)
         .filter { it.isNotEmpty() }
@@ -408,15 +396,7 @@ fun PlayerInfoScreen(
                 }
             }
 
-            if (lastUpdatedText != null) {
-                Text(
-                    text = lastUpdatedText,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Normal,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
-                )
-            }
+            PlayerLastUpdatedLabel(lastUpdatedMillis = lastUpdatedMillis)
 
             Box(
                 modifier = Modifier
@@ -631,4 +611,28 @@ fun StatItem(
             color = if (isFocused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
+}
+
+@Composable
+private fun PlayerLastUpdatedLabel(lastUpdatedMillis: Long?) {
+    if (lastUpdatedMillis == null) return
+    var nowMillis by remember(lastUpdatedMillis) { mutableLongStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(lastUpdatedMillis) {
+        while (true) {
+            nowMillis = System.currentTimeMillis()
+            delay(5_000L)
+        }
+    }
+
+    val elapsedSec = ((nowMillis - lastUpdatedMillis) / 1000L).coerceAtLeast(0L)
+    val label = if (elapsedSec < 5L) "Updated just now" else "Updated ${elapsedSec}s ago"
+
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Normal,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+    )
 }

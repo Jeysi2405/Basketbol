@@ -1,42 +1,42 @@
 package com.basketbol.app
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
+enum class BasketbolTab(val label: String) {
+    GAMES("Games"),
+    STANDINGS("Standings"),
+    TEAMS("Teams")
+}
+
+data class BasketbolUiState(
+    val selectedTab: BasketbolTab = BasketbolTab.GAMES,
+    val events: List<NbaEvent> = emptyList(),
+    val isScoreboardLoading: Boolean = false,
+    val scoreboardMessage: String? = null,
+    val lastUpdatedMillis: Long? = null,
+    val selectedEvent: NbaEvent? = null,
+    val teamPlayers: List<TeamPlayerStats> = emptyList(),
+    val isPlayerLoading: Boolean = false,
+    val playerErrorMessage: String? = null,
+    val playerLastUpdatedMillis: Long? = null,
+    val conferences: List<ConferenceStandings> = emptyList(),
+    val isStandingsLoading: Boolean = false,
+    val teams: List<NbaTeamInfo> = emptyList(),
+    val isTeamsLoading: Boolean = false
+)
+
 class BasketbolViewModel : ViewModel() {
 
-    var events by mutableStateOf<List<NbaEvent>>(emptyList())
-        private set
-
-    var isScoreboardLoading by mutableStateOf(false)
-        private set
-
-    var scoreboardMessage by mutableStateOf<String?>(null)
-        private set
-
-    var lastUpdatedMillis by mutableStateOf<Long?>(null)
-        private set
-
-    var selectedEvent by mutableStateOf<NbaEvent?>(null)
-        private set
-
-    var teamPlayers by mutableStateOf<List<TeamPlayerStats>>(emptyList())
-        private set
-
-    var isPlayerLoading by mutableStateOf(false)
-        private set
-
-    var playerErrorMessage by mutableStateOf<String?>(null)
-        private set
-
-    var playerLastUpdatedMillis by mutableStateOf<Long?>(null)
-        private set
+    private val _uiState = MutableStateFlow(BasketbolUiState())
+    val uiState: StateFlow<BasketbolUiState> = _uiState.asStateFlow()
 
     init {
         startLiveScorePolling()
@@ -53,60 +53,127 @@ class BasketbolViewModel : ViewModel() {
 
     fun fetchScoreboard() {
         viewModelScope.launch {
-            if (events.isEmpty()) isScoreboardLoading = true
+            if (_uiState.value.events.isEmpty()) {
+                _uiState.update { it.copy(isScoreboardLoading = true) }
+            }
             try {
                 val response = RetrofitClient.api.getScoreboard()
-                events = response.events
-                lastUpdatedMillis = System.currentTimeMillis()
-                scoreboardMessage = if (response.events.isEmpty()) {
-                    "No games available right now"
-                } else {
-                    null
+                _uiState.update {
+                    it.copy(
+                        events = response.events,
+                        lastUpdatedMillis = System.currentTimeMillis(),
+                        scoreboardMessage = if (response.events.isEmpty()) {
+                            "No games available right now"
+                        } else {
+                            null
+                        }
+                    )
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
-                if (events.isEmpty()) {
-                    scoreboardMessage = "Unable to load live scores right now"
+                if (_uiState.value.events.isEmpty()) {
+                    _uiState.update {
+                        it.copy(scoreboardMessage = "Unable to load live scores right now")
+                    }
                 }
             } finally {
-                isScoreboardLoading = false
+                _uiState.update { it.copy(isScoreboardLoading = false) }
             }
         }
     }
 
     fun openGame(event: NbaEvent) {
-        selectedEvent = event
-        teamPlayers = emptyList()
-        playerLastUpdatedMillis = null
+        _uiState.update {
+            it.copy(
+                selectedEvent = event,
+                teamPlayers = emptyList(),
+                playerErrorMessage = null,
+                playerLastUpdatedMillis = null
+            )
+        }
         fetchPlayerInfo(event.id)
     }
 
     fun refreshPlayerInfo() {
-        val currentId = selectedEvent?.id ?: return
+        val currentId = _uiState.value.selectedEvent?.id ?: return
         fetchPlayerInfo(currentId)
     }
 
     fun closeGame() {
-        selectedEvent = null
-        teamPlayers = emptyList()
-        playerLastUpdatedMillis = null
+        _uiState.update {
+            it.copy(
+                selectedEvent = null,
+                teamPlayers = emptyList(),
+                playerErrorMessage = null,
+                playerLastUpdatedMillis = null
+            )
+        }
+    }
+
+    fun selectTab(tab: BasketbolTab) {
+        _uiState.update { it.copy(selectedTab = tab) }
+        when (tab) {
+            BasketbolTab.STANDINGS -> if (_uiState.value.conferences.isEmpty()) fetchStandings()
+            BasketbolTab.TEAMS -> if (_uiState.value.teams.isEmpty()) fetchTeams()
+            BasketbolTab.GAMES -> Unit
+        }
+    }
+
+    fun fetchStandings() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isStandingsLoading = true) }
+            try {
+                val response = RetrofitClient.api.getStandings()
+                _uiState.update { it.copy(conferences = response.children) }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            } finally {
+                _uiState.update { it.copy(isStandingsLoading = false) }
+            }
+        }
+    }
+
+    fun fetchTeams() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isTeamsLoading = true) }
+            try {
+                val response = RetrofitClient.api.getTeams()
+                val loadedTeams = response.sports
+                    .firstOrNull()
+                    ?.leagues
+                    ?.firstOrNull()
+                    ?.teams
+                    ?.map { it.team }
+                    .orEmpty()
+                _uiState.update { it.copy(teams = loadedTeams) }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            } finally {
+                _uiState.update { it.copy(isTeamsLoading = false) }
+            }
+        }
     }
 
     private fun fetchPlayerInfo(eventId: String) {
         viewModelScope.launch {
-            isPlayerLoading = true
-            playerErrorMessage = null
+            _uiState.update { it.copy(isPlayerLoading = true, playerErrorMessage = null) }
             try {
                 val response = RetrofitClient.api.getGameSummary(eventId)
-                teamPlayers = response.boxscore?.players.orEmpty()
-                playerLastUpdatedMillis = System.currentTimeMillis()
+                _uiState.update {
+                    it.copy(
+                        teamPlayers = response.boxscore?.players.orEmpty(),
+                        playerLastUpdatedMillis = System.currentTimeMillis()
+                    )
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
-                if (teamPlayers.isEmpty()) {
-                    playerErrorMessage = "Unable to load player stats right now"
+                if (_uiState.value.teamPlayers.isEmpty()) {
+                    _uiState.update {
+                        it.copy(playerErrorMessage = "Unable to load player stats right now")
+                    }
                 }
             } finally {
-                isPlayerLoading = false
+                _uiState.update { it.copy(isPlayerLoading = false) }
             }
         }
     }

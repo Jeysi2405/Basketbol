@@ -12,4 +12,10 @@ interface EspnApiService {
     suspend fun getGameSummary(
         @Query("event") eventId: String
     ): GameSummaryResponse
+
+    @GET("apis/v2/sports/basketball/nba/standings")
+    suspend fun getStandings(): StandingsResponse
+
+    @GET("apis/site/v2/sports/basketball/nba/teams")
+    suspend fun getTeams(): TeamsResponse
 }
