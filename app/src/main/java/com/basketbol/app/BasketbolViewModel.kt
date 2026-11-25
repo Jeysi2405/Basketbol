@@ -32,6 +32,9 @@ class BasketbolViewModel : ViewModel() {
     var isPlayerLoading by mutableStateOf(false)
         private set
 
+    var playerErrorMessage by mutableStateOf<String?>(null)
+        private set
+
     var playerLastUpdatedMillis by mutableStateOf<Long?>(null)
         private set
 
@@ -92,12 +95,16 @@ class BasketbolViewModel : ViewModel() {
     private fun fetchPlayerInfo(eventId: String) {
         viewModelScope.launch {
             isPlayerLoading = true
+            playerErrorMessage = null
             try {
                 val response = RetrofitClient.api.getGameSummary(eventId)
                 teamPlayers = response.boxscore?.players.orEmpty()
                 playerLastUpdatedMillis = System.currentTimeMillis()
             } catch (e: Exception) {
                 e.printStackTrace()
+                if (teamPlayers.isEmpty()) {
+                    playerErrorMessage = "Unable to load player stats right now"
+                }
             } finally {
                 isPlayerLoading = false
             }

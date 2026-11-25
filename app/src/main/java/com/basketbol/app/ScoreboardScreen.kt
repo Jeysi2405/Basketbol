@@ -2,12 +2,18 @@ package com.basketbol.app
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,14 +74,6 @@ fun ScoreboardScreen(
 ) {
     var selectedFilter by remember { mutableStateOf(GameFilter.ALL) }
     var isCompact by remember { mutableStateOf(false) }
-    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
-
-    LaunchedEffect(lastUpdatedMillis) {
-        while (lastUpdatedMillis != null) {
-            nowMillis = System.currentTimeMillis()
-            delay(5_000L)
-        }
-    }
 
     val liveCount = remember(events) {
         events.count { it.status?.type?.state == "in" }
@@ -118,11 +116,6 @@ fun ScoreboardScreen(
         animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
         label = "list_spacing_anim"
     )
-
-    val lastUpdatedText = lastUpdatedMillis?.let { updatedAt ->
-        val elapsedSec = ((nowMillis - updatedAt) / 1000L).coerceAtLeast(0L)
-        if (elapsedSec < 5L) "Updated just now" else "Updated ${elapsedSec}s ago"
-    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -247,15 +240,7 @@ fun ScoreboardScreen(
                 )
             }
 
-            if (lastUpdatedText != null) {
-                Text(
-                    text = lastUpdatedText,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Normal,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
-                )
-            }
+            LastUpdatedLabel(lastUpdatedMillis = lastUpdatedMillis)
 
             Box(
                 modifier = Modifier
@@ -379,7 +364,14 @@ fun GameScoreCard(
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface
         ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (isLive) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+            } else {
+                MaterialTheme.colorScheme.outline
+            }
+        ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(modifier = Modifier.padding(cardPadding)) {
@@ -388,12 +380,51 @@ fun GameScoreCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = statusLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Medium,
-                    color = if (isLive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                if (isLive) {
+                    val pulseTransition = rememberInfiniteTransition(label = "live_pulse")
+                    val pulseAlpha by pulseTransition.animateFloat(
+                        initialValue = 0.45f,
+                        targetValue = 1f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+                            repeatMode = RepeatMode.Reverse
+                        ),
+                        label = "live_dot_alpha"
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .graphicsLayer { alpha = pulseAlpha }
+                                .background(
+                                    color = MaterialTheme.colorScheme.tertiary,
+                                    shape = CircleShape
+                                )
+                        )
+                        Text(
+                            text = "Live",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.tertiary
+                        )
+                        Text(
+                            text = statusText,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    Text(
+                        text = statusLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
                 if (diffText.isNotEmpty()) {
                     Text(
@@ -522,4 +553,28 @@ fun TeamScoreRow(
             color = scoreColor
         )
     }
+}
+
+@Composable
+private fun LastUpdatedLabel(lastUpdatedMillis: Long?) {
+    if (lastUpdatedMillis == null) return
+    var nowMillis by remember(lastUpdatedMillis) { mutableLongStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(lastUpdatedMillis) {
+        while (true) {
+            nowMillis = System.currentTimeMillis()
+            delay(5_000L)
+        }
+    }
+
+    val elapsedSec = ((nowMillis - lastUpdatedMillis) / 1000L).coerceAtLeast(0L)
+    val label = if (elapsedSec < 5L) "Updated just now" else "Updated ${elapsedSec}s ago"
+
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Normal,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+    )
 }

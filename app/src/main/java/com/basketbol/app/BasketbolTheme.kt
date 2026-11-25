@@ -13,53 +13,79 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val BasketbolDarkColors = darkColorScheme(
-    primary = Color(0xFF3B6EF6),
-    onPrimary = Color(0xFFF5F7FA),
-    background = Color(0xFF0E1116),
-    onBackground = Color(0xFFF3F4F6),
-    surface = Color(0xFF161B22),
-    onSurface = Color(0xFFF3F4F6),
-    onSurfaceVariant = Color(0xFF9CA3AF),
-    outline = Color(0xFF2A313C)
+    primary = Color(0xFFFF6B35),           // Broadcast Court Orange
+    onPrimary = Color(0xFF0A0C10),
+    primaryContainer = Color(0xFF2B1810),
+    onPrimaryContainer = Color(0xFFFFB499),
+    secondary = Color(0xFF38BDF8),         // Broadcast Info Cyan
+    onSecondary = Color(0xFF0A0C10),
+    tertiary = Color(0xFF22C55E),          // Live Indicator Green
+    background = Color(0xFF0A0C10),        // Deep Obsidian Canvas
+    onBackground = Color(0xFFF8FAFC),
+    surface = Color(0xFF12161F),           // Elevated Broadcast Card
+    onSurface = Color(0xFFF8FAFC),
+    surfaceVariant = Color(0xFF1A202C),    // Secondary Surface / Chip
+    onSurfaceVariant = Color(0xFF94A3B8),  // Muted Slate Text
+    outline = Color(0xFF262E3D),           // Crisp Hairline Divider
+    error = Color(0xFFEF4444)
 )
 
 private val BasketbolTypography = Typography(
     displayLarge = TextStyle(
-        fontWeight = FontWeight.Normal,
-        fontSize = 40.sp,
-        lineHeight = 46.sp
+        fontWeight = FontWeight.Bold,
+        fontSize = 36.sp,
+        lineHeight = 40.sp,
+        letterSpacing = (-0.5).sp,
+        fontFeatureSettings = "tnum"
     ),
     headlineMedium = TextStyle(
-        fontWeight = FontWeight.Medium,
-        fontSize = 28.sp,
-        lineHeight = 34.sp
+        fontWeight = FontWeight.Bold,
+        fontSize = 24.sp,
+        lineHeight = 30.sp,
+        letterSpacing = (-0.3).sp
     ),
     titleLarge = TextStyle(
-        fontWeight = FontWeight.Medium,
-        fontSize = 20.sp,
-        lineHeight = 26.sp
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 18.sp,
+        lineHeight = 24.sp,
+        letterSpacing = (-0.2).sp
+    ),
+    titleMedium = TextStyle(
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 16.sp,
+        lineHeight = 22.sp,
+        fontFeatureSettings = "tnum"
     ),
     bodyLarge = TextStyle(
         fontWeight = FontWeight.Normal,
-        fontSize = 17.sp,
-        lineHeight = 22.sp
+        fontSize = 15.sp,
+        lineHeight = 21.sp
+    ),
+    bodyMedium = TextStyle(
+        fontWeight = FontWeight.Normal,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        fontFeatureSettings = "tnum"
     ),
     labelLarge = TextStyle(
-        fontWeight = FontWeight.Medium,
-        fontSize = 15.sp,
-        lineHeight = 20.sp
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        letterSpacing = 0.2.sp
     ),
     labelSmall = TextStyle(
-        fontWeight = FontWeight.Normal,
-        fontSize = 13.sp,
-        lineHeight = 16.sp
+        fontWeight = FontWeight.Medium,
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
+        letterSpacing = 0.4.sp,
+        fontFeatureSettings = "tnum"
     )
 )
 
 private val BasketbolShapes = Shapes(
-    small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(24.dp)
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp)
 )
 
 @Composable
