@@ -43,7 +43,8 @@ data class BasketbolUiState(
     val settings: AppSettings = AppSettings(),
     val userProfile: UserProfile? = null,
     val profileMessage: String? = null,
-    val updateState: UpdateState = UpdateState.Idle
+    val updateState: UpdateState = UpdateState.Idle,
+    val whatsNewNotes: List<String>? = null
 )
 
 class BasketbolViewModel(application: Application) : AndroidViewModel(application) {
@@ -54,12 +55,24 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val initialSettings = settingsRepository.load()
     private val initialProfile = profileRepository.load()
+    private val initialWhatsNew: List<String>? = run {
+        val lastSeen = settingsRepository.getLastSeenVersionCode()
+        when {
+            lastSeen == 0 -> {
+                settingsRepository.setLastSeenVersionCode(BuildConfig.VERSION_CODE)
+                null
+            }
+            BuildConfig.VERSION_CODE > lastSeen -> CURRENT_VERSION_HIGHLIGHTS
+            else -> null
+        }
+    }
 
     private val _uiState = MutableStateFlow(
         BasketbolUiState(
             selectedTab = initialSettings.defaultStartTab.tab,
             settings = initialSettings,
-            userProfile = initialProfile
+            userProfile = initialProfile,
+            whatsNewNotes = initialWhatsNew
         )
     )
     val uiState: StateFlow<BasketbolUiState> = _uiState.asStateFlow()
@@ -418,9 +431,23 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update { it.copy(updateState = UpdateState.Idle) }
     }
 
+    fun dismissWhatsNew() {
+        settingsRepository.setLastSeenVersionCode(BuildConfig.VERSION_CODE)
+        _uiState.update { it.copy(whatsNewNotes = null) }
+    }
+
     private fun todayNbaDateParam(): String {
         val formatter = SimpleDateFormat("yyyyMMdd", Locale.US)
         formatter.timeZone = TimeZone.getTimeZone("America/New_York")
         return formatter.format(Date())
+    }
+
+    companion object {
+        private val CURRENT_VERSION_HIGHLIGHTS = listOf(
+            "Fixed GitHub 403 rate-limit errors when checking for updates",
+            "Added What's New release notes before downloading and after updating",
+            "Minimal left-vs-right Games scoreboard with today's NBA slate",
+            "Sorted Standings 1–15 with Playoffs / Play-In / Non-Playoffs tiers"
+        )
     }
 }

@@ -64,11 +64,18 @@ class SettingsRepository(context: Context) {
             .apply()
     }
 
+    fun getLastSeenVersionCode(): Int = prefs.getInt(KEY_LAST_SEEN_VERSION, 0)
+
+    fun setLastSeenVersionCode(versionCode: Int) {
+        prefs.edit().putInt(KEY_LAST_SEEN_VERSION, versionCode).apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "basketbol_settings"
         private const val KEY_THEME = "theme"
         private const val KEY_REFRESH = "refresh_interval"
         private const val KEY_START_TAB = "start_tab"
         private const val KEY_HIDE_SCORES = "hide_scores"
+        private const val KEY_LAST_SEEN_VERSION = "last_seen_version_code"
     }
 }

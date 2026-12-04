@@ -75,6 +75,40 @@ internal fun isNewerVersion(remoteTag: String, currentVersion: String): Boolean 
     return false
 }
 
+internal fun extractTagFromReleaseUrl(url: String): String? {
+    val marker = "/releases/tag/"
+    val idx = url.indexOf(marker)
+    if (idx == -1) return null
+    val raw = url.substring(idx + marker.length)
+        .substringBefore("?")
+        .substringBefore("#")
+        .trimEnd('/')
+    return raw.ifEmpty { null }
+}
+
+internal fun extractApkPathFromExpandedAssets(html: String): String? {
+    val regex = Regex("""href="(/[^"]+/releases/download/[^"]+\.apk)"""")
+    return regex.find(html)?.groupValues?.getOrNull(1)
+}
+
+internal fun extractReleaseNotesFromHtml(html: String): String {
+    val bodyRegex = Regex("""<div[^>]*class="[^"]*markdown-body[^"]*"[^>]*>([\s\S]*?)</div>""")
+    val raw = bodyRegex.find(html)?.groupValues?.getOrNull(1) ?: return ""
+    return raw
+        .replace(Regex("""(?i)<li[^>]*>"""), "• ")
+        .replace(Regex("""(?i)</li>|</p>|<br\s*/?>"""), "\n")
+        .replace(Regex("""<[^>]+>"""), "")
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .lines()
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .joinToString("\n")
+}
+
 class GitHubUpdater(private val context: Context) {
 
     private val gson = Gson()
@@ -92,6 +126,8 @@ class GitHubUpdater(private val context: Context) {
             }
 
             try {
+                checkViaWebRedirect(repo, currentVersion)?.let { return@withContext it }
+
                 val request = Request.Builder()
                     .url("https://api.github.com/repos/$repo/releases/latest")
                     .header("Accept", "application/vnd.github+json")
@@ -99,6 +135,9 @@ class GitHubUpdater(private val context: Context) {
                     .build()
 
                 client.newCall(request).execute().use { response ->
+                    if (response.code == 403 || response.code == 429) {
+                        return@withContext UpdateState.Error("GitHub rate limit reached; try again shortly")
+                    }
                     if (!response.isSuccessful) {
                         return@withContext UpdateState.Error("GitHub returned HTTP ${response.code}")
                     }
@@ -133,6 +172,63 @@ class GitHubUpdater(private val context: Context) {
                 UpdateState.Error(e.message ?: "Unable to check for updates")
             }
         }
+
+    private fun checkViaWebRedirect(repo: String, currentVersion: String): UpdateState? {
+        return runCatching {
+            val latestRequest = Request.Builder()
+                .url("https://github.com/$repo/releases/latest")
+                .header("User-Agent", "Basketbol-Android")
+                .build()
+
+            var releaseHtml = ""
+            val tag = client.newCall(latestRequest).execute().use { response ->
+                if (!response.isSuccessful) return null
+                releaseHtml = response.body?.string().orEmpty()
+                extractTagFromReleaseUrl(response.request.url.toString())
+            } ?: return null
+
+            if (!isNewerVersion(tag, currentVersion)) {
+                return UpdateState.UpToDate(currentVersion)
+            }
+
+            val releaseNotes = extractReleaseNotesFromHtml(releaseHtml)
+
+            val assetsRequest = Request.Builder()
+                .url("https://github.com/$repo/releases/expanded_assets/$tag")
+                .header("User-Agent", "Basketbol-Android")
+                .build()
+
+            val apkPath = client.newCall(assetsRequest).execute().use { response ->
+                if (!response.isSuccessful) return null
+                val html = response.body?.string().orEmpty()
+                extractApkPathFromExpandedAssets(html)
+            } ?: return null
+
+            val apkUrl = "https://github.com$apkPath"
+            val apkFileName = apkPath.substringAfterLast("/").ifEmpty { "basketbol-$tag.apk" }
+            val apkSize = runCatching {
+                val sizeReq = Request.Builder()
+                    .url(apkUrl)
+                    .head()
+                    .header("User-Agent", "Basketbol-Android")
+                    .build()
+                client.newCall(sizeReq).execute().use { probe ->
+                    probe.header("Content-Length")?.toLongOrNull() ?: 0L
+                }
+            }.getOrDefault(0L)
+
+            val cleanVersion = tag.removePrefix("v").removePrefix("V")
+            UpdateState.Available(
+                ReleaseInfo(
+                    versionName = cleanVersion,
+                    releaseNotes = releaseNotes,
+                    apkUrl = apkUrl,
+                    apkFileName = apkFileName,
+                    apkSizeBytes = apkSize
+                )
+            )
+        }.getOrNull()
+    }
 
     suspend fun downloadApkFast(
         release: ReleaseInfo,
