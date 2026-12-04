@@ -206,6 +206,7 @@ class MainActivity : ComponentActivity() {
                                             )
                                             BasketbolTab.STANDINGS -> StandingsScreen(
                                                 conferences = uiState.conferences,
+                                                nbaCupConferences = uiState.nbaCupConferences,
                                                 isLoading = uiState.isStandingsLoading,
                                                 errorMessage = uiState.standingsErrorMessage,
                                                 favoriteTeamId = favoriteTeamId,

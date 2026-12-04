@@ -4,6 +4,9 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -12,6 +15,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
@@ -35,6 +39,7 @@ data class BasketbolUiState(
     val isPlayerLoading: Boolean = false,
     val playerErrorMessage: String? = null,
     val conferences: List<ConferenceStandings> = emptyList(),
+    val nbaCupConferences: List<ConferenceStandings> = emptyList(),
     val isStandingsLoading: Boolean = false,
     val standingsErrorMessage: String? = null,
     val teams: List<NbaTeamInfo> = emptyList(),
@@ -115,17 +120,47 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
                 _uiState.update { it.copy(isScoreboardRefreshing = true) }
             }
             try {
-                val todayEvents = RetrofitClient.api.getScoreboard(dates = todayNbaDateParam()).events
-                val rawEvents = todayEvents.ifEmpty {
+                val (months, startOfTodayEt, endWindowMillis) = upcomingMonthWindow()
+                val fetchedEvents = coroutineScope {
+                    months.map { monthParam ->
+                        async {
+                            runCatching {
+                                RetrofitClient.api.getScoreboard(
+                                    dates = monthParam,
+                                    limit = 500
+                                ).events
+                            }.getOrDefault(emptyList())
+                        }
+                    }.awaitAll().flatten()
+                }
+
+                val deduped = fetchedEvents.distinctBy { it.id }
+                val windowEvents = deduped.filter { event ->
+                    val state = event.status?.type?.state
+                    if (state == "in") return@filter true
+                    val eventMillis = parseEspnIsoDateMillis(event.date)
+                    eventMillis != null && eventMillis in startOfTodayEt..endWindowMillis
+                }
+
+                val rawEvents = windowEvents.ifEmpty {
                     RetrofitClient.api.getScoreboard(dates = null).events
                 }
-                val sortedEvents = rawEvents.sortedBy { event ->
-                    when (event.status?.type?.state) {
-                        "in" -> 0
-                        "pre" -> 1
-                        else -> 2
-                    }
-                }
+
+                val sortedEvents = rawEvents.sortedWith(
+                    compareBy<NbaEvent>(
+                        {
+                            when (it.status?.type?.state) {
+                                "in" -> 0
+                                "pre" -> 1
+                                else -> 2
+                            }
+                        },
+                        { event ->
+                            val millis = parseEspnIsoDateMillis(event.date) ?: Long.MAX_VALUE
+                            if (event.status?.type?.state == "post") -millis else millis
+                        }
+                    )
+                )
                 _uiState.update { current ->
                     val updatedSelected = current.selectedEvent?.let { sel ->
                         sortedEvents.find { it.id == sel.id } ?: sel
@@ -198,12 +233,20 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             _uiState.update { it.copy(isStandingsLoading = true, standingsErrorMessage = null) }
             try {
-                val response = RetrofitClient.api.getStandings()
-                _uiState.update {
-                    it.copy(
-                        conferences = response.children,
-                        standingsErrorMessage = null
-                    )
+                coroutineScope {
+                    val regularDeferred = async { RetrofitClient.api.getStandings() }
+                    val cupDeferred = async {
+                        runCatching { RetrofitClient.api.getNbaCupStandings() }.getOrNull()
+                    }
+                    val regularResponse = regularDeferred.await()
+                    val cupResponse = cupDeferred.await()
+                    _uiState.update {
+                        it.copy(
+                            conferences = regularResponse.children,
+                            nbaCupConferences = cupResponse?.children ?: it.nbaCupConferences,
+                            standingsErrorMessage = null
+                        )
+                    }
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -436,18 +479,33 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update { it.copy(whatsNewNotes = null) }
     }
 
-    private fun todayNbaDateParam(): String {
-        val formatter = SimpleDateFormat("yyyyMMdd", Locale.US)
-        formatter.timeZone = TimeZone.getTimeZone("America/New_York")
-        return formatter.format(Date())
+    private fun upcomingMonthWindow(): Triple<List<String>, Long, Long> {
+        val etZone = TimeZone.getTimeZone("America/New_York")
+        val monthFormatter = SimpleDateFormat("yyyyMM", Locale.US).apply {
+            timeZone = etZone
+        }
+        val cal = Calendar.getInstance(etZone).apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val startOfTodayEt = cal.timeInMillis
+        val firstMonth = monthFormatter.format(cal.time)
+
+        cal.add(Calendar.DAY_OF_YEAR, 30)
+        val secondMonth = monthFormatter.format(cal.time)
+        val endWindowMillis = startOfTodayEt + 31L * 24 * 60 * 60 * 1000
+
+        val months = listOf(firstMonth, secondMonth).distinct()
+        return Triple(months, startOfTodayEt, endWindowMillis)
     }
 
     companion object {
         private val CURRENT_VERSION_HIGHLIGHTS = listOf(
-            "Fixed GitHub 403 rate-limit errors when checking for updates",
-            "Added What's New release notes before downloading and after updating",
-            "Minimal left-vs-right Games scoreboard with today's NBA slate",
-            "Sorted Standings 1–15 with Playoffs / Play-In / Non-Playoffs tiers"
+            "Games screen now displays incoming NBA games up to 1 month grouped by date",
+            "Added NBA Cup standings (East & West Groups A–C) and an NBA Cup Leaders preview",
+            "Replaced Games and Standings tabs with theme-styled selection boxes"
         )
     }
 }

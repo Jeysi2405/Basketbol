@@ -7,7 +7,8 @@ interface EspnApiService {
 
     @GET("apis/site/v2/sports/basketball/nba/scoreboard")
     suspend fun getScoreboard(
-        @Query("dates") dates: String? = null
+        @Query("dates") dates: String? = null,
+        @Query("limit") limit: Int? = null
     ): ScoreboardResponse
 
     @GET("apis/site/v2/sports/basketball/nba/summary")
@@ -17,6 +18,12 @@ interface EspnApiService {
 
     @GET("apis/v2/sports/basketball/nba/standings")
     suspend fun getStandings(): StandingsResponse
+
+    @GET("apis/v2/sports/basketball/nba/standings")
+    suspend fun getNbaCupStandings(
+        @Query("type") type: Int = 3,
+        @Query("level") level: Int = 3
+    ): StandingsResponse
 
     @GET("apis/site/v2/sports/basketball/nba/teams")
     suspend fun getTeams(): TeamsResponse

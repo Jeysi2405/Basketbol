@@ -8,7 +8,8 @@ data class StandingsResponse(
 
 data class ConferenceStandings(
     @SerializedName("name") val name: String = "",
-    @SerializedName("standings") val standings: StandingsGroup? = null
+    @SerializedName("standings") val standings: StandingsGroup? = null,
+    @SerializedName("children") val children: List<ConferenceStandings> = emptyList()
 )
 
 data class StandingsGroup(
@@ -47,6 +48,7 @@ internal fun sortStandingsEntries(entries: List<StandingsEntry>): List<Standings
         compareBy<StandingsEntry>(
             { it.statDouble("playoffSeed") ?: Double.MAX_VALUE },
             { -(it.statDouble("winPercent") ?: -1.0) },
+            { -(it.statDouble("pointDifferential") ?: Double.NEGATIVE_INFINITY) },
             { -(it.statDouble("wins") ?: -1.0) }
         )
     )

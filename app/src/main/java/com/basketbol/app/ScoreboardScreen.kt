@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
@@ -40,9 +40,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.basketbol.app.ui.components.BasketbolSelectBox
 import com.basketbol.app.ui.components.BasketbolTopBar
-import com.basketbol.app.ui.components.FilterTabRow
 import com.basketbol.app.ui.components.StateMessage
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 enum class GameFilter(val baseLabel: String) {
     ALL("All"),
@@ -101,19 +105,33 @@ fun ScoreboardScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            FilterTabRow(
-                items = GameFilter.entries,
-                selectedItem = selectedFilter,
-                label = { filter ->
-                    val count = when (filter) {
-                        GameFilter.LIVE -> liveCount
-                        GameFilter.FINAL -> finalCount
-                        GameFilter.ALL -> 0
-                    }
-                    if (count > 0) "${filter.baseLabel} ($count)" else filter.baseLabel
-                },
-                onSelect = { selectedFilter = it }
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BasketbolSelectBox(
+                    items = GameFilter.entries,
+                    selectedItem = selectedFilter,
+                    label = { filter ->
+                        val count = when (filter) {
+                            GameFilter.ALL -> events.size
+                            GameFilter.LIVE -> liveCount
+                            GameFilter.FINAL -> finalCount
+                        }
+                        if (count > 0) "${filter.baseLabel} ($count)" else filter.baseLabel
+                    },
+                    onSelect = { selectedFilter = it }
+                )
+
+                Text(
+                    text = "Next 30 days",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
             PullToRefreshBox(
                 isRefreshing = isRefreshing,
@@ -161,7 +179,26 @@ fun ScoreboardScreen(
                             contentPadding = PaddingValues(vertical = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            items(filteredEvents, key = { it.id }) { event ->
+                            itemsIndexed(filteredEvents, key = { _, item -> item.id }) { index, event ->
+                                val currentSection = gameSectionLabel(event, selectedFilter)
+                                val previousSection = filteredEvents.getOrNull(index - 1)
+                                    ?.let { gameSectionLabel(it, selectedFilter) }
+
+                                if (currentSection.isNotEmpty() && currentSection != previousSection) {
+                                    Text(
+                                        text = currentSection,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(
+                                            start = 20.dp,
+                                            end = 20.dp,
+                                            top = if (index == 0) 4.dp else 12.dp,
+                                            bottom = 2.dp
+                                        )
+                                    )
+                                }
+
                                 ScoreboardRow(
                                     event = event,
                                     favoriteTeamId = favoriteTeamId,
@@ -174,6 +211,32 @@ fun ScoreboardScreen(
                 }
             }
         }
+    }
+}
+
+private fun gameSectionLabel(event: NbaEvent, filter: GameFilter): String {
+    if (filter == GameFilter.ALL && event.status?.type?.state == "in") {
+        return "LIVE NOW"
+    }
+    return formatGameDateHeader(event.date)
+}
+
+private fun formatGameDateHeader(isoDate: String): String {
+    val millis = parseEspnIsoDateMillis(isoDate) ?: return ""
+    val eventCal = Calendar.getInstance().apply { timeInMillis = millis }
+    val todayCal = Calendar.getInstance()
+    val tomorrowCal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1) }
+
+    fun Calendar.sameDayAs(other: Calendar): Boolean =
+        get(Calendar.YEAR) == other.get(Calendar.YEAR) &&
+            get(Calendar.DAY_OF_YEAR) == other.get(Calendar.DAY_OF_YEAR)
+
+    return when {
+        eventCal.sameDayAs(todayCal) -> "TODAY"
+        eventCal.sameDayAs(tomorrowCal) -> "TOMORROW"
+        else -> SimpleDateFormat("EEE, MMM d", Locale.US)
+            .format(Date(millis))
+            .uppercase(Locale.US)
     }
 }
 
