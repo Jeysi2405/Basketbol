@@ -1,18 +1,31 @@
 package com.basketbol.app
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.FormatListNumbered
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.SportsBasketball
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -20,20 +33,50 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.basketbol.app.ui.theme.BasketbolTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
+        )
         setContent {
-            BasketbolDarkTheme {
+            val viewModel: BasketbolViewModel = viewModel()
+            val uiState by viewModel.uiState.collectAsState()
+            val darkTheme = when (uiState.settings.theme) {
+                ThemePreference.SYSTEM -> isSystemInDarkTheme()
+                ThemePreference.LIGHT -> false
+                ThemePreference.DARK -> true
+            }
+
+            DisposableEffect(darkTheme) {
+                val barStyle = if (darkTheme) {
+                    SystemBarStyle.dark(Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                }
+                enableEdgeToEdge(
+                    statusBarStyle = barStyle,
+                    navigationBarStyle = barStyle
+                )
+                onDispose {}
+            }
+
+            BasketbolTheme(darkTheme = darkTheme) {
                 Surface(color = MaterialTheme.colorScheme.background) {
-                    val viewModel: BasketbolViewModel = viewModel()
-                    val uiState by viewModel.uiState.collectAsState()
                     val currentEvent = uiState.selectedEvent
+                    val favoriteTeamId = uiState.userProfile?.favoriteTeamId.orEmpty()
+                    val context = LocalContext.current
 
                     if (currentEvent != null) {
                         BackHandler { viewModel.closeGame() }
@@ -44,12 +87,12 @@ class MainActivity : ComponentActivity() {
                         transitionSpec = {
                             fadeIn(
                                 animationSpec = tween(
-                                    durationMillis = 200,
+                                    durationMillis = 120,
                                     easing = FastOutSlowInEasing
                                 )
                             ) togetherWith fadeOut(
                                 animationSpec = tween(
-                                    durationMillis = 200,
+                                    durationMillis = 120,
                                     easing = FastOutSlowInEasing
                                 )
                             )
@@ -58,17 +101,26 @@ class MainActivity : ComponentActivity() {
                     ) { event ->
                         if (event != null) {
                             val competitors = event.competitions.firstOrNull()?.competitors.orEmpty()
-                            val awayTeamId = competitors.find { it.homeAway == "away" }?.team?.id.orEmpty()
-                            val homeTeamId = competitors.find { it.homeAway == "home" }?.team?.id.orEmpty()
+                            val awayCompetitor = competitors.find { it.homeAway == "away" }
+                            val homeCompetitor = competitors.find { it.homeAway == "home" }
+                            val eventState = event.status?.type?.state.orEmpty()
 
                             PlayerInfoScreen(
                                 gameTitle = event.shortName.ifEmpty { event.name },
-                                awayTeamId = awayTeamId,
-                                homeTeamId = homeTeamId,
+                                statusLabel = event.status?.type?.shortDetail ?: "Scheduled",
+                                isGameLive = eventState == "in",
+                                hasScores = eventState == "in" || eventState == "post",
+                                awayTeamId = awayCompetitor?.team?.id.orEmpty(),
+                                awayTeamAbbr = awayCompetitor?.team?.abbreviation.orEmpty(),
+                                awayTeamLogo = awayCompetitor?.team?.logo.orEmpty(),
+                                awayScore = awayCompetitor?.score ?: "0",
+                                homeTeamId = homeCompetitor?.team?.id.orEmpty(),
+                                homeTeamAbbr = homeCompetitor?.team?.abbreviation.orEmpty(),
+                                homeTeamLogo = homeCompetitor?.team?.logo.orEmpty(),
+                                homeScore = homeCompetitor?.score ?: "0",
                                 teamPlayers = uiState.teamPlayers,
                                 isLoading = uiState.isPlayerLoading,
                                 errorMessage = uiState.playerErrorMessage,
-                                lastUpdatedMillis = uiState.playerLastUpdatedMillis,
                                 onRefresh = { viewModel.refreshPlayerInfo() },
                                 onBack = { viewModel.closeGame() }
                             )
@@ -76,27 +128,49 @@ class MainActivity : ComponentActivity() {
                             Scaffold(
                                 containerColor = MaterialTheme.colorScheme.background,
                                 bottomBar = {
-                                    NavigationBar(
-                                        containerColor = MaterialTheme.colorScheme.surface,
-                                        contentColor = MaterialTheme.colorScheme.onSurface
-                                    ) {
-                                        BasketbolTab.entries.forEach { tab ->
-                                            NavigationBarItem(
-                                                selected = uiState.selectedTab == tab,
-                                                onClick = { viewModel.selectTab(tab) },
-                                                icon = {},
-                                                label = {
-                                                    Text(
-                                                        text = tab.label,
-                                                        style = MaterialTheme.typography.labelLarge
+                                    Column {
+                                        HorizontalDivider(
+                                            thickness = 0.5.dp,
+                                            color = MaterialTheme.colorScheme.outlineVariant
+                                        )
+                                        NavigationBar(
+                                            containerColor = MaterialTheme.colorScheme.background,
+                                            contentColor = MaterialTheme.colorScheme.onBackground,
+                                            tonalElevation = 0.dp
+                                        ) {
+                                            BasketbolTab.entries.forEach { tab ->
+                                                val tabIcon = when (tab) {
+                                                    BasketbolTab.GAMES -> Icons.Outlined.SportsBasketball
+                                                    BasketbolTab.STANDINGS -> Icons.Outlined.FormatListNumbered
+                                                    BasketbolTab.TEAMS -> Icons.Outlined.Groups
+                                                    BasketbolTab.PROFILE -> Icons.Outlined.Person
+                                                    BasketbolTab.SETTINGS -> Icons.Outlined.Settings
+                                                }
+                                                NavigationBarItem(
+                                                    selected = uiState.selectedTab == tab,
+                                                    onClick = { viewModel.selectTab(tab) },
+                                                    icon = {
+                                                        Icon(
+                                                            imageVector = tabIcon,
+                                                            contentDescription = tab.label
+                                                        )
+                                                    },
+                                                    label = {
+                                                        Text(
+                                                            text = tab.label,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            maxLines = 1
+                                                        )
+                                                    },
+                                                    colors = NavigationBarItemDefaults.colors(
+                                                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                                                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        indicatorColor = ComposeColor.Transparent
                                                     )
-                                                },
-                                                colors = NavigationBarItemDefaults.colors(
-                                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    indicatorColor = MaterialTheme.colorScheme.surfaceVariant
                                                 )
-                                            )
+                                            }
                                         }
                                     }
                                 }
@@ -104,19 +178,19 @@ class MainActivity : ComponentActivity() {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .padding(innerPadding)
+                                        .padding(bottom = innerPadding.calculateBottomPadding())
                                 ) {
                                     AnimatedContent(
                                         targetState = uiState.selectedTab,
                                         transitionSpec = {
                                             fadeIn(
                                                 animationSpec = tween(
-                                                    durationMillis = 150,
+                                                    durationMillis = 120,
                                                     easing = FastOutSlowInEasing
                                                 )
                                             ) togetherWith fadeOut(
                                                 animationSpec = tween(
-                                                    durationMillis = 150,
+                                                    durationMillis = 120,
                                                     easing = FastOutSlowInEasing
                                                 )
                                             )
@@ -127,20 +201,52 @@ class MainActivity : ComponentActivity() {
                                             BasketbolTab.GAMES -> ScoreboardScreen(
                                                 events = uiState.events,
                                                 isLoading = uiState.isScoreboardLoading,
+                                                isRefreshing = uiState.isScoreboardRefreshing,
                                                 statusMessage = uiState.scoreboardMessage,
-                                                lastUpdatedMillis = uiState.lastUpdatedMillis,
-                                                onRefresh = { viewModel.fetchScoreboard() },
+                                                favoriteTeamId = favoriteTeamId,
+                                                hideScores = uiState.settings.hideScores,
+                                                onRefresh = { viewModel.fetchScoreboard(isManualRefresh = true) },
                                                 onGameClick = { selected -> viewModel.openGame(selected) }
                                             )
                                             BasketbolTab.STANDINGS -> StandingsScreen(
                                                 conferences = uiState.conferences,
                                                 isLoading = uiState.isStandingsLoading,
+                                                favoriteTeamId = favoriteTeamId,
                                                 onRefresh = { viewModel.fetchStandings() }
                                             )
                                             BasketbolTab.TEAMS -> TeamsScreen(
                                                 teams = uiState.teams,
                                                 isLoading = uiState.isTeamsLoading,
                                                 onRefresh = { viewModel.fetchTeams() }
+                                            )
+                                            BasketbolTab.PROFILE -> ProfileScreen(
+                                                isFirebaseConfigured = uiState.isFirebaseConfigured,
+                                                userProfile = uiState.userProfile,
+                                                teams = uiState.teams,
+                                                isLoading = uiState.isAuthLoading,
+                                                errorMessage = uiState.authErrorMessage,
+                                                onSignInEmail = { e, p -> viewModel.signInWithEmail(e, p) },
+                                                onSignUpEmail = { n, e, p -> viewModel.signUpWithEmail(n, e, p) },
+                                                onGoogleIdToken = { token -> viewModel.signInWithGoogleIdToken(token) },
+                                                onAuthError = { msg -> viewModel.reportAuthError(msg) },
+                                                onClearError = { viewModel.clearAuthError() },
+                                                onUpdateDisplayName = { name -> viewModel.updateDisplayName(name) },
+                                                onSelectFavoriteTeam = { team -> viewModel.updateFavoriteTeam(team) },
+                                                onSignOut = { viewModel.signOut() },
+                                                onDeleteAccount = { viewModel.deleteAccount() }
+                                            )
+                                            BasketbolTab.SETTINGS -> SettingsScreen(
+                                                settings = uiState.settings,
+                                                updateState = uiState.updateState,
+                                                onSelectTheme = { viewModel.updateTheme(it) },
+                                                onSelectRefreshInterval = { viewModel.updateRefreshInterval(it) },
+                                                onSelectDefaultStartTab = { viewModel.updateDefaultStartTab(it) },
+                                                onToggleHideScores = { viewModel.updateHideScores(it) },
+                                                onCheckForUpdates = { viewModel.checkForUpdates() },
+                                                onDownloadUpdate = { release -> viewModel.downloadUpdate(release) },
+                                                onInstallApk = { file ->
+                                                    viewModel.updater.installApk(context, file)
+                                                }
                                             )
                                         }
                                     }

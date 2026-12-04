@@ -31,3 +31,7 @@ data class StandingsStat(
     @SerializedName("name") val name: String = "",
     @SerializedName("displayValue") val displayValue: String = ""
 )
+
+data class TeamLogo(
+    @SerializedName("href") val href: String = ""
+)
