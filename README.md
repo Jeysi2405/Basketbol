@@ -4,7 +4,7 @@ A minimal, clean NBA live scores, box scores, standings, and teams app for Andro
 
 ## Download
 
-- **Latest APK**: [Download from GitHub Releases](https://github.com/Jeysi2405/Basketbol/releases/latest) (`Basketbol-v1.0.apk`)
+- **Latest APK**: [Download from GitHub Releases](https://github.com/Jeysi2405/Basketbol/releases/latest) (`Basketbol-v1.1.apk`)
 - **Requirements**: Android 7.0 (API 24) or higher
 - **In-app Updates**: Once installed, open **Settings → Check for updates** to download and install newer GitHub releases directly inside the app.
 
@@ -14,7 +14,7 @@ A minimal, clean NBA live scores, box scores, standings, and teams app for Andro
 - **Box Score**: Flat, aligned `PLAYER | MIN | PTS | REB | AST` table with an Away/Home switcher, tap-to-sort stat columns, and starter/bench separation.
 - **Standings**: Eastern and Western conference tables with `W-L`, `PCT`, `GB`, playoff/play-in cutoff lines, and favorite team highlighting.
 - **Teams**: All 30 NBA teams with instant search by name, city, or abbreviation.
-- **Profile**: Email/Password and Google Sign-In (Credential Manager) backed by Firebase Auth and Cloud Firestore, with editable display name, favorite team sync, sign-out, and account deletion.
+- **Profile**: Local on-device profile (display name and favorite team) with `.json` backup export and import so you can restore your profile and settings anytime after reinstalling or switching devices.
 - **Settings**: System / Light / Dark theme override, configurable live score polling (`15s`, `20s`, `60s`, `Off`), default start tab, spoiler-free mode, and multi-connection GitHub Releases APK updater.
 
 ## Tech Stack
@@ -22,7 +22,7 @@ A minimal, clean NBA live scores, box scores, standings, and teams app for Andro
 - **UI**: Kotlin, Jetpack Compose, Material 3 (adaptive monochrome Light & Dark theme)
 - **Architecture**: MVVM (`AndroidViewModel`, `StateFlow`)
 - **Networking & Images**: Retrofit 3, OkHttp 4 (4-chunk parallel ranged APK downloader), Gson, Coil
-- **Auth & Sync**: Firebase Auth, Cloud Firestore, Android Credential Manager (Google ID)
+- **Persistence & Backup**: `SharedPreferences` + Storage Access Framework (`.json` export/import)
 
 ## Build from Source
 
@@ -41,9 +41,8 @@ A minimal, clean NBA live scores, box scores, standings, and teams app for Andro
 .\gradlew.bat :app:testDebugUnitTest
 ```
 
-### Optional Configuration
+### Configuration
 
-- **Firebase & Google Sign-In**: Place your `google-services.json` inside `app/` (the Google Services plugin applies automatically when present) and set `GOOGLE_WEB_CLIENT_ID` in `app/build.gradle.kts`.
 - **In-app Updates**: `GITHUB_REPO` in `app/build.gradle.kts` defaults to `"Jeysi2405/Basketbol"`.
 
 ## Data Source & Disclaimer

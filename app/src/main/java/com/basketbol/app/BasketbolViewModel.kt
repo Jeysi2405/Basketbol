@@ -37,10 +37,8 @@ data class BasketbolUiState(
     val teams: List<NbaTeamInfo> = emptyList(),
     val isTeamsLoading: Boolean = false,
     val settings: AppSettings = AppSettings(),
-    val isFirebaseConfigured: Boolean = false,
     val userProfile: UserProfile? = null,
-    val isAuthLoading: Boolean = false,
-    val authErrorMessage: String? = null,
+    val profileMessage: String? = null,
     val updateState: UpdateState = UpdateState.Idle
 )
 
@@ -51,12 +49,13 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
     val updater = GitHubUpdater(application)
 
     private val initialSettings = settingsRepository.load()
+    private val initialProfile = profileRepository.load()
 
     private val _uiState = MutableStateFlow(
         BasketbolUiState(
             selectedTab = initialSettings.defaultStartTab.tab,
             settings = initialSettings,
-            isFirebaseConfigured = profileRepository.isFirebaseConfigured
+            userProfile = initialProfile
         )
     )
     val uiState: StateFlow<BasketbolUiState> = _uiState.asStateFlow()
@@ -69,15 +68,6 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
             BasketbolTab.STANDINGS -> fetchStandings()
             BasketbolTab.TEAMS -> fetchTeams()
             else -> Unit
-        }
-        loadInitialProfile()
-    }
-
-    private fun loadInitialProfile() {
-        if (!profileRepository.isFirebaseConfigured) return
-        viewModelScope.launch {
-            val profile = profileRepository.getCurrentProfile()
-            _uiState.update { it.copy(userProfile = profile) }
         }
     }
 
@@ -256,127 +246,79 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update { it.copy(settings = updated) }
     }
 
-    // Auth & Profile actions
+    // Local Profile & Backup actions
 
-    fun signInWithEmail(email: String, password: String) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isAuthLoading = true, authErrorMessage = null) }
-            profileRepository.signInWithEmail(email, password)
-                .onSuccess { profile ->
-                    _uiState.update { it.copy(userProfile = profile, isAuthLoading = false) }
-                }
-                .onFailure { err ->
-                    _uiState.update {
-                        it.copy(
-                            isAuthLoading = false,
-                            authErrorMessage = err.message ?: "Unable to sign in"
-                        )
-                    }
-                }
-        }
-    }
-
-    fun signUpWithEmail(displayName: String, email: String, password: String) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isAuthLoading = true, authErrorMessage = null) }
-            profileRepository.signUpWithEmail(displayName, email, password)
-                .onSuccess { profile ->
-                    _uiState.update { it.copy(userProfile = profile, isAuthLoading = false) }
-                }
-                .onFailure { err ->
-                    _uiState.update {
-                        it.copy(
-                            isAuthLoading = false,
-                            authErrorMessage = err.message ?: "Unable to create account"
-                        )
-                    }
-                }
-        }
-    }
-
-    fun signInWithGoogleIdToken(idToken: String) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isAuthLoading = true, authErrorMessage = null) }
-            profileRepository.signInWithGoogleIdToken(idToken)
-                .onSuccess { profile ->
-                    _uiState.update { it.copy(userProfile = profile, isAuthLoading = false) }
-                }
-                .onFailure { err ->
-                    _uiState.update {
-                        it.copy(
-                            isAuthLoading = false,
-                            authErrorMessage = err.message ?: "Google sign-in failed"
-                        )
-                    }
-                }
-        }
-    }
-
-    fun reportAuthError(message: String) {
-        _uiState.update { it.copy(authErrorMessage = message, isAuthLoading = false) }
-    }
-
-    fun clearAuthError() {
-        _uiState.update { it.copy(authErrorMessage = null) }
+    fun createLocalProfile(displayName: String, favoriteTeam: NbaTeamInfo?) {
+        val trimmed = displayName.trim()
+        if (trimmed.isEmpty()) return
+        val profile = UserProfile(
+            displayName = trimmed,
+            favoriteTeamId = favoriteTeam?.id.orEmpty(),
+            favoriteTeamName = favoriteTeam?.displayName.orEmpty(),
+            favoriteTeamAbbr = favoriteTeam?.abbreviation.orEmpty(),
+            favoriteTeamLogo = favoriteTeam?.logos?.firstOrNull()?.href.orEmpty()
+        )
+        profileRepository.save(profile)
+        _uiState.update { it.copy(userProfile = profile, profileMessage = null) }
     }
 
     fun updateDisplayName(newName: String) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isAuthLoading = true, authErrorMessage = null) }
-            profileRepository.updateDisplayName(newName)
-                .onSuccess { profile ->
-                    _uiState.update { it.copy(userProfile = profile, isAuthLoading = false) }
-                }
-                .onFailure { err ->
-                    _uiState.update {
-                        it.copy(
-                            isAuthLoading = false,
-                            authErrorMessage = err.message ?: "Unable to update name"
-                        )
-                    }
-                }
-        }
+        val current = _uiState.value.userProfile ?: return
+        val trimmed = newName.trim()
+        if (trimmed.isEmpty()) return
+        val updated = current.copy(displayName = trimmed)
+        profileRepository.save(updated)
+        _uiState.update { it.copy(userProfile = updated, profileMessage = null) }
     }
 
     fun updateFavoriteTeam(team: NbaTeamInfo?) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isAuthLoading = true, authErrorMessage = null) }
-            profileRepository.updateFavoriteTeam(team)
-                .onSuccess { profile ->
-                    _uiState.update { it.copy(userProfile = profile, isAuthLoading = false) }
-                }
-                .onFailure { err ->
-                    _uiState.update {
-                        it.copy(
-                            isAuthLoading = false,
-                            authErrorMessage = err.message ?: "Unable to save favorite team"
-                        )
-                    }
-                }
-        }
+        val current = _uiState.value.userProfile ?: return
+        val updated = current.copy(
+            favoriteTeamId = team?.id.orEmpty(),
+            favoriteTeamName = team?.displayName.orEmpty(),
+            favoriteTeamAbbr = team?.abbreviation.orEmpty(),
+            favoriteTeamLogo = team?.logos?.firstOrNull()?.href.orEmpty()
+        )
+        profileRepository.save(updated)
+        _uiState.update { it.copy(userProfile = updated, profileMessage = null) }
     }
 
-    fun signOut() {
-        profileRepository.signOut()
-        _uiState.update { it.copy(userProfile = null, authErrorMessage = null) }
+    fun deleteLocalProfile() {
+        profileRepository.clear()
+        _uiState.update { it.copy(userProfile = null, profileMessage = null) }
     }
 
-    fun deleteAccount() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isAuthLoading = true, authErrorMessage = null) }
-            profileRepository.deleteAccount()
-                .onSuccess {
-                    _uiState.update { it.copy(userProfile = null, isAuthLoading = false) }
+    fun buildBackupJson(): String? {
+        val profile = _uiState.value.userProfile ?: return null
+        return serializeProfileBackup(profile, _uiState.value.settings)
+    }
+
+    fun importBackupJson(json: String) {
+        deserializeProfileBackup(json)
+            .onSuccess { backup ->
+                val previousInterval = _uiState.value.settings.refreshInterval
+                profileRepository.save(backup.profile)
+                settingsRepository.save(backup.settings)
+                if (backup.settings.refreshInterval != previousInterval) {
+                    restartScorePolling(backup.settings.refreshInterval.millis)
                 }
-                .onFailure { err ->
-                    _uiState.update {
-                        it.copy(
-                            isAuthLoading = false,
-                            authErrorMessage = err.message ?: "Unable to delete account"
-                        )
-                    }
+                _uiState.update {
+                    it.copy(
+                        userProfile = backup.profile,
+                        settings = backup.settings,
+                        profileMessage = "Profile and settings restored"
+                    )
                 }
-        }
+            }
+            .onFailure { err ->
+                _uiState.update {
+                    it.copy(profileMessage = err.message ?: "Unable to read backup file")
+                }
+            }
+    }
+
+    fun setProfileMessage(message: String?) {
+        _uiState.update { it.copy(profileMessage = message) }
     }
 
     // GitHub Releases Updater actions

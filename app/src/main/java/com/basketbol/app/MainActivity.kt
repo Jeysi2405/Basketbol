@@ -24,7 +24,6 @@ import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SportsBasketball
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -128,49 +127,43 @@ class MainActivity : ComponentActivity() {
                             Scaffold(
                                 containerColor = MaterialTheme.colorScheme.background,
                                 bottomBar = {
-                                    Column {
-                                        HorizontalDivider(
-                                            thickness = 0.5.dp,
-                                            color = MaterialTheme.colorScheme.outlineVariant
-                                        )
-                                        NavigationBar(
-                                            containerColor = MaterialTheme.colorScheme.background,
-                                            contentColor = MaterialTheme.colorScheme.onBackground,
-                                            tonalElevation = 0.dp
-                                        ) {
-                                            BasketbolTab.entries.forEach { tab ->
-                                                val tabIcon = when (tab) {
-                                                    BasketbolTab.GAMES -> Icons.Outlined.SportsBasketball
-                                                    BasketbolTab.STANDINGS -> Icons.Outlined.FormatListNumbered
-                                                    BasketbolTab.TEAMS -> Icons.Outlined.Groups
-                                                    BasketbolTab.PROFILE -> Icons.Outlined.Person
-                                                    BasketbolTab.SETTINGS -> Icons.Outlined.Settings
-                                                }
-                                                NavigationBarItem(
-                                                    selected = uiState.selectedTab == tab,
-                                                    onClick = { viewModel.selectTab(tab) },
-                                                    icon = {
-                                                        Icon(
-                                                            imageVector = tabIcon,
-                                                            contentDescription = tab.label
-                                                        )
-                                                    },
-                                                    label = {
-                                                        Text(
-                                                            text = tab.label,
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            maxLines = 1
-                                                        )
-                                                    },
-                                                    colors = NavigationBarItemDefaults.colors(
-                                                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                                                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        indicatorColor = ComposeColor.Transparent
-                                                    )
-                                                )
+                                    NavigationBar(
+                                        containerColor = MaterialTheme.colorScheme.background,
+                                        contentColor = MaterialTheme.colorScheme.onBackground,
+                                        tonalElevation = 0.dp
+                                    ) {
+                                        BasketbolTab.entries.forEach { tab ->
+                                            val tabIcon = when (tab) {
+                                                BasketbolTab.GAMES -> Icons.Outlined.SportsBasketball
+                                                BasketbolTab.STANDINGS -> Icons.Outlined.FormatListNumbered
+                                                BasketbolTab.TEAMS -> Icons.Outlined.Groups
+                                                BasketbolTab.PROFILE -> Icons.Outlined.Person
+                                                BasketbolTab.SETTINGS -> Icons.Outlined.Settings
                                             }
+                                            NavigationBarItem(
+                                                selected = uiState.selectedTab == tab,
+                                                onClick = { viewModel.selectTab(tab) },
+                                                icon = {
+                                                    Icon(
+                                                        imageVector = tabIcon,
+                                                        contentDescription = tab.label
+                                                    )
+                                                },
+                                                label = {
+                                                    Text(
+                                                        text = tab.label,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        maxLines = 1
+                                                    )
+                                                },
+                                                colors = NavigationBarItemDefaults.colors(
+                                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    indicatorColor = ComposeColor.Transparent
+                                                )
+                                            )
                                         }
                                     }
                                 }
@@ -220,20 +213,26 @@ class MainActivity : ComponentActivity() {
                                                 onRefresh = { viewModel.fetchTeams() }
                                             )
                                             BasketbolTab.PROFILE -> ProfileScreen(
-                                                isFirebaseConfigured = uiState.isFirebaseConfigured,
                                                 userProfile = uiState.userProfile,
                                                 teams = uiState.teams,
-                                                isLoading = uiState.isAuthLoading,
-                                                errorMessage = uiState.authErrorMessage,
-                                                onSignInEmail = { e, p -> viewModel.signInWithEmail(e, p) },
-                                                onSignUpEmail = { n, e, p -> viewModel.signUpWithEmail(n, e, p) },
-                                                onGoogleIdToken = { token -> viewModel.signInWithGoogleIdToken(token) },
-                                                onAuthError = { msg -> viewModel.reportAuthError(msg) },
-                                                onClearError = { viewModel.clearAuthError() },
-                                                onUpdateDisplayName = { name -> viewModel.updateDisplayName(name) },
-                                                onSelectFavoriteTeam = { team -> viewModel.updateFavoriteTeam(team) },
-                                                onSignOut = { viewModel.signOut() },
-                                                onDeleteAccount = { viewModel.deleteAccount() }
+                                                profileMessage = uiState.profileMessage,
+                                                onCreateProfile = { name, team ->
+                                                    viewModel.createLocalProfile(name, team)
+                                                },
+                                                onUpdateDisplayName = { name ->
+                                                    viewModel.updateDisplayName(name)
+                                                },
+                                                onSelectFavoriteTeam = { team ->
+                                                    viewModel.updateFavoriteTeam(team)
+                                                },
+                                                onBuildBackupJson = { viewModel.buildBackupJson() },
+                                                onImportBackup = { json ->
+                                                    viewModel.importBackupJson(json)
+                                                },
+                                                onProfileMessage = { msg ->
+                                                    viewModel.setProfileMessage(msg)
+                                                },
+                                                onDeleteProfile = { viewModel.deleteLocalProfile() }
                                             )
                                             BasketbolTab.SETTINGS -> SettingsScreen(
                                                 settings = uiState.settings,

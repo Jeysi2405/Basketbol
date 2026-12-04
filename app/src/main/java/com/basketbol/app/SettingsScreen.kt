@@ -17,7 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -82,7 +81,6 @@ fun SettingsScreen(
                     onSelect = onSelectTheme
                 )
             }
-            SettingsDivider()
 
             // LIVE SCORES
             SettingsSectionHeader("LIVE SCORES")
@@ -104,7 +102,6 @@ fun SettingsScreen(
                     onSelect = onSelectRefreshInterval
                 )
             }
-            SettingsDivider()
 
             Column(
                 modifier = Modifier
@@ -124,7 +121,6 @@ fun SettingsScreen(
                     onSelect = onSelectDefaultStartTab
                 )
             }
-            SettingsDivider()
 
             Row(
                 modifier = Modifier
@@ -161,7 +157,6 @@ fun SettingsScreen(
                     )
                 )
             }
-            SettingsDivider()
 
             // UPDATES
             SettingsSectionHeader("UPDATES")
@@ -173,14 +168,11 @@ fun SettingsScreen(
                     onInstallApk(file)
                 }
             )
-            SettingsDivider()
 
             // ABOUT
             SettingsSectionHeader("ABOUT")
             AboutRow(label = "Version", value = BuildConfig.VERSION_NAME)
-            SettingsDivider()
             AboutRow(label = "Data source", value = "ESPN Public API")
-            SettingsDivider()
 
             Spacer(modifier = Modifier.height(24.dp))
         }
@@ -396,13 +388,5 @@ private fun SettingsSectionHeader(text: String) {
         fontWeight = FontWeight.Medium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 6.dp)
-    )
-}
-
-@Composable
-private fun SettingsDivider() {
-    HorizontalDivider(
-        thickness = 0.5.dp,
-        color = MaterialTheme.colorScheme.outlineVariant
     )
 }

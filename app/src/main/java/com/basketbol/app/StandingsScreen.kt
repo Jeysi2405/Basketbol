@@ -141,16 +141,32 @@ fun StandingsScreen(
                                     modifier = Modifier.width(38.dp)
                                 )
                             }
-                            HorizontalDivider(
-                                thickness = 0.5.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant
-                            )
 
                             LazyColumn(modifier = Modifier.fillMaxSize()) {
                                 itemsIndexed(
                                     entries,
                                     key = { idx, item -> item.team.id.ifEmpty { idx.toString() } }
                                 ) { index, entry ->
+                                    when (index) {
+                                        0 -> TierLabel("PLAYOFFS")
+                                        6 -> {
+                                            HorizontalDivider(
+                                                thickness = 1.dp,
+                                                color = MaterialTheme.colorScheme.outline,
+                                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+                                            )
+                                            TierLabel("PLAY-IN")
+                                        }
+                                        10 -> {
+                                            HorizontalDivider(
+                                                thickness = 1.dp,
+                                                color = MaterialTheme.colorScheme.outline,
+                                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+                                            )
+                                            TierLabel("NON-PLAYOFFS")
+                                        }
+                                    }
+
                                     val wins = entry.stats.find { it.name == "wins" }?.displayValue ?: "-"
                                     val losses = entry.stats.find { it.name == "losses" }?.displayValue ?: "-"
                                     val pct = entry.stats.find { it.name == "winPercent" }?.displayValue ?: "-"
@@ -167,7 +183,7 @@ fun StandingsScreen(
                                                     Modifier
                                                 }
                                             )
-                                            .padding(horizontal = 20.dp, vertical = 11.dp),
+                                            .padding(horizontal = 20.dp, vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
@@ -215,18 +231,6 @@ fun StandingsScreen(
                                             modifier = Modifier.width(38.dp)
                                         )
                                     }
-
-                                    if (index == 5 || index == 9) {
-                                        HorizontalDivider(
-                                            thickness = 1.dp,
-                                            color = MaterialTheme.colorScheme.outline
-                                        )
-                                    } else {
-                                        HorizontalDivider(
-                                            thickness = 0.5.dp,
-                                            color = MaterialTheme.colorScheme.outlineVariant
-                                        )
-                                    }
                                 }
                             }
                         }
@@ -235,4 +239,15 @@ fun StandingsScreen(
             }
         }
     }
+}
+
+@Composable
+private fun TierLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Medium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 4.dp)
+    )
 }

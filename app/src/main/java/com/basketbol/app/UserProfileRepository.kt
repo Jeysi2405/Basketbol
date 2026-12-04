@@ -1,18 +1,9 @@
 package com.basketbol.app
 
 import android.content.Context
-import com.google.firebase.FirebaseApp
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.FirebaseUser
-import com.google.firebase.auth.GoogleAuthProvider
-import com.google.firebase.auth.userProfileChangeRequest
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.SetOptions
-import kotlinx.coroutines.tasks.await
+import com.google.gson.GsonBuilder
 
 data class UserProfile(
-    val uid: String = "",
-    val email: String = "",
     val displayName: String = "",
     val favoriteTeamId: String = "",
     val favoriteTeamName: String = "",
@@ -20,180 +11,82 @@ data class UserProfile(
     val favoriteTeamLogo: String = ""
 )
 
+data class ProfileBackup(
+    val schemaVersion: Int = 1,
+    val exportedAtMillis: Long = System.currentTimeMillis(),
+    val profile: UserProfile = UserProfile(),
+    val settings: AppSettings = AppSettings()
+)
+
+private val backupGson by lazy {
+    GsonBuilder().setPrettyPrinting().create()
+}
+
+internal fun serializeProfileBackup(
+    profile: UserProfile,
+    settings: AppSettings,
+    exportedAtMillis: Long = System.currentTimeMillis()
+): String {
+    val backup = ProfileBackup(
+        schemaVersion = 1,
+        exportedAtMillis = exportedAtMillis,
+        profile = profile,
+        settings = settings
+    )
+    return backupGson.toJson(backup)
+}
+
+internal fun deserializeProfileBackup(json: String): Result<ProfileBackup> {
+    return runCatching {
+        val parsed = backupGson.fromJson(json, ProfileBackup::class.java)
+            ?: error("Invalid backup file")
+        val trimmedName = parsed.profile.displayName.trim()
+        if (trimmedName.isEmpty()) {
+            error("Backup file does not contain a valid profile")
+        }
+        parsed.copy(profile = parsed.profile.copy(displayName = trimmedName))
+    }
+}
+
 class UserProfileRepository(context: Context) {
 
-    val isFirebaseConfigured: Boolean = try {
-        FirebaseApp.getApps(context).isNotEmpty() || FirebaseApp.initializeApp(context) != null
-    } catch (_: Exception) {
-        false
-    }
+    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    private fun auth(): FirebaseAuth = FirebaseAuth.getInstance()
-    private fun firestore(): FirebaseFirestore = FirebaseFirestore.getInstance()
-
-    suspend fun getCurrentProfile(): UserProfile? {
-        if (!isFirebaseConfigured) return null
-        val user = auth().currentUser ?: return null
-        return loadOrCreateProfile(user)
-    }
-
-    suspend fun signInWithEmail(email: String, password: String): Result<UserProfile> {
-        if (!isFirebaseConfigured) {
-            return Result.failure(IllegalStateException("Firebase is not configured"))
-        }
-        return runCatching {
-            val result = auth().signInWithEmailAndPassword(email.trim(), password).await()
-            val user = result.user ?: error("Sign-in succeeded without user")
-            loadOrCreateProfile(user)
-        }
-    }
-
-    suspend fun signUpWithEmail(
-        displayName: String,
-        email: String,
-        password: String
-    ): Result<UserProfile> {
-        if (!isFirebaseConfigured) {
-            return Result.failure(IllegalStateException("Firebase is not configured"))
-        }
-        return runCatching {
-            val result = auth().createUserWithEmailAndPassword(email.trim(), password).await()
-            val user = result.user ?: error("Sign-up succeeded without user")
-            val trimmedName = displayName.trim()
-            if (trimmedName.isNotEmpty()) {
-                user.updateProfile(
-                    userProfileChangeRequest { this.displayName = trimmedName }
-                ).await()
-            }
-            val initialProfile = UserProfile(
-                uid = user.uid,
-                email = user.email.orEmpty(),
-                displayName = trimmedName.ifEmpty { user.email?.substringBefore("@").orEmpty() }
-            )
-            saveProfileToFirestore(initialProfile)
-            initialProfile
-        }
-    }
-
-    suspend fun signInWithGoogleIdToken(idToken: String): Result<UserProfile> {
-        if (!isFirebaseConfigured) {
-            return Result.failure(IllegalStateException("Firebase is not configured"))
-        }
-        return runCatching {
-            val credential = GoogleAuthProvider.getCredential(idToken, null)
-            val result = auth().signInWithCredential(credential).await()
-            val user = result.user ?: error("Google sign-in succeeded without user")
-            loadOrCreateProfile(user)
-        }
-    }
-
-    suspend fun updateDisplayName(newName: String): Result<UserProfile> {
-        if (!isFirebaseConfigured) {
-            return Result.failure(IllegalStateException("Firebase is not configured"))
-        }
-        return runCatching {
-            val user = auth().currentUser ?: error("Not signed in")
-            val trimmed = newName.trim()
-            user.updateProfile(
-                userProfileChangeRequest { displayName = trimmed }
-            ).await()
-            firestore().collection(USERS_COLLECTION)
-                .document(user.uid)
-                .set(mapOf("displayName" to trimmed), SetOptions.merge())
-                .await()
-            loadOrCreateProfile(user).copy(displayName = trimmed)
-        }
-    }
-
-    suspend fun updateFavoriteTeam(team: NbaTeamInfo?): Result<UserProfile> {
-        if (!isFirebaseConfigured) {
-            return Result.failure(IllegalStateException("Firebase is not configured"))
-        }
-        return runCatching {
-            val user = auth().currentUser ?: error("Not signed in")
-            val updates = mapOf(
-                "favoriteTeamId" to (team?.id ?: ""),
-                "favoriteTeamName" to (team?.displayName ?: ""),
-                "favoriteTeamAbbr" to (team?.abbreviation ?: ""),
-                "favoriteTeamLogo" to (team?.logos?.firstOrNull()?.href ?: "")
-            )
-            firestore().collection(USERS_COLLECTION)
-                .document(user.uid)
-                .set(updates, SetOptions.merge())
-                .await()
-            loadOrCreateProfile(user).copy(
-                favoriteTeamId = team?.id ?: "",
-                favoriteTeamName = team?.displayName ?: "",
-                favoriteTeamAbbr = team?.abbreviation ?: "",
-                favoriteTeamLogo = team?.logos?.firstOrNull()?.href ?: ""
-            )
-        }
-    }
-
-    fun signOut() {
-        if (isFirebaseConfigured) {
-            auth().signOut()
-        }
-    }
-
-    suspend fun deleteAccount(): Result<Unit> {
-        if (!isFirebaseConfigured) {
-            return Result.failure(IllegalStateException("Firebase is not configured"))
-        }
-        return runCatching {
-            val user = auth().currentUser ?: error("Not signed in")
-            runCatching {
-                firestore().collection(USERS_COLLECTION).document(user.uid).delete().await()
-            }
-            user.delete().await()
-        }
-    }
-
-    private suspend fun loadOrCreateProfile(user: FirebaseUser): UserProfile {
-        val docRef = firestore().collection(USERS_COLLECTION).document(user.uid)
-        val snapshot = runCatching { docRef.get().await() }.getOrNull()
-        if (snapshot != null && snapshot.exists()) {
-            return UserProfile(
-                uid = user.uid,
-                email = snapshot.getString("email") ?: user.email.orEmpty(),
-                displayName = snapshot.getString("displayName")
-                    ?.takeIf { it.isNotBlank() }
-                    ?: user.displayName
-                    ?: user.email?.substringBefore("@").orEmpty(),
-                favoriteTeamId = snapshot.getString("favoriteTeamId").orEmpty(),
-                favoriteTeamName = snapshot.getString("favoriteTeamName").orEmpty(),
-                favoriteTeamAbbr = snapshot.getString("favoriteTeamAbbr").orEmpty(),
-                favoriteTeamLogo = snapshot.getString("favoriteTeamLogo").orEmpty()
-            )
-        }
-
-        val fallbackProfile = UserProfile(
-            uid = user.uid,
-            email = user.email.orEmpty(),
-            displayName = user.displayName?.takeIf { it.isNotBlank() }
-                ?: user.email?.substringBefore("@").orEmpty()
+    fun load(): UserProfile? {
+        if (!prefs.getBoolean(KEY_EXISTS, false)) return null
+        val name = prefs.getString(KEY_DISPLAY_NAME, "").orEmpty()
+        if (name.isBlank()) return null
+        return UserProfile(
+            displayName = name,
+            favoriteTeamId = prefs.getString(KEY_FAV_ID, "").orEmpty(),
+            favoriteTeamName = prefs.getString(KEY_FAV_NAME, "").orEmpty(),
+            favoriteTeamAbbr = prefs.getString(KEY_FAV_ABBR, "").orEmpty(),
+            favoriteTeamLogo = prefs.getString(KEY_FAV_LOGO, "").orEmpty()
         )
-        runCatching { saveProfileToFirestore(fallbackProfile) }
-        return fallbackProfile
     }
 
-    private suspend fun saveProfileToFirestore(profile: UserProfile) {
-        val payload = mapOf(
-            "uid" to profile.uid,
-            "email" to profile.email,
-            "displayName" to profile.displayName,
-            "favoriteTeamId" to profile.favoriteTeamId,
-            "favoriteTeamName" to profile.favoriteTeamName,
-            "favoriteTeamAbbr" to profile.favoriteTeamAbbr,
-            "favoriteTeamLogo" to profile.favoriteTeamLogo
-        )
-        firestore().collection(USERS_COLLECTION)
-            .document(profile.uid)
-            .set(payload, SetOptions.merge())
-            .await()
+    fun save(profile: UserProfile) {
+        prefs.edit()
+            .putBoolean(KEY_EXISTS, true)
+            .putString(KEY_DISPLAY_NAME, profile.displayName.trim())
+            .putString(KEY_FAV_ID, profile.favoriteTeamId)
+            .putString(KEY_FAV_NAME, profile.favoriteTeamName)
+            .putString(KEY_FAV_ABBR, profile.favoriteTeamAbbr)
+            .putString(KEY_FAV_LOGO, profile.favoriteTeamLogo)
+            .apply()
+    }
+
+    fun clear() {
+        prefs.edit().clear().apply()
     }
 
     companion object {
-        private const val USERS_COLLECTION = "users"
+        private const val PREFS_NAME = "basketbol_profile"
+        private const val KEY_EXISTS = "profile_exists"
+        private const val KEY_DISPLAY_NAME = "display_name"
+        private const val KEY_FAV_ID = "favorite_team_id"
+        private const val KEY_FAV_NAME = "favorite_team_name"
+        private const val KEY_FAV_ABBR = "favorite_team_abbr"
+        private const val KEY_FAV_LOGO = "favorite_team_logo"
     }
 }

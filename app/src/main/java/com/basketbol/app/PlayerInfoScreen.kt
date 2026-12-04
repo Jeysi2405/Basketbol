@@ -19,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -140,10 +139,6 @@ fun PlayerInfoScreen(
                     isGameLive = isGameLive,
                     hasScores = hasScores
                 )
-                HorizontalDivider(
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
             }
 
             if (teamPlayers.size > 1) {
@@ -201,10 +196,6 @@ fun PlayerInfoScreen(
                                     activeSort = if (activeSort == col) null else col
                                 }
                             )
-                            HorizontalDivider(
-                                thickness = 0.5.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant
-                            )
 
                             LazyColumn(modifier = Modifier.fillMaxSize()) {
                                 itemsIndexed(
@@ -227,20 +218,12 @@ fun PlayerInfoScreen(
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
-                                        HorizontalDivider(
-                                            thickness = 0.5.dp,
-                                            color = MaterialTheme.colorScheme.outlineVariant
-                                        )
                                     }
 
                                     PlayerStatRow(
                                         athleteStat = athleteStat,
                                         statNames = statNames,
                                         activeSort = activeSort
-                                    )
-                                    HorizontalDivider(
-                                        thickness = 0.5.dp,
-                                        color = MaterialTheme.colorScheme.outlineVariant
                                     )
                                 }
                             }
