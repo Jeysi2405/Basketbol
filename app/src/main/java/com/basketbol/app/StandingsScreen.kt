@@ -43,11 +43,21 @@ import com.basketbol.app.ui.components.StateMessage
 fun StandingsScreen(
     conferences: List<ConferenceStandings>,
     isLoading: Boolean,
+    errorMessage: String? = null,
     favoriteTeamId: String = "",
     onRefresh: () -> Unit
 ) {
     var selectedConferenceIndex by remember { mutableIntStateOf(0) }
-    val entries = conferences.getOrNull(selectedConferenceIndex)?.standings?.entries.orEmpty()
+    val safeConferenceIndex = if (conferences.isNotEmpty()) {
+        selectedConferenceIndex.coerceIn(0, conferences.lastIndex)
+    } else {
+        0
+    }
+    val entries = remember(conferences, safeConferenceIndex) {
+        sortStandingsEntries(
+            conferences.getOrNull(safeConferenceIndex)?.standings?.entries.orEmpty()
+        )
+    }
     val isRefreshing = isLoading && entries.isNotEmpty()
 
     Scaffold(
@@ -66,7 +76,7 @@ fun StandingsScreen(
                 val conferenceIndices = remember(conferences.size) { conferences.indices.toList() }
                 FilterTabRow(
                     items = conferenceIndices,
-                    selectedItem = selectedConferenceIndex,
+                    selectedItem = safeConferenceIndex,
                     label = { idx ->
                         conferences.getOrNull(idx)?.name?.ifEmpty { "Conference ${idx + 1}" }
                             ?: "Conference ${idx + 1}"
@@ -92,7 +102,7 @@ fun StandingsScreen(
                     }
                     entries.isEmpty() -> {
                         StateMessage(
-                            message = "No standings available",
+                            message = errorMessage ?: "No standings available",
                             icon = Icons.Outlined.FormatListNumbered,
                             actionLabel = "Retry",
                             onAction = onRefresh,

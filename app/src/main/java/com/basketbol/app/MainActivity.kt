@@ -15,7 +15,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -204,17 +203,20 @@ class MainActivity : ComponentActivity() {
                                             BasketbolTab.STANDINGS -> StandingsScreen(
                                                 conferences = uiState.conferences,
                                                 isLoading = uiState.isStandingsLoading,
+                                                errorMessage = uiState.standingsErrorMessage,
                                                 favoriteTeamId = favoriteTeamId,
                                                 onRefresh = { viewModel.fetchStandings() }
                                             )
                                             BasketbolTab.TEAMS -> TeamsScreen(
                                                 teams = uiState.teams,
                                                 isLoading = uiState.isTeamsLoading,
+                                                errorMessage = uiState.teamsErrorMessage,
                                                 onRefresh = { viewModel.fetchTeams() }
                                             )
                                             BasketbolTab.PROFILE -> ProfileScreen(
                                                 userProfile = uiState.userProfile,
                                                 teams = uiState.teams,
+                                                isTeamsLoading = uiState.isTeamsLoading,
                                                 profileMessage = uiState.profileMessage,
                                                 onCreateProfile = { name, team ->
                                                     viewModel.createLocalProfile(name, team)
@@ -225,6 +227,7 @@ class MainActivity : ComponentActivity() {
                                                 onSelectFavoriteTeam = { team ->
                                                     viewModel.updateFavoriteTeam(team)
                                                 },
+                                                onRetryTeams = { viewModel.fetchTeams() },
                                                 onBuildBackupJson = { viewModel.buildBackupJson() },
                                                 onImportBackup = { json ->
                                                     viewModel.importBackupJson(json)

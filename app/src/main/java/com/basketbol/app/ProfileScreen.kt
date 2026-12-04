@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,15 +59,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.basketbol.app.ui.components.BasketbolTopBar
+import com.basketbol.app.ui.components.StateMessage
 
 @Composable
 fun ProfileScreen(
     userProfile: UserProfile?,
     teams: List<NbaTeamInfo>,
+    isTeamsLoading: Boolean = false,
     profileMessage: String?,
     onCreateProfile: (String, NbaTeamInfo?) -> Unit,
     onUpdateDisplayName: (String) -> Unit,
     onSelectFavoriteTeam: (NbaTeamInfo?) -> Unit,
+    onRetryTeams: () -> Unit = {},
     onBuildBackupJson: () -> String?,
     onImportBackup: (String) -> Unit,
     onProfileMessage: (String?) -> Unit,
@@ -124,8 +128,10 @@ fun ProfileScreen(
             if (userProfile == null) {
                 CreateProfileForm(
                     teams = teams,
+                    isTeamsLoading = isTeamsLoading,
                     profileMessage = profileMessage,
                     onCreateProfile = onCreateProfile,
+                    onRetryTeams = onRetryTeams,
                     onImportClick = {
                         onProfileMessage(null)
                         importLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
@@ -135,10 +141,12 @@ fun ProfileScreen(
                 ActiveProfileContent(
                     profile = userProfile,
                     teams = teams,
+                    isTeamsLoading = isTeamsLoading,
                     profileMessage = profileMessage,
                     onDismissMessage = { onProfileMessage(null) },
                     onUpdateDisplayName = onUpdateDisplayName,
                     onSelectFavoriteTeam = onSelectFavoriteTeam,
+                    onRetryTeams = onRetryTeams,
                     onExportBackup = {
                         onProfileMessage(null)
                         exportLauncher.launch("basketbol-profile.json")
@@ -157,8 +165,10 @@ fun ProfileScreen(
 @Composable
 private fun CreateProfileForm(
     teams: List<NbaTeamInfo>,
+    isTeamsLoading: Boolean,
     profileMessage: String?,
     onCreateProfile: (String, NbaTeamInfo?) -> Unit,
+    onRetryTeams: () -> Unit,
     onImportClick: () -> Unit
 ) {
     var displayName by remember { mutableStateOf("") }
@@ -283,11 +293,13 @@ private fun CreateProfileForm(
     if (showTeamPicker) {
         TeamPickerBottomSheet(
             teams = teams,
+            isTeamsLoading = isTeamsLoading,
             selectedTeamId = selectedTeam?.id.orEmpty(),
             onSelect = { team ->
                 selectedTeam = team
                 showTeamPicker = false
             },
+            onRetryTeams = onRetryTeams,
             onDismiss = { showTeamPicker = false }
         )
     }
@@ -297,10 +309,12 @@ private fun CreateProfileForm(
 private fun ActiveProfileContent(
     profile: UserProfile,
     teams: List<NbaTeamInfo>,
+    isTeamsLoading: Boolean,
     profileMessage: String?,
     onDismissMessage: () -> Unit,
     onUpdateDisplayName: (String) -> Unit,
     onSelectFavoriteTeam: (NbaTeamInfo?) -> Unit,
+    onRetryTeams: () -> Unit,
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
     onDeleteProfile: () -> Unit
@@ -570,11 +584,13 @@ private fun ActiveProfileContent(
     if (showTeamPicker) {
         TeamPickerBottomSheet(
             teams = teams,
+            isTeamsLoading = isTeamsLoading,
             selectedTeamId = profile.favoriteTeamId,
             onSelect = { team ->
                 onSelectFavoriteTeam(team)
                 showTeamPicker = false
             },
+            onRetryTeams = onRetryTeams,
             onDismiss = { showTeamPicker = false }
         )
     }
@@ -584,8 +600,10 @@ private fun ActiveProfileContent(
 @Composable
 private fun TeamPickerBottomSheet(
     teams: List<NbaTeamInfo>,
+    isTeamsLoading: Boolean,
     selectedTeamId: String,
     onSelect: (NbaTeamInfo?) -> Unit,
+    onRetryTeams: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -670,37 +688,68 @@ private fun TeamPickerBottomSheet(
                 )
             )
 
-            LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                items(filteredTeams, key = { it.id }) { team ->
-                    val isSelected = team.id == selectedTeamId
-                    Row(
+            when {
+                isTeamsLoading && teams.isEmpty() -> {
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onSelect(team) }
-                            .padding(horizontal = 20.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .height(220.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        AsyncImage(
-                            model = team.logos.firstOrNull()?.href,
-                            contentDescription = team.displayName,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.size(26.dp)
+                        CircularProgressIndicator(
+                            color = MaterialTheme.colorScheme.primary,
+                            strokeWidth = 2.dp
                         )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = team.displayName,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.weight(1f)
+                    }
+                }
+                teams.isEmpty() -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(220.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        StateMessage(
+                            message = "Unable to load teams",
+                            actionLabel = "Retry",
+                            onAction = onRetryTeams
                         )
-                        if (isSelected) {
-                            Icon(
-                                imageVector = Icons.Outlined.Check,
-                                contentDescription = "Selected",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
+                    }
+                }
+                else -> {
+                    LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                        items(filteredTeams, key = { it.id }) { team ->
+                            val isSelected = team.id == selectedTeamId
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onSelect(team) }
+                                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                AsyncImage(
+                                    model = team.logos.firstOrNull()?.href,
+                                    contentDescription = team.displayName,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(
+                                    text = team.displayName,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Check,
+                                        contentDescription = "Selected",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }

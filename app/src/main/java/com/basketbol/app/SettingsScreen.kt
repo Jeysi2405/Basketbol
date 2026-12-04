@@ -24,10 +24,13 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.basketbol.app.ui.components.BasketbolTopBar
@@ -44,10 +47,8 @@ fun SettingsScreen(
     onToggleHideScores: (Boolean) -> Unit,
     onCheckForUpdates: () -> Unit,
     onDownloadUpdate: (ReleaseInfo) -> Unit,
-    onInstallApk: (File) -> Unit
+    onInstallApk: (File) -> Boolean
 ) {
-    val context = LocalContext.current
-
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
@@ -228,8 +229,10 @@ private fun UpdateSection(
     updateState: UpdateState,
     onCheckForUpdates: () -> Unit,
     onDownloadUpdate: (ReleaseInfo) -> Unit,
-    onInstallApk: (File) -> Unit
+    onInstallApk: (File) -> Boolean
 ) {
+    var needsInstallPermissionHint by remember(updateState) { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -339,7 +342,10 @@ private fun UpdateSection(
 
         if (updateState is UpdateState.ReadyToInstall) {
             Button(
-                onClick = { onInstallApk(updateState.apkFile) },
+                onClick = {
+                    val started = onInstallApk(updateState.apkFile)
+                    needsInstallPermissionHint = !started
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(44.dp),
@@ -352,6 +358,13 @@ private fun UpdateSection(
                 Text(
                     text = "Install v${updateState.versionName}",
                     style = MaterialTheme.typography.labelLarge
+                )
+            }
+            if (needsInstallPermissionHint) {
+                Text(
+                    text = "Allow unknown app installs in Android settings, then tap Install again.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

@@ -70,15 +70,26 @@ fun PlayerInfoScreen(
     onRefresh: () -> Unit = {},
     onBack: () -> Unit
 ) {
-    var selectedTeamIndex by remember(teamPlayers.size) { mutableIntStateOf(0) }
+    val orderedTeams = remember(teamPlayers, awayTeamId, homeTeamId) {
+        if (teamPlayers.size <= 1 || (awayTeamId.isEmpty() && homeTeamId.isEmpty())) {
+            teamPlayers
+        } else {
+            val away = teamPlayers.find { it.team.id == awayTeamId }
+            val home = teamPlayers.find { it.team.id == homeTeamId }
+            val rest = teamPlayers.filter { it != away && it != home }
+            listOfNotNull(away, home) + rest
+        }
+    }
+
+    var selectedTeamIndex by remember(orderedTeams.size) { mutableIntStateOf(0) }
     var activeSort by remember { mutableStateOf<BoxScoreSort?>(null) }
 
-    val safeTeamIndex = if (teamPlayers.isNotEmpty()) {
-        selectedTeamIndex.coerceIn(0, teamPlayers.lastIndex)
+    val safeTeamIndex = if (orderedTeams.isNotEmpty()) {
+        selectedTeamIndex.coerceIn(0, orderedTeams.lastIndex)
     } else {
         0
     }
-    val selectedTeam = teamPlayers.getOrNull(safeTeamIndex)
+    val selectedTeam = orderedTeams.getOrNull(safeTeamIndex)
     val statGroup = selectedTeam?.statistics?.firstOrNull()
     val statNames = statGroup?.names.orEmpty()
     val rawAthletes = statGroup?.athletes.orEmpty()
@@ -141,13 +152,13 @@ fun PlayerInfoScreen(
                 )
             }
 
-            if (teamPlayers.size > 1) {
-                val teamIndices = remember(teamPlayers.size) { teamPlayers.indices.toList() }
+            if (orderedTeams.size > 1) {
+                val teamIndices = remember(orderedTeams.size) { orderedTeams.indices.toList() }
                 FilterTabRow(
                     items = teamIndices,
                     selectedItem = safeTeamIndex,
                     label = { idx ->
-                        val team = teamPlayers[idx].team
+                        val team = orderedTeams[idx].team
                         team.abbreviation.ifEmpty {
                             team.displayName.ifEmpty { if (idx == 0) "Away" else "Home" }
                         }

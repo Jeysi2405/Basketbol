@@ -163,23 +163,28 @@ class GitHubUpdater(private val context: Context) {
                 }
             }
 
-            if (supportsRanges && contentLength >= MIN_PARALLEL_BYTES) {
-                downloadParallel(
-                    url = release.apkUrl,
-                    targetFile = targetFile,
-                    totalBytes = contentLength,
-                    chunkCount = PARALLEL_CHUNKS,
-                    onProgress = onProgress
-                )
-            } else {
-                downloadSingleStream(
-                    url = release.apkUrl,
-                    targetFile = targetFile,
-                    knownTotalBytes = contentLength,
-                    onProgress = onProgress
-                )
+            try {
+                if (supportsRanges && contentLength >= MIN_PARALLEL_BYTES) {
+                    downloadParallel(
+                        url = release.apkUrl,
+                        targetFile = targetFile,
+                        totalBytes = contentLength,
+                        chunkCount = PARALLEL_CHUNKS,
+                        onProgress = onProgress
+                    )
+                } else {
+                    downloadSingleStream(
+                        url = release.apkUrl,
+                        targetFile = targetFile,
+                        knownTotalBytes = contentLength,
+                        onProgress = onProgress
+                    )
+                }
+                targetFile
+            } catch (e: Exception) {
+                targetFile.delete()
+                throw e
             }
-            targetFile
         }
     }
 

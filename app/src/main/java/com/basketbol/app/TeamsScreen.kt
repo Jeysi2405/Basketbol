@@ -46,6 +46,7 @@ import com.basketbol.app.ui.components.StateMessage
 fun TeamsScreen(
     teams: List<NbaTeamInfo>,
     isLoading: Boolean,
+    errorMessage: String? = null,
     onRefresh: () -> Unit
 ) {
     var searchQuery by remember { mutableStateOf("") }
@@ -139,7 +140,7 @@ fun TeamsScreen(
                     }
                     teams.isEmpty() -> {
                         StateMessage(
-                            message = "No teams available",
+                            message = errorMessage ?: "No teams available",
                             icon = Icons.Outlined.Groups,
                             actionLabel = "Retry",
                             onAction = onRefresh,

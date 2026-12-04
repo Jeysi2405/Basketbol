@@ -29,9 +29,25 @@ data class StandingsTeam(
 
 data class StandingsStat(
     @SerializedName("name") val name: String = "",
-    @SerializedName("displayValue") val displayValue: String = ""
+    @SerializedName("displayValue") val displayValue: String = "",
+    @SerializedName("value") val value: Double? = null
 )
 
 data class TeamLogo(
     @SerializedName("href") val href: String = ""
 )
+
+internal fun sortStandingsEntries(entries: List<StandingsEntry>): List<StandingsEntry> {
+    fun StandingsEntry.statDouble(statName: String): Double? {
+        val stat = stats.find { it.name == statName } ?: return null
+        return stat.value ?: stat.displayValue.toDoubleOrNull()
+    }
+
+    return entries.sortedWith(
+        compareBy<StandingsEntry>(
+            { it.statDouble("playoffSeed") ?: Double.MAX_VALUE },
+            { -(it.statDouble("winPercent") ?: -1.0) },
+            { -(it.statDouble("wins") ?: -1.0) }
+        )
+    )
+}

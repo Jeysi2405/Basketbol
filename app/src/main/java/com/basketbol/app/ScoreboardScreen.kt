@@ -182,6 +182,12 @@ fun ScoreboardScreen(
 
 private fun formatQuarterClock(status: GameStatus?): String {
     if (status == null) return ""
+    val detail = status.type.shortDetail.trim()
+    if (detail.contains("Halftime", ignoreCase = true) ||
+        detail.contains("End", ignoreCase = true)
+    ) {
+        return detail
+    }
     val quarter = when {
         status.period in 1..4 -> "Q${status.period}"
         status.period == 5 -> "OT"
@@ -193,7 +199,7 @@ private fun formatQuarterClock(status: GameStatus?): String {
         quarter.isNotEmpty() && clock.isNotEmpty() -> "$quarter · $clock"
         quarter.isNotEmpty() -> quarter
         clock.isNotEmpty() -> clock
-        else -> status.type.shortDetail
+        else -> detail
     }
 }
 
@@ -259,8 +265,10 @@ private fun ScoreboardTile(
                     )
                 }
             } else {
+                val finalLabel = event.status?.type?.shortDetail?.trim()?.uppercase()?.ifEmpty { "FINAL" }
+                    ?: "FINAL"
                 Text(
-                    text = if (isFinal) "FINAL" else (event.status?.type?.shortDetail ?: "Scheduled"),
+                    text = if (isFinal) finalLabel else (event.status?.type?.shortDetail ?: "Scheduled"),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -351,7 +359,8 @@ private fun ScoreboardTeamColumn(
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
             )
             if (isFavorite) {
                 Icon(

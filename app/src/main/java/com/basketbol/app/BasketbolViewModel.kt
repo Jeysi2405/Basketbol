@@ -26,16 +26,16 @@ data class BasketbolUiState(
     val isScoreboardLoading: Boolean = false,
     val isScoreboardRefreshing: Boolean = false,
     val scoreboardMessage: String? = null,
-    val lastUpdatedMillis: Long? = null,
     val selectedEvent: NbaEvent? = null,
     val teamPlayers: List<TeamPlayerStats> = emptyList(),
     val isPlayerLoading: Boolean = false,
     val playerErrorMessage: String? = null,
-    val playerLastUpdatedMillis: Long? = null,
     val conferences: List<ConferenceStandings> = emptyList(),
     val isStandingsLoading: Boolean = false,
+    val standingsErrorMessage: String? = null,
     val teams: List<NbaTeamInfo> = emptyList(),
     val isTeamsLoading: Boolean = false,
+    val teamsErrorMessage: String? = null,
     val settings: AppSettings = AppSettings(),
     val userProfile: UserProfile? = null,
     val profileMessage: String? = null,
@@ -61,6 +61,7 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
     val uiState: StateFlow<BasketbolUiState> = _uiState.asStateFlow()
 
     private var pollingJob: Job? = null
+    private var isScoreboardFetchInFlight = false
 
     init {
         restartScorePolling(initialSettings.refreshInterval.millis)
@@ -88,6 +89,8 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun fetchScoreboard(isManualRefresh: Boolean = false) {
+        if (isScoreboardFetchInFlight) return
+        isScoreboardFetchInFlight = true
         viewModelScope.launch {
             if (_uiState.value.events.isEmpty()) {
                 _uiState.update { it.copy(isScoreboardLoading = true) }
@@ -96,10 +99,13 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
             }
             try {
                 val response = RetrofitClient.api.getScoreboard()
-                _uiState.update {
-                    it.copy(
+                _uiState.update { current ->
+                    val updatedSelected = current.selectedEvent?.let { sel ->
+                        response.events.find { it.id == sel.id } ?: sel
+                    }
+                    current.copy(
                         events = response.events,
-                        lastUpdatedMillis = System.currentTimeMillis(),
+                        selectedEvent = updatedSelected,
                         scoreboardMessage = if (response.events.isEmpty()) {
                             "No games available right now"
                         } else {
@@ -115,6 +121,7 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
                     }
                 }
             } finally {
+                isScoreboardFetchInFlight = false
                 _uiState.update {
                     it.copy(
                         isScoreboardLoading = false,
@@ -130,8 +137,7 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
             it.copy(
                 selectedEvent = event,
                 teamPlayers = emptyList(),
-                playerErrorMessage = null,
-                playerLastUpdatedMillis = null
+                playerErrorMessage = null
             )
         }
         fetchPlayerInfo(event.id)
@@ -147,8 +153,7 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
             it.copy(
                 selectedEvent = null,
                 teamPlayers = emptyList(),
-                playerErrorMessage = null,
-                playerLastUpdatedMillis = null
+                playerErrorMessage = null
             )
         }
     }
@@ -164,12 +169,22 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun fetchStandings() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isStandingsLoading = true) }
+            _uiState.update { it.copy(isStandingsLoading = true, standingsErrorMessage = null) }
             try {
                 val response = RetrofitClient.api.getStandings()
-                _uiState.update { it.copy(conferences = response.children) }
+                _uiState.update {
+                    it.copy(
+                        conferences = response.children,
+                        standingsErrorMessage = null
+                    )
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
+                if (_uiState.value.conferences.isEmpty()) {
+                    _uiState.update {
+                        it.copy(standingsErrorMessage = "Unable to load standings right now")
+                    }
+                }
             } finally {
                 _uiState.update { it.copy(isStandingsLoading = false) }
             }
@@ -178,7 +193,7 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun fetchTeams() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isTeamsLoading = true) }
+            _uiState.update { it.copy(isTeamsLoading = true, teamsErrorMessage = null) }
             try {
                 val response = RetrofitClient.api.getTeams()
                 val loadedTeams = response.sports
@@ -188,9 +203,19 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
                     ?.teams
                     ?.map { it.team }
                     .orEmpty()
-                _uiState.update { it.copy(teams = loadedTeams) }
+                _uiState.update {
+                    it.copy(
+                        teams = loadedTeams,
+                        teamsErrorMessage = null
+                    )
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
+                if (_uiState.value.teams.isEmpty()) {
+                    _uiState.update {
+                        it.copy(teamsErrorMessage = "Unable to load teams right now")
+                    }
+                }
             } finally {
                 _uiState.update { it.copy(isTeamsLoading = false) }
             }
@@ -203,10 +228,7 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
             try {
                 val response = RetrofitClient.api.getGameSummary(eventId)
                 _uiState.update {
-                    it.copy(
-                        teamPlayers = response.boxscore?.players.orEmpty(),
-                        playerLastUpdatedMillis = System.currentTimeMillis()
-                    )
+                    it.copy(teamPlayers = response.boxscore?.players.orEmpty())
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
