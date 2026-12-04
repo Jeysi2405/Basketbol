@@ -6,7 +6,9 @@ import retrofit2.http.Query
 interface EspnApiService {
 
     @GET("apis/site/v2/sports/basketball/nba/scoreboard")
-    suspend fun getScoreboard(): ScoreboardResponse
+    suspend fun getScoreboard(
+        @Query("dates") dates: String? = null
+    ): ScoreboardResponse
 
     @GET("apis/site/v2/sports/basketball/nba/summary")
     suspend fun getGameSummary(

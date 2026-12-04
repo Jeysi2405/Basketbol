@@ -11,6 +11,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 enum class BasketbolTab(val label: String) {
     GAMES("Games"),
@@ -98,15 +102,25 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
                 _uiState.update { it.copy(isScoreboardRefreshing = true) }
             }
             try {
-                val response = RetrofitClient.api.getScoreboard()
+                val todayEvents = RetrofitClient.api.getScoreboard(dates = todayNbaDateParam()).events
+                val rawEvents = todayEvents.ifEmpty {
+                    RetrofitClient.api.getScoreboard(dates = null).events
+                }
+                val sortedEvents = rawEvents.sortedBy { event ->
+                    when (event.status?.type?.state) {
+                        "in" -> 0
+                        "pre" -> 1
+                        else -> 2
+                    }
+                }
                 _uiState.update { current ->
                     val updatedSelected = current.selectedEvent?.let { sel ->
-                        response.events.find { it.id == sel.id } ?: sel
+                        sortedEvents.find { it.id == sel.id } ?: sel
                     }
                     current.copy(
-                        events = response.events,
+                        events = sortedEvents,
                         selectedEvent = updatedSelected,
-                        scoreboardMessage = if (response.events.isEmpty()) {
+                        scoreboardMessage = if (sortedEvents.isEmpty()) {
                             "No games available right now"
                         } else {
                             null
@@ -402,5 +416,11 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun resetUpdateState() {
         _uiState.update { it.copy(updateState = UpdateState.Idle) }
+    }
+
+    private fun todayNbaDateParam(): String {
+        val formatter = SimpleDateFormat("yyyyMMdd", Locale.US)
+        formatter.timeZone = TimeZone.getTimeZone("America/New_York")
+        return formatter.format(Date())
     }
 }
