@@ -20,14 +20,58 @@ data class NbaEvent(
 )
 
 data class Competition(
-    val competitors: List<Competitor> = emptyList()
+    val competitors: List<Competitor> = emptyList(),
+    val venue: CompetitionVenue? = null
+)
+
+data class CompetitionVenue(
+    val fullName: String = "",
+    val address: VenueAddress? = null
+)
+
+data class VenueAddress(
+    val city: String = "",
+    val state: String = ""
 )
 
 data class Competitor(
     val homeAway: String = "", // "home" o "away"
     val score: String = "0",
     val team: TeamInfo = TeamInfo(),
-    val records: List<TeamRecord> = emptyList()
+    val records: List<TeamRecord> = emptyList(),
+    val leaders: List<LeaderCategory> = emptyList()
+)
+
+data class LeaderCategory(
+    val name: String = "",
+    val shortDisplayName: String = "",
+    val leaders: List<LeaderEntry> = emptyList()
+)
+
+data class LeaderEntry(
+    val displayValue: String = "",
+    val athlete: LeaderAthlete? = null
+)
+
+data class LeaderAthlete(
+    val id: String = "",
+    val displayName: String = "",
+    val shortName: String = "",
+    val headshot: String = ""
+)
+
+data class PlayerToWatch(
+    val teamAbbr: String,
+    val playerName: String,
+    val statLine: String,
+    val headshot: String = "",
+    val isFromLastGame: Boolean = true
+)
+
+internal data class CompletedGameLeader(
+    val eventId: String,
+    val eventMillis: Long,
+    val player: PlayerToWatch
 )
 
 data class TeamRecord(
@@ -108,5 +152,196 @@ internal fun formatPhDateHeader(
         else -> SimpleDateFormat("EEE, MMM d", Locale.US).apply {
             timeZone = PH_TIME_ZONE
         }.format(Date(millis)).uppercase(Locale.US)
+    }
+}
+
+internal fun formatPhDateSubtitle(isoDate: String): String {
+    val millis = parseEspnIsoDateMillis(isoDate) ?: return ""
+    return SimpleDateFormat("EEE, MMM d", Locale.US).apply {
+        timeZone = PH_TIME_ZONE
+    }.format(Date(millis))
+}
+
+internal fun formatCourtLabel(competition: Competition?, homeTeam: Competitor?): String {
+    val venueName = competition?.venue?.fullName?.trim().orEmpty()
+    val homeAbbr = homeTeam?.team?.abbreviation?.trim().orEmpty()
+    val homeName = homeTeam?.team?.displayName?.trim().orEmpty()
+    return when {
+        venueName.isNotEmpty() && homeAbbr.isNotEmpty() -> "$venueName ($homeAbbr Home)"
+        venueName.isNotEmpty() -> venueName
+        homeName.isNotEmpty() -> "$homeName Home Court"
+        homeAbbr.isNotEmpty() -> "$homeAbbr Home Court"
+        else -> ""
+    }
+}
+
+internal fun compactStatLine(raw: String): String {
+    return raw.split(",")
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .take(2)
+        .joinToString(", ")
+}
+
+internal fun extractBestPlayerFromCompetitor(
+    competitor: Competitor,
+    isFromLastGame: Boolean
+): PlayerToWatch? {
+    val preferredOrder = listOf("rating", "points", "pointsPerGame")
+    val category = preferredOrder.firstNotNullOfOrNull { key ->
+        competitor.leaders.firstOrNull {
+            it.name.equals(key, ignoreCase = true) && it.leaders.isNotEmpty()
+        }
+    } ?: competitor.leaders.firstOrNull { it.leaders.isNotEmpty() } ?: return null
+
+    val entry = category.leaders.firstOrNull { it.athlete != null } ?: return null
+    val athlete = entry.athlete ?: return null
+    val playerName = athlete.shortName.ifBlank { athlete.displayName }.trim()
+    if (playerName.isEmpty()) return null
+
+    val rawDisplay = entry.displayValue.trim()
+    val statLine = when {
+        category.name.equals("points", ignoreCase = true) &&
+            rawDisplay.isNotEmpty() &&
+            !rawDisplay.contains("PTS", ignoreCase = true) -> "$rawDisplay PTS"
+        category.name.equals("pointsPerGame", ignoreCase = true) &&
+            rawDisplay.isNotEmpty() &&
+            !rawDisplay.contains("PPG", ignoreCase = true) -> "$rawDisplay PPG"
+        else -> compactStatLine(rawDisplay)
+    }
+
+    val teamAbbr = competitor.team.abbreviation.ifBlank { competitor.team.displayName }
+    return PlayerToWatch(
+        teamAbbr = teamAbbr,
+        playerName = playerName,
+        statLine = statLine,
+        headshot = athlete.headshot,
+        isFromLastGame = isFromLastGame
+    )
+}
+
+internal fun buildLastGameLeaderIndex(events: List<NbaEvent>): Map<String, List<CompletedGameLeader>> {
+    val index = mutableMapOf<String, MutableList<CompletedGameLeader>>()
+    for (event in events) {
+        if (event.status?.type?.state != "post") continue
+        val eventMillis = parseEspnIsoDateMillis(event.date) ?: Long.MIN_VALUE
+        val competitors = event.competitions.firstOrNull()?.competitors.orEmpty()
+        for (competitor in competitors) {
+            val teamId = competitor.team.id
+            if (teamId.isBlank()) continue
+            val player = extractBestPlayerFromCompetitor(competitor, isFromLastGame = true) ?: continue
+            index.getOrPut(teamId) { mutableListOf() }.add(
+                CompletedGameLeader(
+                    eventId = event.id,
+                    eventMillis = eventMillis,
+                    player = player
+                )
+            )
+        }
+    }
+    return index.mapValues { (_, list) -> list.sortedByDescending { it.eventMillis } }
+}
+
+internal fun resolvePlayerToWatch(
+    event: NbaEvent,
+    competitor: Competitor?,
+    lastGameIndex: Map<String, List<CompletedGameLeader>>
+): PlayerToWatch? {
+    if (competitor == null) return null
+    if (event.status?.type?.state == "post") {
+        return extractBestPlayerFromCompetitor(competitor, isFromLastGame = false)
+    }
+    val eventMillis = parseEspnIsoDateMillis(event.date)
+    val lastGame = lastGameIndex[competitor.team.id]?.firstOrNull { entry ->
+        entry.eventId != event.id && (eventMillis == null || entry.eventMillis < eventMillis)
+    }
+    return lastGame?.player ?: extractBestPlayerFromCompetitor(competitor, isFromLastGame = false)
+}
+
+data class CalendarDayItem(
+    val dayKey: String,
+    val weekdayShort: String,
+    val dayNumber: String,
+    val monthShort: String,
+    val fullLabel: String,
+    val isToday: Boolean
+)
+
+internal fun formatPhDayKey(isoDate: String): String {
+    val millis = parseEspnIsoDateMillis(isoDate) ?: return ""
+    return SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+        timeZone = PH_TIME_ZONE
+    }.format(Date(millis))
+}
+
+internal fun todayPhDayKey(nowMillis: Long = System.currentTimeMillis()): String {
+    return SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+        timeZone = PH_TIME_ZONE
+    }.format(Date(nowMillis))
+}
+
+internal fun buildCalendarDays(
+    events: List<NbaEvent>,
+    nowMillis: Long = System.currentTimeMillis(),
+    daysBefore: Int = 14,
+    daysAfter: Int = 14
+): List<CalendarDayItem> {
+    val keyFormatter = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = PH_TIME_ZONE }
+    val weekdayFormatter = SimpleDateFormat("EEE", Locale.US).apply { timeZone = PH_TIME_ZONE }
+    val dayNumFormatter = SimpleDateFormat("d", Locale.US).apply { timeZone = PH_TIME_ZONE }
+    val monthFormatter = SimpleDateFormat("MMM", Locale.US).apply { timeZone = PH_TIME_ZONE }
+    val fullDateFormatter = SimpleDateFormat("EEE, MMM d", Locale.US).apply { timeZone = PH_TIME_ZONE }
+
+    val baseCal = Calendar.getInstance(PH_TIME_ZONE).apply {
+        timeInMillis = nowMillis
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+    val todayMillis = baseCal.timeInMillis
+
+    var minOffset = -daysBefore
+    var maxOffset = daysAfter
+    val dayMs = 24L * 60 * 60 * 1000
+    for (event in events) {
+        val millis = parseEspnIsoDateMillis(event.date) ?: continue
+        val eventCal = Calendar.getInstance(PH_TIME_ZONE).apply {
+            timeInMillis = millis
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val diffDays = ((eventCal.timeInMillis - todayMillis) / dayMs).toInt()
+        if (diffDays in -45..45) {
+            if (diffDays < minOffset) minOffset = diffDays
+            if (diffDays > maxOffset) maxOffset = diffDays
+        }
+    }
+
+    return (minOffset..maxOffset).map { offset ->
+        val cal = (baseCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, offset) }
+        val date = cal.time
+        val dayKey = keyFormatter.format(date)
+        val weekday = weekdayFormatter.format(date).uppercase(Locale.US)
+        val dayNum = dayNumFormatter.format(date)
+        val month = monthFormatter.format(date).uppercase(Locale.US)
+        val fullDate = fullDateFormatter.format(date)
+        val isToday = offset == 0
+        val fullLabel = when (offset) {
+            0 -> "TODAY · $fullDate"
+            1 -> "TOMORROW · $fullDate"
+            -1 -> "YESTERDAY · $fullDate"
+            else -> fullDate.uppercase(Locale.US)
+        }
+        CalendarDayItem(
+            dayKey = dayKey,
+            weekdayShort = if (isToday) "TODAY" else weekday,
+            dayNumber = dayNum,
+            monthShort = month,
+            fullLabel = fullLabel,
+            isToday = isToday
+        )
     }
 }

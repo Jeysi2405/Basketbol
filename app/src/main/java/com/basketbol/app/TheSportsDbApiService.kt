@@ -35,7 +35,8 @@ data class TheSportsDbEvent(
     @SerializedName("intAwayScore") val intAwayScore: String? = null,
     @SerializedName("strHomeTeamBadge") val strHomeTeamBadge: String? = null,
     @SerializedName("strAwayTeamBadge") val strAwayTeamBadge: String? = null,
-    @SerializedName("strStatus") val strStatus: String? = null
+    @SerializedName("strStatus") val strStatus: String? = null,
+    @SerializedName("strVenue") val strVenue: String? = null
 )
 
 internal fun TheSportsDbEvent.toNbaEvent(): NbaEvent {
@@ -83,12 +84,14 @@ internal fun TheSportsDbEvent.toNbaEvent(): NbaEvent {
         )
     )
 
+    val venue = strVenue?.takeIf { it.isNotBlank() }?.let { CompetitionVenue(fullName = it) }
+
     return NbaEvent(
         id = "tsdb_$idEvent",
         date = isoDate,
         name = strEvent,
         shortName = "$strAwayTeam @ $strHomeTeam",
-        competitions = listOf(Competition(competitors = listOf(awayComp, homeComp))),
+        competitions = listOf(Competition(competitors = listOf(awayComp, homeComp), venue = venue)),
         status = GameStatus(
             type = StatusType(
                 state = state,

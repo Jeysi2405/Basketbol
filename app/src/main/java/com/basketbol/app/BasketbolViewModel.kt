@@ -23,9 +23,68 @@ enum class BasketbolTab(val label: String) {
     GAMES("Games"),
     STANDINGS("Standings"),
     TEAMS("Teams"),
-    PROFILE("Profile"),
     SETTINGS("Settings")
 }
+
+data class ReleaseChangelog(
+    val version: String,
+    val date: String,
+    val added: List<String>,
+    val changed: List<String>
+)
+
+val APP_CHANGELOGS = listOf(
+    ReleaseChangelog(
+        version = "1.7",
+        date = "Dec 2026",
+        added = listOf(
+            "Calendar day picker in Games",
+            "Home court and best players from last game on game cards",
+            "Changelog view in Settings",
+            "App name and Profile button in Games header",
+            "Custom icons for East, West, NBA Cup, and Playoffs"
+        ),
+        changed = listOf(
+            "New Urbanist font across the whole app",
+            "Cleaner game cards with centered logos and no dashes",
+            "Fixed NBA Cup and Playoffs brackets with custom trophies",
+            "Moved Profile out of the bottom bar"
+        )
+    ),
+    ReleaseChangelog(
+        version = "1.6",
+        date = "Dec 2026",
+        added = listOf(
+            "NBA Cup bracket and projected Playoff bracket",
+            "Past 1 month and upcoming games in PH time",
+            "Multi-source failover using ESPN Mirror and TheSportsDB"
+        ),
+        changed = listOf(
+            "Updated Standings & Teams icons and minimal app icon"
+        )
+    ),
+    ReleaseChangelog(
+        version = "1.5",
+        date = "Nov 2026",
+        added = listOf(
+            "NBA Cup standings and theme selection boxes"
+        ),
+        changed = listOf(
+            "1-month upcoming games schedule"
+        )
+    ),
+    ReleaseChangelog(
+        version = "1.4",
+        date = "Oct 2026",
+        added = listOf(
+            "Local user profile with favorite team and JSON backup",
+            "Hide scores toggle and What's New dialog"
+        ),
+        changed = listOf(
+            "Fixed GitHub updater 403 error"
+        )
+    )
+)
 
 data class BasketbolUiState(
     val selectedTab: BasketbolTab = BasketbolTab.GAMES,
@@ -34,6 +93,7 @@ data class BasketbolUiState(
     val isScoreboardRefreshing: Boolean = false,
     val scoreboardMessage: String? = null,
     val selectedEvent: NbaEvent? = null,
+    val isProfileOpen: Boolean = false,
     val teamPlayers: List<TeamPlayerStats> = emptyList(),
     val isPlayerLoading: Boolean = false,
     val playerErrorMessage: String? = null,
@@ -48,7 +108,7 @@ data class BasketbolUiState(
     val userProfile: UserProfile? = null,
     val profileMessage: String? = null,
     val updateState: UpdateState = UpdateState.Idle,
-    val whatsNewNotes: List<String>? = null
+    val whatsNewChangelog: ReleaseChangelog? = null
 )
 
 class BasketbolViewModel(application: Application) : AndroidViewModel(application) {
@@ -59,14 +119,14 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val initialSettings = settingsRepository.load()
     private val initialProfile = profileRepository.load()
-    private val initialWhatsNew: List<String>? = run {
+    private val initialWhatsNew: ReleaseChangelog? = run {
         val lastSeen = settingsRepository.getLastSeenVersionCode()
         when {
             lastSeen == 0 -> {
                 settingsRepository.setLastSeenVersionCode(BuildConfig.VERSION_CODE)
                 null
             }
-            BuildConfig.VERSION_CODE > lastSeen -> CURRENT_VERSION_HIGHLIGHTS
+            BuildConfig.VERSION_CODE > lastSeen -> APP_CHANGELOGS.firstOrNull()
             else -> null
         }
     }
@@ -76,7 +136,7 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
             selectedTab = initialSettings.defaultStartTab.tab,
             settings = initialSettings,
             userProfile = initialProfile,
-            whatsNewNotes = initialWhatsNew
+            whatsNewChangelog = initialWhatsNew
         )
     )
     val uiState: StateFlow<BasketbolUiState> = _uiState.asStateFlow()
@@ -227,11 +287,22 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun openProfile() {
+        _uiState.update { it.copy(isProfileOpen = true) }
+        if (_uiState.value.teams.isEmpty()) {
+            fetchTeams()
+        }
+    }
+
+    fun closeProfile() {
+        _uiState.update { it.copy(isProfileOpen = false) }
+    }
+
     fun selectTab(tab: BasketbolTab) {
         _uiState.update { it.copy(selectedTab = tab) }
         when (tab) {
             BasketbolTab.STANDINGS -> if (_uiState.value.conferences.isEmpty()) fetchStandings()
-            BasketbolTab.TEAMS, BasketbolTab.PROFILE -> if (_uiState.value.teams.isEmpty()) fetchTeams()
+            BasketbolTab.TEAMS -> if (_uiState.value.teams.isEmpty()) fetchTeams()
             BasketbolTab.GAMES, BasketbolTab.SETTINGS -> Unit
         }
     }
@@ -487,7 +558,7 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun dismissWhatsNew() {
         settingsRepository.setLastSeenVersionCode(BuildConfig.VERSION_CODE)
-        _uiState.update { it.copy(whatsNewNotes = null) }
+        _uiState.update { it.copy(whatsNewChangelog = null) }
     }
 
     private suspend fun fetchTheSportsDbFallback(): List<NbaEvent> {
@@ -531,14 +602,5 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
         ).distinct()
 
         return Triple(months, startWindowMillis, endWindowMillis)
-    }
-
-    companion object {
-        private val CURRENT_VERSION_HIGHLIGHTS = listOf(
-            "Added NBA Cup knockout bracket and projected Playoff Bracket",
-            "Games now show past & upcoming matchups with local PH tip-off times",
-            "Added multi-source failover (ESPN Mirror and TheSportsDB)",
-            "Updated Standings & Teams icons and new minimal Basketbol app icon"
-        )
     }
 }

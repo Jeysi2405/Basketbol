@@ -21,10 +21,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Leaderboard
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.SportsBasketball
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -77,15 +77,24 @@ class MainActivity : ComponentActivity() {
             BasketbolTheme(darkTheme = darkTheme) {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     val currentEvent = uiState.selectedEvent
+                    val isProfileOpen = uiState.isProfileOpen
                     val favoriteTeamId = uiState.userProfile?.favoriteTeamId.orEmpty()
                     val context = LocalContext.current
 
                     if (currentEvent != null) {
                         BackHandler { viewModel.closeGame() }
+                    } else if (isProfileOpen) {
+                        BackHandler { viewModel.closeProfile() }
+                    }
+
+                    val screenKey = when {
+                        currentEvent != null -> "game_${currentEvent.id}"
+                        isProfileOpen -> "profile"
+                        else -> "main"
                     }
 
                     AnimatedContent(
-                        targetState = currentEvent,
+                        targetState = screenKey,
                         transitionSpec = {
                             fadeIn(
                                 animationSpec = tween(
@@ -100,7 +109,8 @@ class MainActivity : ComponentActivity() {
                             )
                         },
                         label = "screen_transition"
-                    ) { event ->
+                    ) { key ->
+                        val event = if (key.startsWith("game_")) currentEvent else null
                         if (event != null) {
                             val competitors = event.competitions.firstOrNull()?.competitors.orEmpty()
                             val awayCompetitor = competitors.find { it.homeAway == "away" }
@@ -132,6 +142,32 @@ class MainActivity : ComponentActivity() {
                                 onRefresh = { viewModel.refreshPlayerInfo() },
                                 onBack = { viewModel.closeGame() }
                             )
+                        } else if (key == "profile") {
+                            ProfileScreen(
+                                userProfile = uiState.userProfile,
+                                teams = uiState.teams,
+                                isTeamsLoading = uiState.isTeamsLoading,
+                                profileMessage = uiState.profileMessage,
+                                onCreateProfile = { name, team ->
+                                    viewModel.createLocalProfile(name, team)
+                                },
+                                onUpdateDisplayName = { name ->
+                                    viewModel.updateDisplayName(name)
+                                },
+                                onSelectFavoriteTeam = { team ->
+                                    viewModel.updateFavoriteTeam(team)
+                                },
+                                onRetryTeams = { viewModel.fetchTeams() },
+                                onBuildBackupJson = { viewModel.buildBackupJson() },
+                                onImportBackup = { json ->
+                                    viewModel.importBackupJson(json)
+                                },
+                                onProfileMessage = { msg ->
+                                    viewModel.setProfileMessage(msg)
+                                },
+                                onDeleteProfile = { viewModel.deleteLocalProfile() },
+                                onBack = { viewModel.closeProfile() }
+                            )
                         } else {
                             Scaffold(
                                 containerColor = MaterialTheme.colorScheme.background,
@@ -146,7 +182,6 @@ class MainActivity : ComponentActivity() {
                                                 BasketbolTab.GAMES -> Icons.Outlined.SportsBasketball
                                                 BasketbolTab.STANDINGS -> Icons.Outlined.Leaderboard
                                                 BasketbolTab.TEAMS -> Icons.Outlined.Shield
-                                                BasketbolTab.PROFILE -> Icons.Outlined.Person
                                                 BasketbolTab.SETTINGS -> Icons.Outlined.Settings
                                             }
                                             NavigationBarItem(
@@ -207,6 +242,8 @@ class MainActivity : ComponentActivity() {
                                                 statusMessage = uiState.scoreboardMessage,
                                                 favoriteTeamId = favoriteTeamId,
                                                 hideScores = uiState.settings.hideScores,
+                                                userProfile = uiState.userProfile,
+                                                onOpenProfile = { viewModel.openProfile() },
                                                 onRefresh = { viewModel.fetchScoreboard(isManualRefresh = true) },
                                                 onGameClick = { selected -> viewModel.openGame(selected) }
                                             )
@@ -223,30 +260,6 @@ class MainActivity : ComponentActivity() {
                                                 isLoading = uiState.isTeamsLoading,
                                                 errorMessage = uiState.teamsErrorMessage,
                                                 onRefresh = { viewModel.fetchTeams() }
-                                            )
-                                            BasketbolTab.PROFILE -> ProfileScreen(
-                                                userProfile = uiState.userProfile,
-                                                teams = uiState.teams,
-                                                isTeamsLoading = uiState.isTeamsLoading,
-                                                profileMessage = uiState.profileMessage,
-                                                onCreateProfile = { name, team ->
-                                                    viewModel.createLocalProfile(name, team)
-                                                },
-                                                onUpdateDisplayName = { name ->
-                                                    viewModel.updateDisplayName(name)
-                                                },
-                                                onSelectFavoriteTeam = { team ->
-                                                    viewModel.updateFavoriteTeam(team)
-                                                },
-                                                onRetryTeams = { viewModel.fetchTeams() },
-                                                onBuildBackupJson = { viewModel.buildBackupJson() },
-                                                onImportBackup = { json ->
-                                                    viewModel.importBackupJson(json)
-                                                },
-                                                onProfileMessage = { msg ->
-                                                    viewModel.setProfileMessage(msg)
-                                                },
-                                                onDeleteProfile = { viewModel.deleteLocalProfile() }
                                             )
                                             BasketbolTab.SETTINGS -> SettingsScreen(
                                                 settings = uiState.settings,
@@ -268,26 +281,54 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    val whatsNew = uiState.whatsNewNotes
+                    val whatsNew = uiState.whatsNewChangelog
                     if (whatsNew != null) {
                         AlertDialog(
                             onDismissRequest = { viewModel.dismissWhatsNew() },
                             containerColor = MaterialTheme.colorScheme.background,
                             title = {
                                 Text(
-                                    text = "What's new in v${BuildConfig.VERSION_NAME}",
+                                    text = "What's new in v${whatsNew.version}",
                                     style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onBackground
                                 )
                             },
                             text = {
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    whatsNew.forEach { item ->
-                                        Text(
-                                            text = "• $item",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    if (whatsNew.added.isNotEmpty()) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(
+                                                text = "ADDED",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                            whatsNew.added.forEach { item ->
+                                                Text(
+                                                    text = "+ $item",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = MaterialTheme.colorScheme.onBackground
+                                                )
+                                            }
+                                        }
+                                    }
+                                    if (whatsNew.changed.isNotEmpty()) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(
+                                                text = "CHANGED",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            whatsNew.changed.forEach { item ->
+                                                Text(
+                                                    text = "• $item",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             },

@@ -74,7 +74,8 @@ fun ProfileScreen(
     onBuildBackupJson: () -> String?,
     onImportBackup: (String) -> Unit,
     onProfileMessage: (String?) -> Unit,
-    onDeleteProfile: () -> Unit
+    onDeleteProfile: () -> Unit,
+    onBack: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
 
@@ -117,7 +118,7 @@ fun ProfileScreen(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            BasketbolTopBar(title = "Profile")
+            BasketbolTopBar(title = "Profile", onBack = onBack)
         }
     ) { padding ->
         Box(

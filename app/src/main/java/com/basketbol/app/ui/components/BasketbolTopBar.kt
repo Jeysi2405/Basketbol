@@ -1,5 +1,6 @@
 package com.basketbol.app.ui.components
 
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -13,19 +14,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.style.TextOverflow
 
 /**
- * Minimal top app bar with title and optional back navigation.
+ * Minimal top app bar with title, optional back navigation, and trailing actions.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BasketbolTopBar(
     title: String,
-    onBack: (() -> Unit)? = null
+    onBack: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {}
 ) {
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = MaterialTheme.colorScheme.background,
             titleContentColor = MaterialTheme.colorScheme.onBackground,
-            navigationIconContentColor = MaterialTheme.colorScheme.onBackground
+            navigationIconContentColor = MaterialTheme.colorScheme.onBackground,
+            actionIconContentColor = MaterialTheme.colorScheme.onBackground
         ),
         title = {
             Text(
@@ -44,6 +47,7 @@ fun BasketbolTopBar(
                     )
                 }
             }
-        }
+        },
+        actions = actions
     )
 }

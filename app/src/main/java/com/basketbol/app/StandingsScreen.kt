@@ -1,9 +1,11 @@
 package com.basketbol.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -13,8 +15,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Leaderboard
@@ -40,18 +45,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.basketbol.app.ui.components.BasketbolSelectBox
 import com.basketbol.app.ui.components.BasketbolTopBar
+import com.basketbol.app.ui.components.EastConferenceIcon
 import com.basketbol.app.ui.components.NbaCupBracketSection
+import com.basketbol.app.ui.components.NbaCupTrophyIcon
 import com.basketbol.app.ui.components.PlayoffBracketSection
+import com.basketbol.app.ui.components.PlayoffsBadgeIcon
 import com.basketbol.app.ui.components.StateMessage
+import com.basketbol.app.ui.components.WestConferenceIcon
 import com.basketbol.app.ui.theme.BasketbolTheme
 
 private enum class StandingsMode(val label: String) {
-    EAST("Eastern Conference"),
-    WEST("Western Conference"),
+    EAST("East"),
+    WEST("West"),
     NBA_CUP("NBA Cup"),
-    PLAYOFFS("Playoff Bracket")
+    PLAYOFFS("Playoffs")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -116,27 +124,56 @@ fun StandingsScreen(
                 .padding(padding)
         ) {
             if (conferences.isNotEmpty() || nbaCupConferences.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    BasketbolSelectBox(
-                        items = availableModes,
-                        selectedItem = safeMode,
-                        label = { mode ->
+                    items(availableModes) { mode ->
+                        val isSelected = mode == safeMode
+                        val chipShape = RoundedCornerShape(12.dp)
+                        Row(
+                            modifier = Modifier
+                                .clip(chipShape)
+                                .background(
+                                    if (isSelected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.surface
+                                    }
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.outlineVariant
+                                    },
+                                    shape = chipShape
+                                )
+                                .clickable { selectedMode = mode }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
                             when (mode) {
-                                StandingsMode.EAST -> conferences.getOrNull(0)?.name?.ifEmpty { mode.label }
-                                    ?: mode.label
-                                StandingsMode.WEST -> conferences.getOrNull(1)?.name?.ifEmpty { mode.label }
-                                    ?: mode.label
-                                StandingsMode.NBA_CUP, StandingsMode.PLAYOFFS -> mode.label
+                                StandingsMode.EAST -> EastConferenceIcon(modifier = Modifier.size(20.dp))
+                                StandingsMode.WEST -> WestConferenceIcon(modifier = Modifier.size(20.dp))
+                                StandingsMode.NBA_CUP -> NbaCupTrophyIcon(modifier = Modifier.size(width = 14.dp, height = 20.dp))
+                                StandingsMode.PLAYOFFS -> PlayoffsBadgeIcon(modifier = Modifier.size(width = 14.dp, height = 20.dp))
                             }
-                        },
-                        onSelect = { selectedMode = it }
-                    )
+                            Text(
+                                text = mode.label,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onBackground
+                                }
+                            )
+                        }
+                    }
                 }
             }
 
