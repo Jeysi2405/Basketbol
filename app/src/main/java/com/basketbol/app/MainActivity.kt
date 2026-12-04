@@ -20,10 +20,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FormatListNumbered
-import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Leaderboard
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.SportsBasketball
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -106,10 +106,16 @@ class MainActivity : ComponentActivity() {
                             val awayCompetitor = competitors.find { it.homeAway == "away" }
                             val homeCompetitor = competitors.find { it.homeAway == "home" }
                             val eventState = event.status?.type?.state.orEmpty()
+                            val detailStatus = if (eventState == "pre") {
+                                formatPhScheduleTime(event.date)
+                                    .ifEmpty { event.status?.type?.shortDetail ?: "Scheduled" }
+                            } else {
+                                event.status?.type?.shortDetail ?: "Scheduled"
+                            }
 
                             PlayerInfoScreen(
                                 gameTitle = event.shortName.ifEmpty { event.name },
-                                statusLabel = event.status?.type?.shortDetail ?: "Scheduled",
+                                statusLabel = detailStatus,
                                 isGameLive = eventState == "in",
                                 hasScores = eventState == "in" || eventState == "post",
                                 awayTeamId = awayCompetitor?.team?.id.orEmpty(),
@@ -138,8 +144,8 @@ class MainActivity : ComponentActivity() {
                                         BasketbolTab.entries.forEach { tab ->
                                             val tabIcon = when (tab) {
                                                 BasketbolTab.GAMES -> Icons.Outlined.SportsBasketball
-                                                BasketbolTab.STANDINGS -> Icons.Outlined.FormatListNumbered
-                                                BasketbolTab.TEAMS -> Icons.Outlined.Groups
+                                                BasketbolTab.STANDINGS -> Icons.Outlined.Leaderboard
+                                                BasketbolTab.TEAMS -> Icons.Outlined.Shield
                                                 BasketbolTab.PROFILE -> Icons.Outlined.Person
                                                 BasketbolTab.SETTINGS -> Icons.Outlined.Settings
                                             }

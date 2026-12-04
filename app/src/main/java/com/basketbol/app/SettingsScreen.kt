@@ -176,7 +176,7 @@ fun SettingsScreen(
             // ABOUT
             SettingsSectionHeader("ABOUT")
             AboutRow(label = "Version", value = BuildConfig.VERSION_NAME)
-            AboutRow(label = "Data source", value = "ESPN Public API")
+            AboutRow(label = "Data source", value = "ESPN · TheSportsDB")
 
             Spacer(modifier = Modifier.height(24.dp))
         }

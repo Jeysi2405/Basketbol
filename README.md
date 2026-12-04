@@ -4,7 +4,7 @@ A minimal, clean NBA live scores, box scores, standings, and teams app for Andro
 
 ## Download
 
-- **Latest APK**: [Download from GitHub Releases](https://github.com/Jeysi2405/Basketbol/releases/latest) (`Basketbol-v1.5.apk`)
+- **Latest APK**: [Download from GitHub Releases](https://github.com/Jeysi2405/Basketbol/releases/latest) (`Basketbol-v1.6.apk`)
 - **Requirements**: Android 7.0 (API 24) or higher
 - **In-app Updates**: Once installed, open **Settings → Check for updates** to download and install newer GitHub releases directly inside the app.
 
@@ -49,10 +49,10 @@ A minimal, clean NBA live scores, box scores, standings, and teams app for Andro
 
 Each release follows a consistent naming convention so the in-app GitHub Releases updater detects and installs updates cleanly:
 
-- **`versionName`**: `<major>.<minor>` (e.g. `1.5`, next release `1.6`)
-- **`versionCode`**: Increment by `1` for every release (`1` → `2` → `3` → `4` → `5` → `6`)
-- **GitHub Tag**: `v<versionName>` (e.g. `v1.5`)
-- **APK Asset Name**: `Basketbol-v<versionName>.apk` (e.g. `Basketbol-v1.5.apk`)
+- **`versionName`**: `<major>.<minor>` (e.g. `1.6`, next release `1.7`)
+- **`versionCode`**: Increment by `1` for every release (`1` → `2` → `3` → `4` → `5` → `6` → `7`)
+- **GitHub Tag**: `v<versionName>` (e.g. `v1.6`)
+- **APK Asset Name**: `Basketbol-v<versionName>.apk` (e.g. `Basketbol-v1.6.apk`)
 
 ## Data Source & Disclaimer
 

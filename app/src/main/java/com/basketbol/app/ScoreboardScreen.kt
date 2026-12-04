@@ -43,10 +43,6 @@ import coil.compose.AsyncImage
 import com.basketbol.app.ui.components.BasketbolSelectBox
 import com.basketbol.app.ui.components.BasketbolTopBar
 import com.basketbol.app.ui.components.StateMessage
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
 
 enum class GameFilter(val baseLabel: String) {
     ALL("All"),
@@ -109,7 +105,6 @@ fun ScoreboardScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 BasketbolSelectBox(
@@ -124,12 +119,6 @@ fun ScoreboardScreen(
                         if (count > 0) "${filter.baseLabel} ($count)" else filter.baseLabel
                     },
                     onSelect = { selectedFilter = it }
-                )
-
-                Text(
-                    text = "Next 30 days",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
@@ -218,26 +207,7 @@ private fun gameSectionLabel(event: NbaEvent, filter: GameFilter): String {
     if (filter == GameFilter.ALL && event.status?.type?.state == "in") {
         return "LIVE NOW"
     }
-    return formatGameDateHeader(event.date)
-}
-
-private fun formatGameDateHeader(isoDate: String): String {
-    val millis = parseEspnIsoDateMillis(isoDate) ?: return ""
-    val eventCal = Calendar.getInstance().apply { timeInMillis = millis }
-    val todayCal = Calendar.getInstance()
-    val tomorrowCal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1) }
-
-    fun Calendar.sameDayAs(other: Calendar): Boolean =
-        get(Calendar.YEAR) == other.get(Calendar.YEAR) &&
-            get(Calendar.DAY_OF_YEAR) == other.get(Calendar.DAY_OF_YEAR)
-
-    return when {
-        eventCal.sameDayAs(todayCal) -> "TODAY"
-        eventCal.sameDayAs(tomorrowCal) -> "TOMORROW"
-        else -> SimpleDateFormat("EEE, MMM d", Locale.US)
-            .format(Date(millis))
-            .uppercase(Locale.US)
-    }
+    return formatPhDateHeader(event.date)
 }
 
 private fun formatQuarterClock(status: GameStatus?): String {
@@ -325,8 +295,10 @@ private fun ScoreboardRow(
             } else {
                 val finalLabel = event.status?.type?.shortDetail?.trim()?.uppercase()?.ifEmpty { "FINAL" }
                     ?: "FINAL"
+                val scheduledLabel = formatPhScheduleTime(event.date)
+                    .ifEmpty { event.status?.type?.shortDetail ?: "Scheduled" }
                 Text(
-                    text = if (isFinal) finalLabel else (event.status?.type?.shortDetail ?: "Scheduled"),
+                    text = if (isFinal) finalLabel else scheduledLabel,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Normal,
                     color = MaterialTheme.colorScheme.onSurfaceVariant

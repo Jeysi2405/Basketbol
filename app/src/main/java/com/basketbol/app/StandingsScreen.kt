@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FormatListNumbered
+import androidx.compose.material.icons.outlined.Leaderboard
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -40,13 +42,16 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.basketbol.app.ui.components.BasketbolSelectBox
 import com.basketbol.app.ui.components.BasketbolTopBar
+import com.basketbol.app.ui.components.NbaCupBracketSection
+import com.basketbol.app.ui.components.PlayoffBracketSection
 import com.basketbol.app.ui.components.StateMessage
 import com.basketbol.app.ui.theme.BasketbolTheme
 
 private enum class StandingsMode(val label: String) {
     EAST("Eastern Conference"),
     WEST("Western Conference"),
-    NBA_CUP("NBA Cup")
+    NBA_CUP("NBA Cup"),
+    PLAYOFFS("Playoff Bracket")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,11 +66,12 @@ fun StandingsScreen(
 ) {
     var selectedMode by remember { mutableStateOf(StandingsMode.EAST) }
 
-    val availableModes = remember(nbaCupConferences.size) {
-        if (nbaCupConferences.isNotEmpty()) {
-            StandingsMode.entries
-        } else {
-            listOf(StandingsMode.EAST, StandingsMode.WEST)
+    val availableModes = remember(nbaCupConferences.size, conferences.size) {
+        buildList {
+            add(StandingsMode.EAST)
+            add(StandingsMode.WEST)
+            if (nbaCupConferences.isNotEmpty()) add(StandingsMode.NBA_CUP)
+            if (conferences.isNotEmpty()) add(StandingsMode.PLAYOFFS)
         }
     }
 
@@ -74,7 +80,7 @@ fun StandingsScreen(
     val activeConferenceIndex = when (safeMode) {
         StandingsMode.EAST -> 0
         StandingsMode.WEST -> 1
-        StandingsMode.NBA_CUP -> 0
+        StandingsMode.NBA_CUP, StandingsMode.PLAYOFFS -> 0
     }
 
     val entries = remember(conferences, activeConferenceIndex) {
@@ -91,7 +97,7 @@ fun StandingsScreen(
             StandingsMode.WEST -> nbaCupConferences.find {
                 it.name.contains("West", ignoreCase = true)
             } ?: nbaCupConferences.getOrNull(1)
-            StandingsMode.NBA_CUP -> null
+            StandingsMode.NBA_CUP, StandingsMode.PLAYOFFS -> null
         }
     }
 
@@ -126,7 +132,7 @@ fun StandingsScreen(
                                     ?: mode.label
                                 StandingsMode.WEST -> conferences.getOrNull(1)?.name?.ifEmpty { mode.label }
                                     ?: mode.label
-                                StandingsMode.NBA_CUP -> mode.label
+                                StandingsMode.NBA_CUP, StandingsMode.PLAYOFFS -> mode.label
                             }
                         },
                         onSelect = { selectedMode = it }
@@ -153,7 +159,7 @@ fun StandingsScreen(
                         if (nbaCupConferences.isEmpty()) {
                             StateMessage(
                                 message = "NBA Cup standings not available",
-                                icon = Icons.Outlined.FormatListNumbered,
+                                icon = Icons.Outlined.Leaderboard,
                                 actionLabel = "Retry",
                                 onAction = onRefresh,
                                 modifier = Modifier.align(Alignment.Center)
@@ -165,10 +171,29 @@ fun StandingsScreen(
                             )
                         }
                     }
+                    safeMode == StandingsMode.PLAYOFFS -> {
+                        if (conferences.isEmpty()) {
+                            StateMessage(
+                                message = errorMessage ?: "No standings available",
+                                icon = Icons.Outlined.Leaderboard,
+                                actionLabel = "Retry",
+                                onAction = onRefresh,
+                                modifier = Modifier.align(Alignment.Center)
+                            )
+                        } else {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                            ) {
+                                PlayoffBracketSection(conferences = conferences)
+                            }
+                        }
+                    }
                     entries.isEmpty() -> {
                         StateMessage(
                             message = errorMessage ?: "No standings available",
-                            icon = Icons.Outlined.FormatListNumbered,
+                            icon = Icons.Outlined.Leaderboard,
                             actionLabel = "Retry",
                             onAction = onRefresh,
                             modifier = Modifier.align(Alignment.Center)
@@ -431,6 +456,9 @@ private fun NbaCupStandingsList(
     favoriteTeamId: String
 ) {
     LazyColumn(modifier = Modifier.fillMaxSize()) {
+        item(key = "nba_cup_bracket_section") {
+            NbaCupBracketSection(cupConferences = cupConferences)
+        }
         cupConferences.forEach { conference ->
             val confShort = when {
                 conference.name.contains("East", ignoreCase = true) -> "EAST"

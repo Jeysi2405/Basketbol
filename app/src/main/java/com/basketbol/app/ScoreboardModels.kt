@@ -1,6 +1,8 @@
 package com.basketbol.app
 
 import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
@@ -50,10 +52,16 @@ data class StatusType(
     val shortDetail: String = ""   // hal. "Q4 2:15", "Final", "8:00 AM"
 )
 
+internal val PH_TIME_ZONE: TimeZone = TimeZone.getTimeZone("Asia/Manila")
+
 internal fun parseEspnIsoDateMillis(isoDate: String): Long? {
     if (isoDate.isBlank()) return null
     val utc = TimeZone.getTimeZone("UTC")
-    val formats = listOf("yyyy-MM-dd'T'HH:mm'Z'", "yyyy-MM-dd'T'HH:mm:ss'Z'")
+    val formats = listOf(
+        "yyyy-MM-dd'T'HH:mm'Z'",
+        "yyyy-MM-dd'T'HH:mm:ss'Z'",
+        "yyyy-MM-dd'T'HH:mm:ss"
+    )
     for (pattern in formats) {
         val parsed = runCatching {
             SimpleDateFormat(pattern, Locale.US).apply {
@@ -63,4 +71,42 @@ internal fun parseEspnIsoDateMillis(isoDate: String): Long? {
         if (parsed != null) return parsed
     }
     return null
+}
+
+internal fun formatPhScheduleTime(isoDate: String): String {
+    val millis = parseEspnIsoDateMillis(isoDate) ?: return ""
+    val formatter = SimpleDateFormat("h:mm a", Locale.US).apply {
+        timeZone = PH_TIME_ZONE
+    }
+    return formatter.format(Date(millis))
+}
+
+internal fun formatPhDateHeader(
+    isoDate: String,
+    nowMillis: Long = System.currentTimeMillis()
+): String {
+    val millis = parseEspnIsoDateMillis(isoDate) ?: return ""
+    val eventCal = Calendar.getInstance(PH_TIME_ZONE).apply { timeInMillis = millis }
+    val todayCal = Calendar.getInstance(PH_TIME_ZONE).apply { timeInMillis = nowMillis }
+    val tomorrowCal = Calendar.getInstance(PH_TIME_ZONE).apply {
+        timeInMillis = nowMillis
+        add(Calendar.DAY_OF_YEAR, 1)
+    }
+    val yesterdayCal = Calendar.getInstance(PH_TIME_ZONE).apply {
+        timeInMillis = nowMillis
+        add(Calendar.DAY_OF_YEAR, -1)
+    }
+
+    fun Calendar.sameDayAs(other: Calendar): Boolean =
+        get(Calendar.YEAR) == other.get(Calendar.YEAR) &&
+            get(Calendar.DAY_OF_YEAR) == other.get(Calendar.DAY_OF_YEAR)
+
+    return when {
+        eventCal.sameDayAs(todayCal) -> "TODAY"
+        eventCal.sameDayAs(tomorrowCal) -> "TOMORROW"
+        eventCal.sameDayAs(yesterdayCal) -> "YESTERDAY"
+        else -> SimpleDateFormat("EEE, MMM d", Locale.US).apply {
+            timeZone = PH_TIME_ZONE
+        }.format(Date(millis)).uppercase(Locale.US)
+    }
 }
