@@ -2,6 +2,7 @@ package com.basketbol.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,19 +21,25 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,8 +47,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import com.basketbol.app.ui.components.BasketbolTopBar
 import com.basketbol.app.ui.components.FilterTabRow
@@ -67,6 +76,8 @@ fun TeamDetailScreen(
         )
     }
     var selectedSection by remember(team.id) { mutableIntStateOf(0) } // 0 = Players, 1 = Logo History
+    var expandedLogoEra by remember { mutableStateOf<TeamLogoEra?>(null) }
+    var selectedPlayer by remember { mutableStateOf<RosterAthlete?>(null) }
     val isRefreshing = isLoading && roster.isNotEmpty()
 
     Scaffold(
@@ -124,7 +135,10 @@ fun TeamDetailScreen(
                         )
                     }
                     items(logoHistory, key = { "${it.years}_${it.label}" }) { era ->
-                        TeamLogoEraCard(era = era)
+                        TeamLogoEraCard(
+                            era = era,
+                            onClick = { expandedLogoEra = era }
+                        )
                     }
                 } else {
                     item(key = "roster_header") {
@@ -198,13 +212,33 @@ fun TeamDetailScreen(
                                 roster,
                                 key = { player -> player.id.ifEmpty { player.displayName } }
                             ) { player ->
-                                RosterPlayerRow(player = player)
+                                RosterPlayerRow(
+                                    player = player,
+                                    onClick = { selectedPlayer = player }
+                                )
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    val previewEra = expandedLogoEra
+    if (previewEra != null) {
+        LogoPreviewDialog(
+            era = previewEra,
+            onDismiss = { expandedLogoEra = null }
+        )
+    }
+
+    val activePlayer = selectedPlayer
+    if (activePlayer != null) {
+        PlayerProfileBottomSheet(
+            player = activePlayer,
+            team = team,
+            onDismiss = { selectedPlayer = null }
+        )
     }
 }
 
@@ -370,31 +404,21 @@ private fun AchievementStatCard(
 }
 
 @Composable
-private fun RosterPlayerRow(player: RosterAthlete) {
+private fun RosterPlayerRow(
+    player: RosterAthlete,
+    onClick: () -> Unit
+) {
     val avatarUrl = player.headshot?.href?.ifBlank { null }
         ?: if (player.id.isNotBlank()) {
             "https://a.espncdn.com/i/headshots/nba/players/full/${player.id}.png"
         } else {
             ""
         }
-    val jersey = player.jersey.ifBlank { "-" }
-    val pos = player.position?.abbreviation?.ifBlank { "-" } ?: "-"
-    val expText = when (val years = player.experience?.years) {
-        null -> ""
-        0 -> "Rookie"
-        1 -> "1 yr"
-        else -> "$years yrs"
-    }
-    val subDetails = listOfNotNull(
-        "#$jersey $pos",
-        player.displayHeight.takeIf { it.isNotBlank() },
-        player.age?.let { "Age $it" },
-        expText.takeIf { it.isNotBlank() }
-    ).joinToString(" | ")
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clickable(onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -404,14 +428,14 @@ private fun RosterPlayerRow(player: RosterAthlete) {
                 contentDescription = player.displayName,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(42.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant)
             )
         } else {
             Box(
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(42.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center
@@ -427,29 +451,40 @@ private fun RosterPlayerRow(player: RosterAthlete) {
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        Column(modifier = Modifier.weight(1f)) {
+        Text(
+            text = player.displayName,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+
+        if (player.jersey.isNotBlank()) {
             Text(
-                text = player.displayName,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                text = "#${player.jersey}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Text(
-                text = subDetails,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Spacer(modifier = Modifier.width(4.dp))
         }
+        Icon(
+            imageVector = Icons.Outlined.ChevronRight,
+            contentDescription = "View player profile",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp)
+        )
     }
 }
 
 @Composable
-private fun TeamLogoEraCard(era: TeamLogoEra) {
+private fun TeamLogoEraCard(
+    era: TeamLogoEra,
+    onClick: () -> Unit
+) {
     val cardShape = RoundedCornerShape(18.dp)
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -457,6 +492,7 @@ private fun TeamLogoEraCard(era: TeamLogoEra) {
             .clip(cardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
+            .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -465,7 +501,7 @@ private fun TeamLogoEraCard(era: TeamLogoEra) {
             model = era.logoUrl,
             contentDescription = era.label,
             contentScale = ContentScale.Fit,
-            modifier = Modifier.size(54.dp)
+            modifier = Modifier.size(64.dp)
         )
         Column(
             modifier = Modifier.weight(1f),
@@ -488,5 +524,210 @@ private fun TeamLogoEraCard(era: TeamLogoEra) {
                 color = MaterialTheme.colorScheme.onBackground
             )
         }
+        Text(
+            text = "Expand",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary
+        )
+    }
+}
+
+@Composable
+private fun LogoPreviewDialog(
+    era: TeamLogoEra,
+    onDismiss: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = era.years,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = era.label,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = "Close",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            AsyncImage(
+                model = era.logoUrl,
+                contentDescription = era.label,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .size(240.dp)
+                    .padding(8.dp)
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PlayerProfileBottomSheet(
+    player: RosterAthlete,
+    team: NbaTeamInfo,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val avatarUrl = player.headshot?.href?.ifBlank { null }
+        ?: if (player.id.isNotBlank()) {
+            "https://a.espncdn.com/i/headshots/nba/players/full/${player.id}.png"
+        } else {
+            ""
+        }
+    val expText = when (val years = player.experience?.years) {
+        null -> "-"
+        0 -> "Rookie"
+        1 -> "1 yr"
+        else -> "$years yrs"
+    }
+    val birthPlaceText = listOfNotNull(
+        player.birthPlace?.city?.takeIf { it.isNotBlank() },
+        player.birthPlace?.state?.takeIf { it.isNotBlank() },
+        player.birthPlace?.country?.takeIf { it.isNotBlank() && it != "USA" }
+    ).joinToString(", ").ifBlank { "-" }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.background
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            if (avatarUrl.isNotEmpty()) {
+                AsyncImage(
+                    model = avatarUrl,
+                    contentDescription = player.displayName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(84.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(84.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Person,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(40.dp)
+                    )
+                }
+            }
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = player.displayName,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    textAlign = TextAlign.Center
+                )
+                val posLabel = player.position?.displayName?.ifBlank {
+                    player.position.abbreviation
+                }.orEmpty().ifBlank { "-" }
+                Text(
+                    text = "${team.displayName}  #${player.jersey.ifBlank { "-" }}  $posLabel",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            }
+
+            val cardShape = RoundedCornerShape(18.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(cardShape)
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    ProfileStatItem("HEIGHT", player.displayHeight.ifBlank { "-" }, Modifier.weight(1f))
+                    ProfileStatItem("WEIGHT", player.displayWeight.ifBlank { "-" }, Modifier.weight(1f))
+                    ProfileStatItem("AGE", player.age?.toString() ?: "-", Modifier.weight(1f))
+                }
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    ProfileStatItem("EXPERIENCE", expText, Modifier.weight(1f))
+                    ProfileStatItem("COLLEGE", player.college?.name?.ifBlank { "-" } ?: "-", Modifier.weight(1f))
+                    ProfileStatItem("STATUS", player.status?.name?.ifBlank { "Active" } ?: "Active", Modifier.weight(1f))
+                }
+                if (birthPlaceText != "-") {
+                    ProfileStatItem("BIRTHPLACE", birthPlaceText, Modifier.fillMaxWidth())
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileStatItem(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

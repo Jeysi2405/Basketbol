@@ -739,15 +739,19 @@ private fun UpcomingGamePreviewContent(
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 1. Win Probability Card
+        // 1. Win Probability Card (uses each team's main color, never duplicate colors)
         val predictor = preview.predictor
         val awayPct = predictor?.awayTeam?.gameProjection?.toFloatOrNull()
         val homePct = predictor?.homeTeam?.gameProjection?.toFloatOrNull()
         if (awayPct != null && homePct != null) {
             val total = (awayPct + homePct).coerceAtLeast(1f)
             val awayFraction = (awayPct / total).coerceIn(0.05f, 0.95f)
+            val homeFraction = (1f - awayFraction).coerceIn(0.05f, 0.95f)
             val favoredTeam = if (homePct >= awayPct) homeTeamAbbr else awayTeamAbbr
             val favoredPct = maxOf(awayPct, homePct)
+            val (awayBarColor, homeBarColor) = remember(awayTeamAbbr, homeTeamAbbr) {
+                resolveMatchupColors(awayTeamAbbr, homeTeamAbbr)
+            }
 
             Column(
                 modifier = Modifier
@@ -773,45 +777,71 @@ private fun UpcomingGamePreviewContent(
                         text = "$favoredTeam favored (${favoredPct}%)",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = if (homePct >= awayPct) homeBarColor else awayBarColor
                     )
                 }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "$awayTeamAbbr ${awayPct}%",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = if (awayPct > homePct) FontWeight.Bold else FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = "$homeTeamAbbr ${homePct}%",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = if (homePct >= awayPct) FontWeight.Bold else FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(awayBarColor)
+                        )
+                        Text(
+                            text = "$awayTeamAbbr ${awayPct}%",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = if (awayPct > homePct) FontWeight.Bold else FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "$homeTeamAbbr ${homePct}%",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = if (homePct >= awayPct) FontWeight.Bold else FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(homeBarColor)
+                        )
+                    }
                 }
 
-                LinearProgressIndicator(
-                    progress = { awayFraction },
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(8.dp)),
-                    color = if (awayPct >= homePct) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
-                    },
-                    trackColor = if (homePct > awayPct) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.outlineVariant
-                    }
-                )
+                        .height(10.dp)
+                        .clip(RoundedCornerShape(10.dp)),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(awayFraction)
+                            .fillMaxSize()
+                            .background(awayBarColor)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(homeFraction)
+                            .fillMaxSize()
+                            .background(homeBarColor)
+                    )
+                }
             }
         }
 

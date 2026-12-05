@@ -40,7 +40,24 @@ data class RosterAthlete(
     @SerializedName("age") val age: Int? = null,
     @SerializedName("headshot") val headshot: RosterHeadshot? = null,
     @SerializedName("position") val position: RosterPosition? = null,
-    @SerializedName("experience") val experience: RosterExperience? = null
+    @SerializedName("experience") val experience: RosterExperience? = null,
+    @SerializedName("birthPlace") val birthPlace: RosterBirthPlace? = null,
+    @SerializedName("college") val college: RosterCollege? = null,
+    @SerializedName("status") val status: RosterStatus? = null
+)
+
+data class RosterBirthPlace(
+    @SerializedName("city") val city: String = "",
+    @SerializedName("state") val state: String = "",
+    @SerializedName("country") val country: String = ""
+)
+
+data class RosterCollege(
+    @SerializedName("name") val name: String = ""
+)
+
+data class RosterStatus(
+    @SerializedName("name") val name: String = ""
 )
 
 data class RosterHeadshot(

@@ -235,4 +235,24 @@ class BracketResolutionTest {
         val gswHistory = getTeamLogoHistory("GS", "https://example.com/gsw-current.png")
         assertTrue(gswHistory.size >= 3)
     }
+
+    @Test
+    fun `resolveMatchupColors guarantees distinct colors even for same-color teams`() {
+        val (houColor, chiColor) = resolveMatchupColors("HOU", "CHI")
+        assertTrue(colorDistance(houColor, chiColor) >= 0.34f)
+
+        val (gswColor, dalColor) = resolveMatchupColors("GS", "DAL")
+        assertTrue(colorDistance(gswColor, dalColor) >= 0.34f)
+
+        val (lalColor, bosColor) = resolveMatchupColors("LAL", "BOS")
+        assertEquals(getTeamColorPalette("LAL").primary, lalColor)
+        assertEquals(getTeamColorPalette("BOS").primary, bosColor)
+    }
+
+    @Test
+    fun `formatNbaSeasonLabel formats current and 2000 seasons cleanly`() {
+        assertEquals("2026-27", formatNbaSeasonLabel(2027))
+        assertEquals("1999-00", formatNbaSeasonLabel(2000))
+        assertEquals(2000, AVAILABLE_STANDINGS_SEASONS.last())
+    }
 }

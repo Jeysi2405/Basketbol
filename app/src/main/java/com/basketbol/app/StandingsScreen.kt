@@ -74,7 +74,8 @@ fun StandingsScreen(
     isLoading: Boolean,
     errorMessage: String? = null,
     favoriteTeamId: String = "",
-    onRefresh: () -> Unit
+    onRefresh: () -> Unit,
+    onTeamClick: (StandingsEntry) -> Unit = {}
 ) {
     var selectedMode by remember { mutableStateOf(StandingsMode.EAST) }
 
@@ -215,7 +216,8 @@ fun StandingsScreen(
                             NbaCupStandingsList(
                                 cupConferences = nbaCupConferences,
                                 events = events,
-                                favoriteTeamId = favoriteTeamId
+                                favoriteTeamId = favoriteTeamId,
+                                onTeamClick = onTeamClick
                             )
                         }
                     }
@@ -308,6 +310,7 @@ fun StandingsScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .clickable { onTeamClick(entry) }
                                         .then(
                                             if (isFavorite) {
                                                 Modifier.background(MaterialTheme.colorScheme.surface)
@@ -505,7 +508,8 @@ private fun NbaCupPreviewCard(
 private fun NbaCupStandingsList(
     cupConferences: List<ConferenceStandings>,
     events: List<NbaEvent>,
-    favoriteTeamId: String
+    favoriteTeamId: String,
+    onTeamClick: (StandingsEntry) -> Unit = {}
 ) {
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         item(key = "nba_cup_bracket_section") {
@@ -585,6 +589,7 @@ private fun NbaCupStandingsList(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clickable { onTeamClick(entry) }
                             .then(
                                 if (isFavorite) {
                                     Modifier.background(MaterialTheme.colorScheme.surface)

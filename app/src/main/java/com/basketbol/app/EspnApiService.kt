@@ -18,7 +18,9 @@ interface EspnApiService {
     ): GameSummaryResponse
 
     @GET("apis/v2/sports/basketball/nba/standings")
-    suspend fun getStandings(): StandingsResponse
+    suspend fun getStandings(
+        @Query("season") season: Int? = null
+    ): StandingsResponse
 
     @GET("apis/v2/sports/basketball/nba/standings")
     suspend fun getNbaCupStandings(
