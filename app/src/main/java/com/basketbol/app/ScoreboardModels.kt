@@ -15,13 +15,45 @@ data class NbaEvent(
     val date: String = "",
     val name: String = "",
     val shortName: String = "",
+    val season: EventSeason? = null,
     val competitions: List<Competition> = emptyList(),
     val status: GameStatus? = null
 )
 
+data class EventSeason(
+    val year: Int = 0,
+    val type: Int = 0
+)
+
 data class Competition(
     val competitors: List<Competitor> = emptyList(),
-    val venue: CompetitionVenue? = null
+    val venue: CompetitionVenue? = null,
+    val type: CompetitionType? = null,
+    val notes: List<CompetitionNote> = emptyList(),
+    val series: PlayoffSeries? = null
+)
+
+data class CompetitionType(
+    val abbreviation: String = ""
+)
+
+data class CompetitionNote(
+    val headline: String = ""
+)
+
+data class PlayoffSeries(
+    val type: String = "",
+    val title: String = "",
+    val summary: String = "",
+    val completed: Boolean = false,
+    val totalCompetitions: Int = 7,
+    val competitors: List<SeriesCompetitor> = emptyList()
+)
+
+data class SeriesCompetitor(
+    val id: String = "",
+    val wins: Int = 0,
+    val ties: Int = 0
 )
 
 data class CompetitionVenue(
@@ -37,6 +69,7 @@ data class VenueAddress(
 data class Competitor(
     val homeAway: String = "", // "home" o "away"
     val score: String = "0",
+    val winner: Boolean? = null,
     val team: TeamInfo = TeamInfo(),
     val records: List<TeamRecord> = emptyList(),
     val leaders: List<LeaderCategory> = emptyList()
@@ -263,6 +296,8 @@ data class CalendarDayItem(
     val weekdayShort: String,
     val dayNumber: String,
     val monthShort: String,
+    val primaryLabel: String,
+    val dateLabel: String,
     val fullLabel: String,
     val isToday: Boolean
 )
@@ -291,6 +326,7 @@ internal fun buildCalendarDays(
     val dayNumFormatter = SimpleDateFormat("d", Locale.US).apply { timeZone = PH_TIME_ZONE }
     val monthFormatter = SimpleDateFormat("MMM", Locale.US).apply { timeZone = PH_TIME_ZONE }
     val fullDateFormatter = SimpleDateFormat("EEE, MMM d", Locale.US).apply { timeZone = PH_TIME_ZONE }
+    val fullWeekdayFormatter = SimpleDateFormat("EEEE", Locale.US).apply { timeZone = PH_TIME_ZONE }
 
     val baseCal = Calendar.getInstance(PH_TIME_ZONE).apply {
         timeInMillis = nowMillis
@@ -328,18 +364,22 @@ internal fun buildCalendarDays(
         val dayNum = dayNumFormatter.format(date)
         val month = monthFormatter.format(date).uppercase(Locale.US)
         val fullDate = fullDateFormatter.format(date)
+        val fullWeekday = fullWeekdayFormatter.format(date).uppercase(Locale.US)
         val isToday = offset == 0
-        val fullLabel = when (offset) {
-            0 -> "TODAY · $fullDate"
-            1 -> "TOMORROW · $fullDate"
-            -1 -> "YESTERDAY · $fullDate"
-            else -> fullDate.uppercase(Locale.US)
+        val primaryLabel = when (offset) {
+            0 -> "TODAY"
+            1 -> "TOMORROW"
+            -1 -> "YESTERDAY"
+            else -> fullWeekday
         }
+        val fullLabel = "$primaryLabel $fullDate"
         CalendarDayItem(
             dayKey = dayKey,
             weekdayShort = if (isToday) "TODAY" else weekday,
             dayNumber = dayNum,
             monthShort = month,
+            primaryLabel = primaryLabel,
+            dateLabel = fullDate,
             fullLabel = fullLabel,
             isToday = isToday
         )

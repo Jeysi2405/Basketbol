@@ -77,18 +77,22 @@ class MainActivity : ComponentActivity() {
             BasketbolTheme(darkTheme = darkTheme) {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     val currentEvent = uiState.selectedEvent
+                    val currentTeam = uiState.selectedTeam
                     val isProfileOpen = uiState.isProfileOpen
                     val favoriteTeamId = uiState.userProfile?.favoriteTeamId.orEmpty()
                     val context = LocalContext.current
 
                     if (currentEvent != null) {
                         BackHandler { viewModel.closeGame() }
+                    } else if (currentTeam != null) {
+                        BackHandler { viewModel.closeTeam() }
                     } else if (isProfileOpen) {
                         BackHandler { viewModel.closeProfile() }
                     }
 
                     val screenKey = when {
                         currentEvent != null -> "game_${currentEvent.id}"
+                        currentTeam != null -> "team_${currentTeam.id}"
                         isProfileOpen -> "profile"
                         else -> "main"
                     }
@@ -111,6 +115,7 @@ class MainActivity : ComponentActivity() {
                         label = "screen_transition"
                     ) { key ->
                         val event = if (key.startsWith("game_")) currentEvent else null
+                        val team = if (key.startsWith("team_")) currentTeam else null
                         if (event != null) {
                             val competitors = event.competitions.firstOrNull()?.competitors.orEmpty()
                             val awayCompetitor = competitors.find { it.homeAway == "away" }
@@ -127,6 +132,7 @@ class MainActivity : ComponentActivity() {
                                 gameTitle = event.shortName.ifEmpty { event.name },
                                 statusLabel = detailStatus,
                                 isGameLive = eventState == "in",
+                                isUpcoming = eventState == "pre",
                                 hasScores = eventState == "in" || eventState == "post",
                                 awayTeamId = awayCompetitor?.team?.id.orEmpty(),
                                 awayTeamAbbr = awayCompetitor?.team?.abbreviation.orEmpty(),
@@ -137,19 +143,31 @@ class MainActivity : ComponentActivity() {
                                 homeTeamLogo = homeCompetitor?.team?.logo.orEmpty(),
                                 homeScore = homeCompetitor?.score ?: "0",
                                 teamPlayers = uiState.teamPlayers,
+                                gamePreview = uiState.gamePreview,
                                 isLoading = uiState.isPlayerLoading,
                                 errorMessage = uiState.playerErrorMessage,
                                 onRefresh = { viewModel.refreshPlayerInfo() },
                                 onBack = { viewModel.closeGame() }
+                            )
+                        } else if (team != null) {
+                            TeamDetailScreen(
+                                team = team,
+                                roster = uiState.selectedTeamRoster,
+                                isLoading = uiState.isRosterLoading,
+                                errorMessage = uiState.rosterErrorMessage,
+                                onRefresh = { viewModel.refreshTeamRoster() },
+                                onBack = { viewModel.closeTeam() }
                             )
                         } else if (key == "profile") {
                             ProfileScreen(
                                 userProfile = uiState.userProfile,
                                 teams = uiState.teams,
                                 isTeamsLoading = uiState.isTeamsLoading,
+                                rosterPlayers = uiState.profilePickerRoster,
+                                isRosterLoading = uiState.isProfileRosterLoading,
                                 profileMessage = uiState.profileMessage,
-                                onCreateProfile = { name, team ->
-                                    viewModel.createLocalProfile(name, team)
+                                onCreateProfile = { name, team, player, playerTeam, notify ->
+                                    viewModel.createLocalProfile(name, team, player, playerTeam, notify)
                                 },
                                 onUpdateDisplayName = { name ->
                                     viewModel.updateDisplayName(name)
@@ -157,11 +175,16 @@ class MainActivity : ComponentActivity() {
                                 onSelectFavoriteTeam = { team ->
                                     viewModel.updateFavoriteTeam(team)
                                 },
-                                onRetryTeams = { viewModel.fetchTeams() },
-                                onBuildBackupJson = { viewModel.buildBackupJson() },
-                                onImportBackup = { json ->
-                                    viewModel.importBackupJson(json)
+                                onSelectFavoritePlayer = { player, team ->
+                                    viewModel.updateFavoritePlayer(player, team)
                                 },
+                                onToggleNotifyOnGame = { enabled ->
+                                    viewModel.updateNotifyOnGame(enabled)
+                                },
+                                onLoadTeamRoster = { teamId ->
+                                    viewModel.loadProfilePickerRoster(teamId)
+                                },
+                                onRetryTeams = { viewModel.fetchTeams() },
                                 onProfileMessage = { msg ->
                                     viewModel.setProfileMessage(msg)
                                 },
@@ -241,7 +264,6 @@ class MainActivity : ComponentActivity() {
                                                 isRefreshing = uiState.isScoreboardRefreshing,
                                                 statusMessage = uiState.scoreboardMessage,
                                                 favoriteTeamId = favoriteTeamId,
-                                                hideScores = uiState.settings.hideScores,
                                                 userProfile = uiState.userProfile,
                                                 onOpenProfile = { viewModel.openProfile() },
                                                 onRefresh = { viewModel.fetchScoreboard(isManualRefresh = true) },
@@ -250,6 +272,7 @@ class MainActivity : ComponentActivity() {
                                             BasketbolTab.STANDINGS -> StandingsScreen(
                                                 conferences = uiState.conferences,
                                                 nbaCupConferences = uiState.nbaCupConferences,
+                                                events = uiState.events,
                                                 isLoading = uiState.isStandingsLoading,
                                                 errorMessage = uiState.standingsErrorMessage,
                                                 favoriteTeamId = favoriteTeamId,
@@ -259,17 +282,19 @@ class MainActivity : ComponentActivity() {
                                                 teams = uiState.teams,
                                                 isLoading = uiState.isTeamsLoading,
                                                 errorMessage = uiState.teamsErrorMessage,
-                                                onRefresh = { viewModel.fetchTeams() }
+                                                onRefresh = { viewModel.fetchTeams() },
+                                                onTeamClick = { selectedTeam -> viewModel.openTeam(selectedTeam) }
                                             )
                                             BasketbolTab.SETTINGS -> SettingsScreen(
                                                 settings = uiState.settings,
                                                 updateState = uiState.updateState,
+                                                promptedUpdateVersion = uiState.promptedUpdateVersion,
                                                 onSelectTheme = { viewModel.updateTheme(it) },
                                                 onSelectRefreshInterval = { viewModel.updateRefreshInterval(it) },
                                                 onSelectDefaultStartTab = { viewModel.updateDefaultStartTab(it) },
-                                                onToggleHideScores = { viewModel.updateHideScores(it) },
                                                 onCheckForUpdates = { viewModel.checkForUpdates() },
                                                 onDownloadUpdate = { release -> viewModel.downloadUpdate(release) },
+                                                onMarkUpdatePromptShown = { ver -> viewModel.markUpdatePromptShown(ver) },
                                                 onInstallApk = { file ->
                                                     viewModel.updater.installApk(context, file)
                                                 }

@@ -1,5 +1,10 @@
 package com.basketbol.app
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,15 +32,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ElevatedButton
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -65,7 +70,6 @@ fun ScoreboardScreen(
     isRefreshing: Boolean = false,
     statusMessage: String? = null,
     favoriteTeamId: String = "",
-    hideScores: Boolean = false,
     userProfile: UserProfile? = null,
     onOpenProfile: () -> Unit = {},
     onRefresh: () -> Unit = {},
@@ -190,7 +194,7 @@ fun ScoreboardScreen(
             ) {
                 items(calendarDays, key = { it.dayKey }) { day ->
                     val isSelected = day.dayKey == selectedDayKey
-                    val pillShape = RoundedCornerShape(12.dp)
+                    val pillShape = RoundedCornerShape(16.dp)
                     Column(
                         modifier = Modifier
                             .width(56.dp)
@@ -240,109 +244,117 @@ fun ScoreboardScreen(
                 }
             }
 
-            // Selected Date Banner + Divider
+            // Selected Date Banner (Today/Day on left, Date on right, no divider, no dot)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = selectedDay?.fullLabel ?: "GAMES",
+                    text = selectedDay?.primaryLabel ?: "GAMES",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
-                if (selectedDayKey != todayKey) {
-                    TextButton(
+                if (!selectedDay?.dateLabel.isNullOrEmpty()) {
+                    Text(
+                        text = selectedDay?.dateLabel.orEmpty(),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .weight(1f)
+            ) {
+                PullToRefreshBox(
+                    isRefreshing = isRefreshing,
+                    onRefresh = onRefresh,
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    when {
+                        isLoading && events.isEmpty() -> {
+                            CircularProgressIndicator(
+                                modifier = Modifier.align(Alignment.Center),
+                                color = MaterialTheme.colorScheme.primary,
+                                strokeWidth = 2.dp
+                            )
+                        }
+                        dayEvents.isEmpty() -> {
+                            val isEmptyAll = events.isEmpty()
+                            val emptyText = if (isEmptyAll && statusMessage != null) {
+                                statusMessage
+                            } else {
+                                "No games scheduled for this day"
+                            }
+
+                            StateMessage(
+                                message = emptyText,
+                                actionLabel = when {
+                                    isEmptyAll -> "Retry"
+                                    else -> null
+                                },
+                                onAction = when {
+                                    isEmptyAll -> onRefresh
+                                    else -> null
+                                },
+                                modifier = Modifier.align(Alignment.Center)
+                            )
+                        }
+                        else -> {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(top = 8.dp, bottom = 76.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                itemsIndexed(dayEvents, key = { _, item -> item.id }) { _, event ->
+                                    ScoreboardRow(
+                                        event = event,
+                                        favoriteTeamId = favoriteTeamId,
+                                        lastGameLeaderIndex = lastGameLeaderIndex,
+                                        onClick = { onGameClick(event) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Floating Today pill button at bottom-center (above between Standings and Teams)
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = selectedDayKey != todayKey,
+                    enter = fadeIn() + slideInVertically { it / 2 },
+                    exit = fadeOut() + slideOutVertically { it / 2 },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 14.dp)
+                ) {
+                    ElevatedButton(
                         onClick = {
                             selectedDayKey = todayKey
                             coroutineScope.launch {
                                 calendarListState.animateScrollToItem((todayIndex - 2).coerceAtLeast(0))
                             }
                         },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        shape = RoundedCornerShape(24.dp),
+                        colors = ButtonDefaults.elevatedButtonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
+                        elevation = ButtonDefaults.elevatedButtonElevation(defaultElevation = 4.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
                     ) {
                         Text(
                             text = "Today",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold
                         )
-                    }
-                }
-            }
-            HorizontalDivider(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                thickness = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant
-            )
-
-            PullToRefreshBox(
-                isRefreshing = isRefreshing,
-                onRefresh = onRefresh,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f)
-            ) {
-                when {
-                    isLoading && events.isEmpty() -> {
-                        CircularProgressIndicator(
-                            modifier = Modifier.align(Alignment.Center),
-                            color = MaterialTheme.colorScheme.primary,
-                            strokeWidth = 2.dp
-                        )
-                    }
-                    dayEvents.isEmpty() -> {
-                        val isEmptyAll = events.isEmpty()
-                        val emptyText = if (isEmptyAll && statusMessage != null) {
-                            statusMessage
-                        } else {
-                            "No games scheduled for this day"
-                        }
-
-                        StateMessage(
-                            message = emptyText,
-                            actionLabel = when {
-                                isEmptyAll -> "Retry"
-                                selectedDayKey != todayKey -> "Back to Today"
-                                else -> null
-                            },
-                            onAction = when {
-                                isEmptyAll -> onRefresh
-                                selectedDayKey != todayKey -> {
-                                    {
-                                        selectedDayKey = todayKey
-                                        coroutineScope.launch {
-                                            calendarListState.animateScrollToItem(
-                                                (todayIndex - 2).coerceAtLeast(0)
-                                            )
-                                        }
-                                        Unit
-                                    }
-                                }
-                                else -> null
-                            },
-                            modifier = Modifier.align(Alignment.Center)
-                        )
-                    }
-                    else -> {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(top = 12.dp, bottom = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            itemsIndexed(dayEvents, key = { _, item -> item.id }) { _, event ->
-                                ScoreboardRow(
-                                    event = event,
-                                    favoriteTeamId = favoriteTeamId,
-                                    hideScores = hideScores,
-                                    lastGameLeaderIndex = lastGameLeaderIndex,
-                                    onClick = { onGameClick(event) }
-                                )
-                            }
-                        }
                     }
                 }
             }
@@ -366,7 +378,7 @@ private fun formatQuarterClock(status: GameStatus?): String {
     }
     val clock = status.displayClock.trim()
     return when {
-        quarter.isNotEmpty() && clock.isNotEmpty() -> "$quarter · $clock"
+        quarter.isNotEmpty() && clock.isNotEmpty() -> "$quarter $clock"
         quarter.isNotEmpty() -> quarter
         clock.isNotEmpty() -> clock
         else -> detail
@@ -377,7 +389,6 @@ private fun formatQuarterClock(status: GameStatus?): String {
 private fun ScoreboardRow(
     event: NbaEvent,
     favoriteTeamId: String,
-    hideScores: Boolean,
     lastGameLeaderIndex: Map<String, List<CompletedGameLeader>>,
     onClick: () -> Unit
 ) {
@@ -393,15 +404,15 @@ private fun ScoreboardRow(
 
     val awayScoreNum = awayTeam?.score?.toIntOrNull() ?: 0
     val homeScoreNum = homeTeam?.score?.toIntOrNull() ?: 0
-    val awayLeading = !hideScores && hasScores && awayScoreNum > homeScoreNum
-    val homeLeading = !hideScores && hasScores && homeScoreNum > awayScoreNum
+    val awayLeading = hasScores && awayScoreNum > homeScoreNum
+    val homeLeading = hasScores && homeScoreNum > awayScoreNum
 
     val scheduledTime = formatPhScheduleTime(event.date)
     val courtLabel = formatCourtLabel(competition, homeTeam)
     val awayPlayer = resolvePlayerToWatch(event, awayTeam, lastGameLeaderIndex)
     val homePlayer = resolvePlayerToWatch(event, homeTeam, lastGameLeaderIndex)
 
-    val cardShape = RoundedCornerShape(14.dp)
+    val cardShape = RoundedCornerShape(20.dp)
 
     Column(
         modifier = Modifier
@@ -424,7 +435,7 @@ private fun ScoreboardRow(
                 competitor = awayTeam,
                 fallbackAbbr = "AWY",
                 isFavorite = favoriteTeamId.isNotEmpty() && awayTeam?.team?.id == favoriteTeamId,
-                showScore = hasScores && !hideScores,
+                showScore = hasScores,
                 isLeading = awayLeading,
                 modifier = Modifier.weight(1f)
             )
@@ -520,25 +531,20 @@ private fun ScoreboardRow(
                 competitor = homeTeam,
                 fallbackAbbr = "HME",
                 isFavorite = favoriteTeamId.isNotEmpty() && homeTeam?.team?.id == favoriteTeamId,
-                showScore = hasScores && !hideScores,
+                showScore = hasScores,
                 isLeading = homeLeading,
                 modifier = Modifier.weight(1f)
             )
         }
 
         // Best players from last game to watch out for
-        if ((awayPlayer != null || homePlayer != null) && !(isFinal && hideScores)) {
-            Spacer(modifier = Modifier.height(10.dp))
-            HorizontalDivider(
-                thickness = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant
-            )
-            Spacer(modifier = Modifier.height(8.dp))
+        if (awayPlayer != null || homePlayer != null) {
+            Spacer(modifier = Modifier.height(12.dp))
 
             val headerText = when {
                 isFinal -> "TOP PERFORMERS"
                 awayPlayer?.isFromLastGame == true || homePlayer?.isFromLastGame == true ->
-                    "PLAYERS TO WATCH · LAST GAME"
+                    "PLAYERS TO WATCH (LAST GAME)"
                 else -> "PLAYERS TO WATCH"
             }
             Text(
@@ -669,7 +675,7 @@ private fun PlayerWatchItem(
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "${player.teamAbbr} · ${player.playerName}",
+                text = "${player.teamAbbr} ${player.playerName}",
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onBackground,

@@ -190,8 +190,10 @@ class ScheduleTimeTest {
         assertNotNull(todayItem)
         assertEquals("2026-12-05", todayItem!!.dayKey)
         assertEquals("TODAY", todayItem.weekdayShort)
-        assertTrue(todayItem.fullLabel.startsWith("TODAY ·"))
-        assertEquals("YESTERDAY · Fri, Dec 4", days[1].fullLabel)
-        assertEquals("TOMORROW · Sun, Dec 6", days[3].fullLabel)
+        assertEquals("TODAY", todayItem.primaryLabel)
+        assertEquals("Sat, Dec 5", todayItem.dateLabel)
+        assertFalse(todayItem.fullLabel.contains("\u00B7"))
+        assertEquals("YESTERDAY Fri, Dec 4", days[1].fullLabel)
+        assertEquals("TOMORROW Sun, Dec 6", days[3].fullLabel)
     }
 }

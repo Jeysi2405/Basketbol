@@ -8,7 +8,13 @@ data class UserProfile(
     val favoriteTeamId: String = "",
     val favoriteTeamName: String = "",
     val favoriteTeamAbbr: String = "",
-    val favoriteTeamLogo: String = ""
+    val favoriteTeamLogo: String = "",
+    val favoritePlayerId: String = "",
+    val favoritePlayerName: String = "",
+    val favoritePlayerTeamId: String = "",
+    val favoritePlayerTeamAbbr: String = "",
+    val favoritePlayerAvatar: String = "",
+    val notifyOnGame: Boolean = true
 )
 
 data class ProfileBackup(
@@ -61,7 +67,13 @@ class UserProfileRepository(context: Context) {
             favoriteTeamId = prefs.getString(KEY_FAV_ID, "").orEmpty(),
             favoriteTeamName = prefs.getString(KEY_FAV_NAME, "").orEmpty(),
             favoriteTeamAbbr = prefs.getString(KEY_FAV_ABBR, "").orEmpty(),
-            favoriteTeamLogo = prefs.getString(KEY_FAV_LOGO, "").orEmpty()
+            favoriteTeamLogo = prefs.getString(KEY_FAV_LOGO, "").orEmpty(),
+            favoritePlayerId = prefs.getString(KEY_FAV_PLAYER_ID, "").orEmpty(),
+            favoritePlayerName = prefs.getString(KEY_FAV_PLAYER_NAME, "").orEmpty(),
+            favoritePlayerTeamId = prefs.getString(KEY_FAV_PLAYER_TEAM_ID, "").orEmpty(),
+            favoritePlayerTeamAbbr = prefs.getString(KEY_FAV_PLAYER_TEAM_ABBR, "").orEmpty(),
+            favoritePlayerAvatar = prefs.getString(KEY_FAV_PLAYER_AVATAR, "").orEmpty(),
+            notifyOnGame = prefs.getBoolean(KEY_NOTIFY_ON_GAME, true)
         )
     }
 
@@ -73,6 +85,12 @@ class UserProfileRepository(context: Context) {
             .putString(KEY_FAV_NAME, profile.favoriteTeamName)
             .putString(KEY_FAV_ABBR, profile.favoriteTeamAbbr)
             .putString(KEY_FAV_LOGO, profile.favoriteTeamLogo)
+            .putString(KEY_FAV_PLAYER_ID, profile.favoritePlayerId)
+            .putString(KEY_FAV_PLAYER_NAME, profile.favoritePlayerName)
+            .putString(KEY_FAV_PLAYER_TEAM_ID, profile.favoritePlayerTeamId)
+            .putString(KEY_FAV_PLAYER_TEAM_ABBR, profile.favoritePlayerTeamAbbr)
+            .putString(KEY_FAV_PLAYER_AVATAR, profile.favoritePlayerAvatar)
+            .putBoolean(KEY_NOTIFY_ON_GAME, profile.notifyOnGame)
             .apply()
     }
 
@@ -88,5 +106,11 @@ class UserProfileRepository(context: Context) {
         private const val KEY_FAV_NAME = "favorite_team_name"
         private const val KEY_FAV_ABBR = "favorite_team_abbr"
         private const val KEY_FAV_LOGO = "favorite_team_logo"
+        private const val KEY_FAV_PLAYER_ID = "favorite_player_id"
+        private const val KEY_FAV_PLAYER_NAME = "favorite_player_name"
+        private const val KEY_FAV_PLAYER_TEAM_ID = "favorite_player_team_id"
+        private const val KEY_FAV_PLAYER_TEAM_ABBR = "favorite_player_team_abbr"
+        private const val KEY_FAV_PLAYER_AVATAR = "favorite_player_avatar"
+        private const val KEY_NOTIFY_ON_GAME = "notify_on_game"
     }
 }

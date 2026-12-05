@@ -67,6 +67,7 @@ private enum class StandingsMode(val label: String) {
 fun StandingsScreen(
     conferences: List<ConferenceStandings>,
     nbaCupConferences: List<ConferenceStandings> = emptyList(),
+    events: List<NbaEvent> = emptyList(),
     isLoading: Boolean,
     errorMessage: String? = null,
     favoriteTeamId: String = "",
@@ -131,7 +132,7 @@ fun StandingsScreen(
                 ) {
                     items(availableModes) { mode ->
                         val isSelected = mode == safeMode
-                        val chipShape = RoundedCornerShape(12.dp)
+                        val chipShape = RoundedCornerShape(16.dp)
                         Row(
                             modifier = Modifier
                                 .clip(chipShape)
@@ -204,6 +205,7 @@ fun StandingsScreen(
                         } else {
                             NbaCupStandingsList(
                                 cupConferences = nbaCupConferences,
+                                events = events,
                                 favoriteTeamId = favoriteTeamId
                             )
                         }
@@ -223,7 +225,10 @@ fun StandingsScreen(
                                     .fillMaxSize()
                                     .verticalScroll(rememberScrollState())
                             ) {
-                                PlayoffBracketSection(conferences = conferences)
+                                PlayoffBracketSection(
+                                    conferences = conferences,
+                                    events = events
+                                )
                             }
                         }
                     }
@@ -490,11 +495,15 @@ private fun NbaCupPreviewCard(
 @Composable
 private fun NbaCupStandingsList(
     cupConferences: List<ConferenceStandings>,
+    events: List<NbaEvent>,
     favoriteTeamId: String
 ) {
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         item(key = "nba_cup_bracket_section") {
-            NbaCupBracketSection(cupConferences = cupConferences)
+            NbaCupBracketSection(
+                cupConferences = cupConferences,
+                events = events
+            )
         }
         cupConferences.forEach { conference ->
             val confShort = when {
@@ -508,7 +517,7 @@ private fun NbaCupStandingsList(
 
                 item(key = "cup_header_${conference.name}_${group.name}") {
                     Column {
-                        TierLabel("$confShort · ${group.name.uppercase()}")
+                        TierLabel("$confShort - ${group.name.uppercase()}")
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -684,6 +693,7 @@ private fun NbaCupStandingsPreview() {
             )
             NbaCupStandingsList(
                 cupConferences = sampleCup,
+                events = emptyList(),
                 favoriteTeamId = "8"
             )
         }

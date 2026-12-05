@@ -1,5 +1,6 @@
 package com.basketbol.app
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -47,7 +48,8 @@ fun TeamsScreen(
     teams: List<NbaTeamInfo>,
     isLoading: Boolean,
     errorMessage: String? = null,
-    onRefresh: () -> Unit
+    onRefresh: () -> Unit,
+    onTeamClick: (NbaTeamInfo) -> Unit = {}
 ) {
     var searchQuery by remember { mutableStateOf("") }
     val filteredTeams = remember(teams, searchQuery) {
@@ -162,6 +164,7 @@ fun TeamsScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .clickable { onTeamClick(team) }
                                         .padding(horizontal = 20.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {

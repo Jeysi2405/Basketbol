@@ -23,11 +23,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,12 +44,13 @@ import java.util.Locale
 fun SettingsScreen(
     settings: AppSettings,
     updateState: UpdateState,
+    promptedUpdateVersion: String? = null,
     onSelectTheme: (ThemePreference) -> Unit,
     onSelectRefreshInterval: (RefreshInterval) -> Unit,
     onSelectDefaultStartTab: (StartTabOption) -> Unit,
-    onToggleHideScores: (Boolean) -> Unit,
     onCheckForUpdates: () -> Unit,
     onDownloadUpdate: (ReleaseInfo) -> Unit,
+    onMarkUpdatePromptShown: (String) -> Unit = {},
     onInstallApk: (File) -> Boolean
 ) {
     var showChangelogDialog by remember { mutableStateOf(false) }
@@ -129,48 +129,14 @@ fun SettingsScreen(
                 )
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onToggleHideScores(!settings.hideScores) }
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 12.dp)
-                ) {
-                    Text(
-                        text = "Hide scores",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = "Spoiler-free mode until you open a game",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Switch(
-                    checked = settings.hideScores,
-                    onCheckedChange = onToggleHideScores,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                        checkedTrackColor = MaterialTheme.colorScheme.primary,
-                        uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        uncheckedTrackColor = MaterialTheme.colorScheme.surface
-                    )
-                )
-            }
-
             // UPDATES
             SettingsSectionHeader("UPDATES")
             UpdateSection(
                 updateState = updateState,
+                promptedUpdateVersion = promptedUpdateVersion,
                 onCheckForUpdates = onCheckForUpdates,
                 onDownloadUpdate = onDownloadUpdate,
+                onMarkUpdatePromptShown = onMarkUpdatePromptShown,
                 onInstallApk = { file ->
                     onInstallApk(file)
                 }
@@ -206,7 +172,7 @@ fun SettingsScreen(
             // ABOUT
             SettingsSectionHeader("ABOUT")
             AboutRow(label = "Version", value = BuildConfig.VERSION_NAME)
-            AboutRow(label = "Data source", value = "ESPN · TheSportsDB")
+            AboutRow(label = "Data source", value = "ESPN, Basketball-Reference, TheSportsDB")
 
             Spacer(modifier = Modifier.height(24.dp))
         }
@@ -264,13 +230,24 @@ private fun <T> SegmentedSelector(
 @Composable
 private fun UpdateSection(
     updateState: UpdateState,
+    promptedUpdateVersion: String?,
     onCheckForUpdates: () -> Unit,
     onDownloadUpdate: (ReleaseInfo) -> Unit,
+    onMarkUpdatePromptShown: (String) -> Unit,
     onInstallApk: (File) -> Boolean
 ) {
     var needsInstallPermissionHint by remember(updateState) { mutableStateOf(false) }
-    var showReleaseNotesDialog by remember(updateState) {
-        mutableStateOf(updateState is UpdateState.Available)
+    var showReleaseNotesDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(updateState, promptedUpdateVersion) {
+        if (updateState is UpdateState.Available &&
+            promptedUpdateVersion != updateState.release.versionName
+        ) {
+            showReleaseNotesDialog = true
+            onMarkUpdatePromptShown(updateState.release.versionName)
+        } else if (updateState !is UpdateState.Available) {
+            showReleaseNotesDialog = false
+        }
     }
 
     Column(

@@ -18,8 +18,7 @@ class ProfileBackupTest {
         val settings = AppSettings(
             theme = ThemePreference.DARK,
             refreshInterval = RefreshInterval.FIFTEEN_SEC,
-            defaultStartTab = StartTabOption.STANDINGS,
-            hideScores = true
+            defaultStartTab = StartTabOption.STANDINGS
         )
 
         val json = serializeProfileBackup(profile, settings, exportedAtMillis = 123456L)
@@ -28,6 +27,7 @@ class ProfileBackupTest {
         assertEquals(profile, restored.profile)
         assertEquals(settings, restored.settings)
         assertEquals(123456L, restored.exportedAtMillis)
+        assertEquals(RefreshInterval.FIVE_SEC, AppSettings().refreshInterval)
     }
 
     @Test

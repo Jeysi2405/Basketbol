@@ -1,6 +1,7 @@
 package com.basketbol.app
 
 import retrofit2.http.GET
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface EspnApiService {
@@ -27,4 +28,9 @@ interface EspnApiService {
 
     @GET("apis/site/v2/sports/basketball/nba/teams")
     suspend fun getTeams(): TeamsResponse
+
+    @GET("apis/site/v2/sports/basketball/nba/teams/{teamId}/roster")
+    suspend fun getTeamRoster(
+        @Path("teamId") teamId: String
+    ): TeamRosterResponse
 }

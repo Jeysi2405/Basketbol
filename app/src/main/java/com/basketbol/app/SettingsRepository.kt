@@ -9,8 +9,8 @@ enum class ThemePreference(val label: String) {
 }
 
 enum class RefreshInterval(val label: String, val millis: Long?) {
+    FIVE_SEC("5s", 5_000L),
     FIFTEEN_SEC("15s", 15_000L),
-    TWENTY_SEC("20s", 20_000L),
     SIXTY_SEC("60s", 60_000L),
     OFF("Off", null)
 }
@@ -23,9 +23,8 @@ enum class StartTabOption(val label: String, val tab: BasketbolTab) {
 
 data class AppSettings(
     val theme: ThemePreference = ThemePreference.SYSTEM,
-    val refreshInterval: RefreshInterval = RefreshInterval.TWENTY_SEC,
-    val defaultStartTab: StartTabOption = StartTabOption.GAMES,
-    val hideScores: Boolean = false
+    val refreshInterval: RefreshInterval = RefreshInterval.FIVE_SEC,
+    val defaultStartTab: StartTabOption = StartTabOption.GAMES
 )
 
 class SettingsRepository(context: Context) {
@@ -39,19 +38,16 @@ class SettingsRepository(context: Context) {
 
         val refresh = prefs.getString(KEY_REFRESH, null)
             ?.let { name -> RefreshInterval.entries.find { it.name == name } }
-            ?: RefreshInterval.TWENTY_SEC
+            ?: RefreshInterval.FIVE_SEC
 
         val startTab = prefs.getString(KEY_START_TAB, null)
             ?.let { name -> StartTabOption.entries.find { it.name == name } }
             ?: StartTabOption.GAMES
 
-        val hideScores = prefs.getBoolean(KEY_HIDE_SCORES, false)
-
         return AppSettings(
             theme = theme,
             refreshInterval = refresh,
-            defaultStartTab = startTab,
-            hideScores = hideScores
+            defaultStartTab = startTab
         )
     }
 
@@ -60,7 +56,6 @@ class SettingsRepository(context: Context) {
             .putString(KEY_THEME, settings.theme.name)
             .putString(KEY_REFRESH, settings.refreshInterval.name)
             .putString(KEY_START_TAB, settings.defaultStartTab.name)
-            .putBoolean(KEY_HIDE_SCORES, settings.hideScores)
             .apply()
     }
 
@@ -75,7 +70,6 @@ class SettingsRepository(context: Context) {
         private const val KEY_THEME = "theme"
         private const val KEY_REFRESH = "refresh_interval"
         private const val KEY_START_TAB = "start_tab"
-        private const val KEY_HIDE_SCORES = "hide_scores"
         private const val KEY_LAST_SEEN_VERSION = "last_seen_version_code"
     }
 }

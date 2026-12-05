@@ -35,6 +35,25 @@ data class ReleaseChangelog(
 
 val APP_CHANGELOGS = listOf(
     ReleaseChangelog(
+        version = "1.8",
+        date = "Dec 2026",
+        added = listOf(
+            "Live-advancing NBA Cup and NBA Playoffs brackets with Play-In, scores, and winners",
+            "Upcoming game previews with odds, win probability, players to watch, injuries, starters, and bench",
+            "Team details with live current rosters, franchise achievements, and old-to-current logo history",
+            "Expandable player box-score rows with avatars, highlight badges, and full game stats",
+            "Favorite player picker and game-day & live notifications in Profile",
+            "Floating bottom-center Today button when browsing other dates"
+        ),
+        changed = listOf(
+            "Default auto-refresh interval set to 5s and removed Hide scores toggle",
+            "Removed Profile import/export backup section",
+            "Cleaner Games screen with no dividers, no middle dots, curved corners, and opposite-end Today/Date",
+            "What's New and update prompts now show strictly once per update",
+            "Added Basketball-Reference as data source for franchise history and classic logos"
+        )
+    ),
+    ReleaseChangelog(
         version = "1.7",
         date = "Dec 2026",
         added = listOf(
@@ -95,6 +114,7 @@ data class BasketbolUiState(
     val selectedEvent: NbaEvent? = null,
     val isProfileOpen: Boolean = false,
     val teamPlayers: List<TeamPlayerStats> = emptyList(),
+    val gamePreview: UpcomingGamePreview? = null,
     val isPlayerLoading: Boolean = false,
     val playerErrorMessage: String? = null,
     val conferences: List<ConferenceStandings> = emptyList(),
@@ -104,10 +124,17 @@ data class BasketbolUiState(
     val teams: List<NbaTeamInfo> = emptyList(),
     val isTeamsLoading: Boolean = false,
     val teamsErrorMessage: String? = null,
+    val selectedTeam: NbaTeamInfo? = null,
+    val selectedTeamRoster: List<RosterAthlete> = emptyList(),
+    val isRosterLoading: Boolean = false,
+    val rosterErrorMessage: String? = null,
+    val profilePickerRoster: List<RosterAthlete> = emptyList(),
+    val isProfileRosterLoading: Boolean = false,
     val settings: AppSettings = AppSettings(),
     val userProfile: UserProfile? = null,
     val profileMessage: String? = null,
     val updateState: UpdateState = UpdateState.Idle,
+    val promptedUpdateVersion: String? = null,
     val whatsNewChangelog: ReleaseChangelog? = null
 )
 
@@ -126,7 +153,10 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
                 settingsRepository.setLastSeenVersionCode(BuildConfig.VERSION_CODE)
                 null
             }
-            BuildConfig.VERSION_CODE > lastSeen -> APP_CHANGELOGS.firstOrNull()
+            BuildConfig.VERSION_CODE > lastSeen -> {
+                settingsRepository.setLastSeenVersionCode(BuildConfig.VERSION_CODE)
+                APP_CHANGELOGS.firstOrNull()
+            }
             else -> null
         }
     }
@@ -242,6 +272,11 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
                         }
                     )
                 }
+                GameNotificationHelper.checkAndNotify(
+                    context = getApplication(),
+                    profile = _uiState.value.userProfile,
+                    events = sortedEvents
+                )
             } catch (e: Exception) {
                 e.printStackTrace()
                 if (_uiState.value.events.isEmpty()) {
@@ -266,15 +301,16 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
             it.copy(
                 selectedEvent = event,
                 teamPlayers = emptyList(),
+                gamePreview = null,
                 playerErrorMessage = null
             )
         }
-        fetchPlayerInfo(event.id)
+        fetchPlayerInfo(event)
     }
 
     fun refreshPlayerInfo() {
-        val currentId = _uiState.value.selectedEvent?.id ?: return
-        fetchPlayerInfo(currentId)
+        val currentEvent = _uiState.value.selectedEvent ?: return
+        fetchPlayerInfo(currentEvent)
     }
 
     fun closeGame() {
@@ -282,6 +318,7 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
             it.copy(
                 selectedEvent = null,
                 teamPlayers = emptyList(),
+                gamePreview = null,
                 playerErrorMessage = null
             )
         }
@@ -296,6 +333,57 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun closeProfile() {
         _uiState.update { it.copy(isProfileOpen = false) }
+    }
+
+    fun openTeam(team: NbaTeamInfo) {
+        _uiState.update {
+            it.copy(
+                selectedTeam = team,
+                selectedTeamRoster = emptyList(),
+                rosterErrorMessage = null
+            )
+        }
+        fetchTeamRoster(team.id)
+    }
+
+    fun refreshTeamRoster() {
+        val teamId = _uiState.value.selectedTeam?.id ?: return
+        fetchTeamRoster(teamId)
+    }
+
+    fun closeTeam() {
+        _uiState.update {
+            it.copy(
+                selectedTeam = null,
+                selectedTeamRoster = emptyList(),
+                rosterErrorMessage = null
+            )
+        }
+    }
+
+    private fun fetchTeamRoster(teamId: String) {
+        if (teamId.isBlank()) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isRosterLoading = true, rosterErrorMessage = null) }
+            try {
+                val response = RetrofitClient.withEspnFallback { it.getTeamRoster(teamId) }
+                _uiState.update {
+                    it.copy(
+                        selectedTeamRoster = response.athletes,
+                        rosterErrorMessage = null
+                    )
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                if (_uiState.value.selectedTeamRoster.isEmpty()) {
+                    _uiState.update {
+                        it.copy(rosterErrorMessage = "Unable to load team roster right now")
+                    }
+                }
+            } finally {
+                _uiState.update { it.copy(isRosterLoading = false) }
+            }
+        }
     }
 
     fun selectTab(tab: BasketbolTab) {
@@ -374,17 +462,66 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private fun fetchPlayerInfo(eventId: String) {
+    private fun fetchPlayerInfo(event: NbaEvent) {
+        val eventId = event.id
+        val isUpcoming = event.status?.type?.state == "pre"
+        val competitors = event.competitions.firstOrNull()?.competitors.orEmpty()
+        val awayId = competitors.find { it.homeAway == "away" }?.team?.id.orEmpty()
+        val homeId = competitors.find { it.homeAway == "home" }?.team?.id.orEmpty()
+
         viewModelScope.launch {
             _uiState.update { it.copy(isPlayerLoading = true, playerErrorMessage = null) }
             try {
-                val response = RetrofitClient.withEspnFallback { it.getGameSummary(eventId) }
-                _uiState.update {
-                    it.copy(teamPlayers = response.boxscore?.players.orEmpty())
+                coroutineScope {
+                    val summaryDeferred = async {
+                        RetrofitClient.withEspnFallback { it.getGameSummary(eventId) }
+                    }
+                    val awayRosterDeferred = async {
+                        if (isUpcoming && awayId.isNotBlank()) {
+                            runCatching {
+                                RetrofitClient.withEspnFallback { it.getTeamRoster(awayId) }.athletes
+                            }.getOrDefault(emptyList())
+                        } else {
+                            emptyList()
+                        }
+                    }
+                    val homeRosterDeferred = async {
+                        if (isUpcoming && homeId.isNotBlank()) {
+                            runCatching {
+                                RetrofitClient.withEspnFallback { it.getTeamRoster(homeId) }.athletes
+                            }.getOrDefault(emptyList())
+                        } else {
+                            emptyList()
+                        }
+                    }
+
+                    val response = summaryDeferred.await()
+                    val awayRoster = awayRosterDeferred.await()
+                    val homeRoster = homeRosterDeferred.await()
+
+                    val preview = if (isUpcoming) {
+                        UpcomingGamePreview(
+                            pickcenter = response.pickcenter,
+                            predictor = response.predictor,
+                            leaders = response.leaders,
+                            injuries = response.injuries,
+                            awayRoster = awayRoster,
+                            homeRoster = homeRoster
+                        )
+                    } else {
+                        null
+                    }
+
+                    _uiState.update {
+                        it.copy(
+                            teamPlayers = response.boxscore?.players.orEmpty(),
+                            gamePreview = preview
+                        )
+                    }
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
-                if (_uiState.value.teamPlayers.isEmpty()) {
+                if (_uiState.value.teamPlayers.isEmpty() && _uiState.value.gamePreview == null) {
                     _uiState.update {
                         it.copy(playerErrorMessage = "Unable to load player stats right now")
                     }
@@ -410,30 +547,43 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
         updateSettings { it.copy(defaultStartTab = startTab) }
     }
 
-    fun updateHideScores(hideScores: Boolean) {
-        updateSettings { it.copy(hideScores = hideScores) }
-    }
-
     private fun updateSettings(transform: (AppSettings) -> AppSettings) {
         val updated = transform(_uiState.value.settings)
         settingsRepository.save(updated)
         _uiState.update { it.copy(settings = updated) }
     }
 
-    // Local Profile & Backup actions
+    // Local Profile actions
 
-    fun createLocalProfile(displayName: String, favoriteTeam: NbaTeamInfo?) {
+    fun createLocalProfile(
+        displayName: String,
+        favoriteTeam: NbaTeamInfo?,
+        favoritePlayer: RosterAthlete? = null,
+        favoritePlayerTeam: NbaTeamInfo? = null,
+        notifyOnGame: Boolean = true
+    ) {
         val trimmed = displayName.trim()
         if (trimmed.isEmpty()) return
+        val avatar = favoritePlayer?.headshot?.href?.ifBlank { null }
+            ?: favoritePlayer?.id?.takeIf { it.isNotBlank() }
+                ?.let { "https://a.espncdn.com/i/headshots/nba/players/full/$it.png" }
+                .orEmpty()
         val profile = UserProfile(
             displayName = trimmed,
             favoriteTeamId = favoriteTeam?.id.orEmpty(),
             favoriteTeamName = favoriteTeam?.displayName.orEmpty(),
             favoriteTeamAbbr = favoriteTeam?.abbreviation.orEmpty(),
-            favoriteTeamLogo = favoriteTeam?.logos?.firstOrNull()?.href.orEmpty()
+            favoriteTeamLogo = favoriteTeam?.logos?.firstOrNull()?.href.orEmpty(),
+            favoritePlayerId = favoritePlayer?.id.orEmpty(),
+            favoritePlayerName = favoritePlayer?.displayName.orEmpty(),
+            favoritePlayerTeamId = favoritePlayerTeam?.id.orEmpty(),
+            favoritePlayerTeamAbbr = favoritePlayerTeam?.abbreviation.orEmpty(),
+            favoritePlayerAvatar = avatar,
+            notifyOnGame = notifyOnGame
         )
         profileRepository.save(profile)
         _uiState.update { it.copy(userProfile = profile, profileMessage = null) }
+        GameNotificationHelper.checkAndNotify(getApplication(), profile, _uiState.value.events)
     }
 
     fun updateDisplayName(newName: String) {
@@ -455,40 +605,56 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
         )
         profileRepository.save(updated)
         _uiState.update { it.copy(userProfile = updated, profileMessage = null) }
+        GameNotificationHelper.checkAndNotify(getApplication(), updated, _uiState.value.events)
+    }
+
+    fun updateFavoritePlayer(player: RosterAthlete?, team: NbaTeamInfo?) {
+        val current = _uiState.value.userProfile ?: return
+        val avatar = player?.headshot?.href?.ifBlank { null }
+            ?: player?.id?.takeIf { it.isNotBlank() }
+                ?.let { "https://a.espncdn.com/i/headshots/nba/players/full/$it.png" }
+                .orEmpty()
+        val updated = current.copy(
+            favoritePlayerId = player?.id.orEmpty(),
+            favoritePlayerName = player?.displayName.orEmpty(),
+            favoritePlayerTeamId = team?.id.orEmpty(),
+            favoritePlayerTeamAbbr = team?.abbreviation.orEmpty(),
+            favoritePlayerAvatar = avatar
+        )
+        profileRepository.save(updated)
+        _uiState.update { it.copy(userProfile = updated, profileMessage = null) }
+        GameNotificationHelper.checkAndNotify(getApplication(), updated, _uiState.value.events)
+    }
+
+    fun updateNotifyOnGame(enabled: Boolean) {
+        val current = _uiState.value.userProfile ?: return
+        val updated = current.copy(notifyOnGame = enabled)
+        profileRepository.save(updated)
+        _uiState.update { it.copy(userProfile = updated, profileMessage = null) }
+        if (enabled) {
+            GameNotificationHelper.checkAndNotify(getApplication(), updated, _uiState.value.events)
+        }
+    }
+
+    fun loadProfilePickerRoster(teamId: String) {
+        if (teamId.isBlank()) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isProfileRosterLoading = true) }
+            val athletes = runCatching {
+                RetrofitClient.withEspnFallback { it.getTeamRoster(teamId) }.athletes
+            }.getOrDefault(emptyList())
+            _uiState.update {
+                it.copy(
+                    profilePickerRoster = athletes,
+                    isProfileRosterLoading = false
+                )
+            }
+        }
     }
 
     fun deleteLocalProfile() {
         profileRepository.clear()
         _uiState.update { it.copy(userProfile = null, profileMessage = null) }
-    }
-
-    fun buildBackupJson(): String? {
-        val profile = _uiState.value.userProfile ?: return null
-        return serializeProfileBackup(profile, _uiState.value.settings)
-    }
-
-    fun importBackupJson(json: String) {
-        deserializeProfileBackup(json)
-            .onSuccess { backup ->
-                val previousInterval = _uiState.value.settings.refreshInterval
-                profileRepository.save(backup.profile)
-                settingsRepository.save(backup.settings)
-                if (backup.settings.refreshInterval != previousInterval) {
-                    restartScorePolling(backup.settings.refreshInterval.millis)
-                }
-                _uiState.update {
-                    it.copy(
-                        userProfile = backup.profile,
-                        settings = backup.settings,
-                        profileMessage = "Profile and settings restored"
-                    )
-                }
-            }
-            .onFailure { err ->
-                _uiState.update {
-                    it.copy(profileMessage = err.message ?: "Unable to read backup file")
-                }
-            }
     }
 
     fun setProfileMessage(message: String?) {
@@ -554,6 +720,10 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun resetUpdateState() {
         _uiState.update { it.copy(updateState = UpdateState.Idle) }
+    }
+
+    fun markUpdatePromptShown(versionName: String) {
+        _uiState.update { it.copy(promptedUpdateVersion = versionName) }
     }
 
     fun dismissWhatsNew() {
