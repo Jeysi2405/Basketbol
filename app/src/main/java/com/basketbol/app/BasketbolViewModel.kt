@@ -37,6 +37,18 @@ data class ReleaseChangelog(
 
 val APP_CHANGELOGS = listOf(
     ReleaseChangelog(
+        version = "2.1",
+        date = "Dec 2026",
+        added = listOf(
+            "App update reminder notifications when a new GitHub release is available, opening directly to Settings when tapped",
+            "Update reminders toggle and Settings tab badge dot when an update is ready",
+            "Jerseys tab in Teams featuring current, alternate (Association, Icon, Statement, City, Classic), classic alternate, and historical era jerseys for all 30 NBA teams with full-size preview"
+        ),
+        changed = listOf(
+            "Settings now always displays a prominent Update button and automatically checks for updates on app launch"
+        )
+    ),
+    ReleaseChangelog(
         version = "2.0",
         date = "Dec 2026",
         added = listOf(
@@ -220,6 +232,7 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
             BasketbolTab.TEAMS -> fetchTeams()
             else -> Unit
         }
+        checkForUpdates(silent = true)
     }
 
     fun setAppForeground(inForeground: Boolean) {
@@ -730,6 +743,53 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
         updateSettings { it.copy(defaultStartTab = startTab) }
     }
 
+    fun updateNotifyOnUpdate(enabled: Boolean) {
+        updateSettings { it.copy(notifyOnUpdate = enabled) }
+        if (enabled) {
+            val currentUpdate = _uiState.value.updateState
+            if (currentUpdate is UpdateState.Available) {
+                UpdateNotificationHelper.notifyIfNewUpdate(
+                    context = getApplication(),
+                    release = currentUpdate.release,
+                    enabled = true
+                )
+            }
+        } else {
+            UpdateNotificationHelper.clearNotification(getApplication())
+        }
+    }
+
+    fun hasRequestedNotificationPermission(): Boolean =
+        settingsRepository.hasRequestedNotificationPermission()
+
+    fun markNotificationPermissionRequested() {
+        settingsRepository.markNotificationPermissionRequested()
+    }
+
+    fun onNotificationPermissionGranted() {
+        val currentState = _uiState.value
+        val currentUpdate = currentState.updateState
+        if (currentState.settings.notifyOnUpdate && currentUpdate is UpdateState.Available) {
+            UpdateNotificationHelper.notifyIfNewUpdate(
+                context = getApplication(),
+                release = currentUpdate.release,
+                enabled = true
+            )
+        }
+    }
+
+    fun openSettingsFromNotification() {
+        _uiState.update {
+            it.copy(
+                selectedTab = BasketbolTab.SETTINGS,
+                selectedEvent = null,
+                selectedTeam = null,
+                selectedStandingsTeam = null,
+                isProfileOpen = false
+            )
+        }
+    }
+
     private fun updateSettings(transform: (AppSettings) -> AppSettings) {
         val updated = transform(_uiState.value.settings)
         settingsRepository.save(updated)
@@ -846,18 +906,40 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
 
     // GitHub Releases Updater actions
 
-    fun checkForUpdates() {
+    fun checkForUpdates(silent: Boolean = false) {
+        val currentState = _uiState.value.updateState
+        if (currentState is UpdateState.Checking || currentState is UpdateState.Downloading) return
         viewModelScope.launch {
-            _uiState.update { it.copy(updateState = UpdateState.Checking) }
+            if (!silent) {
+                _uiState.update { it.copy(updateState = UpdateState.Checking) }
+            }
             val result = updater.checkForUpdate(
                 repo = BuildConfig.GITHUB_REPO,
                 currentVersion = BuildConfig.VERSION_NAME
             )
-            _uiState.update { it.copy(updateState = result) }
+            when (result) {
+                is UpdateState.Available -> {
+                    _uiState.update { it.copy(updateState = result) }
+                    UpdateNotificationHelper.notifyIfNewUpdate(
+                        context = getApplication(),
+                        release = result.release,
+                        enabled = _uiState.value.settings.notifyOnUpdate
+                    )
+                }
+                is UpdateState.Error -> {
+                    if (!silent) {
+                        _uiState.update { it.copy(updateState = result) }
+                    }
+                }
+                else -> {
+                    _uiState.update { it.copy(updateState = result) }
+                }
+            }
         }
     }
 
     fun downloadUpdate(release: ReleaseInfo) {
+        UpdateNotificationHelper.clearNotification(getApplication())
         viewModelScope.launch {
             _uiState.update {
                 it.copy(

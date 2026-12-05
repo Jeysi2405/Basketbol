@@ -75,8 +75,21 @@ fun TeamDetailScreen(
             currentLogoUrl = team.logos.firstOrNull()?.href.orEmpty()
         )
     }
-    var selectedSection by remember(team.id) { mutableIntStateOf(0) } // 0 = Players, 1 = Logo History
+    val jerseys = remember(team.abbreviation) {
+        getTeamJerseys(team.abbreviation)
+    }
+    val currentJerseys = remember(jerseys) {
+        jerseys.filter { it.category == JerseyCategory.CURRENT }
+    }
+    val classicAlternateJerseys = remember(jerseys) {
+        jerseys.filter { it.category == JerseyCategory.CLASSIC_ALTERNATE }
+    }
+    val eraJerseys = remember(jerseys) {
+        jerseys.filter { it.category == JerseyCategory.ERA }
+    }
+    var selectedSection by remember(team.id) { mutableIntStateOf(0) } // 0 = Players, 1 = Jerseys, 2 = Logo History
     var expandedLogoEra by remember { mutableStateOf<TeamLogoEra?>(null) }
+    var expandedJersey by remember { mutableStateOf<TeamJersey?>(null) }
     var selectedPlayer by remember { mutableStateOf<RosterAthlete?>(null) }
     val isRefreshing = isLoading && roster.isNotEmpty()
 
@@ -112,14 +125,65 @@ fun TeamDetailScreen(
                 item(key = "team_section_tabs") {
                     Spacer(modifier = Modifier.height(10.dp))
                     FilterTabRow(
-                        items = listOf(0, 1),
+                        items = listOf(0, 1, 2),
                         selectedItem = selectedSection,
-                        label = { if (it == 0) "Current Players" else "Logo History" },
+                        label = {
+                            when (it) {
+                                0 -> "Players"
+                                1 -> "Jerseys"
+                                else -> "Logo History"
+                            }
+                        },
                         onSelect = { selectedSection = it }
                     )
                 }
 
                 if (selectedSection == 1) {
+                    if (currentJerseys.isNotEmpty()) {
+                        item(key = "jerseys_current_header") {
+                            JerseySectionHeader("CURRENT & ALTERNATE JERSEYS")
+                        }
+                        items(
+                            currentJerseys.chunked(2),
+                            key = { pair -> "cur_${pair.first().name}_${pair.first().years}" }
+                        ) { pair ->
+                            TeamJerseyGridRow(
+                                jerseys = pair,
+                                onSelect = { expandedJersey = it }
+                            )
+                        }
+                    }
+
+                    if (classicAlternateJerseys.isNotEmpty()) {
+                        item(key = "jerseys_alt_header") {
+                            JerseySectionHeader("CLASSIC ALTERNATES")
+                        }
+                        items(
+                            classicAlternateJerseys.chunked(2),
+                            key = { pair -> "alt_${pair.first().name}_${pair.first().years}_${pair.first().imageUrl.hashCode()}" }
+                        ) { pair ->
+                            TeamJerseyGridRow(
+                                jerseys = pair,
+                                onSelect = { expandedJersey = it }
+                            )
+                        }
+                    }
+
+                    if (eraJerseys.isNotEmpty()) {
+                        item(key = "jerseys_era_header") {
+                            JerseySectionHeader("ERA JERSEYS (OLD TO MODERN)")
+                        }
+                        items(
+                            eraJerseys.chunked(2),
+                            key = { pair -> "era_${pair.first().name}_${pair.first().years}_${pair.first().imageUrl.hashCode()}" }
+                        ) { pair ->
+                            TeamJerseyGridRow(
+                                jerseys = pair,
+                                onSelect = { expandedJersey = it }
+                            )
+                        }
+                    }
+                } else if (selectedSection == 2) {
                     item(key = "logo_history_header") {
                         Text(
                             text = "LOGO EVOLUTION (OLD TO CURRENT)",
@@ -229,6 +293,14 @@ fun TeamDetailScreen(
         LogoPreviewDialog(
             era = previewEra,
             onDismiss = { expandedLogoEra = null }
+        )
+    }
+
+    val previewJersey = expandedJersey
+    if (previewJersey != null) {
+        JerseyPreviewDialog(
+            jersey = previewJersey,
+            onDismiss = { expandedJersey = null }
         )
     }
 
@@ -582,6 +654,169 @@ private fun LogoPreviewDialog(
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .size(240.dp)
+                    .padding(8.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun JerseySectionHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(
+            start = 20.dp,
+            end = 20.dp,
+            top = 14.dp,
+            bottom = 6.dp
+        )
+    )
+}
+
+@Composable
+private fun TeamJerseyGridRow(
+    jerseys: List<TeamJersey>,
+    onSelect: (TeamJersey) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        jerseys.forEach { jersey ->
+            TeamJerseyCard(
+                jersey = jersey,
+                onClick = { onSelect(jersey) },
+                modifier = Modifier.weight(1f)
+            )
+        }
+        if (jerseys.size == 1) {
+            Spacer(modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun TeamJerseyCard(
+    jersey: TeamJersey,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val cardShape = RoundedCornerShape(18.dp)
+    val isAlternate = jersey.edition.equals("Alternate", ignoreCase = true) ||
+        jersey.edition.equals("Throwback", ignoreCase = true)
+
+    Column(
+        modifier = modifier
+            .clip(cardShape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = jersey.edition,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = if (isAlternate) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = jersey.years,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+        }
+
+        AsyncImage(
+            model = jersey.imageUrl,
+            contentDescription = jersey.name,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(124.dp)
+        )
+
+        Text(
+            text = jersey.name,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@Composable
+private fun JerseyPreviewDialog(
+    jersey: TeamJersey,
+    onDismiss: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "${jersey.edition} • ${jersey.years}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = jersey.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = "Close",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            AsyncImage(
+                model = jersey.imageUrl,
+                contentDescription = jersey.name,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .size(260.dp)
                     .padding(8.dp)
             )
         }

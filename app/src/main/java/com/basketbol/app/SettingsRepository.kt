@@ -24,7 +24,8 @@ enum class StartTabOption(val label: String, val tab: BasketbolTab) {
 data class AppSettings(
     val theme: ThemePreference = ThemePreference.SYSTEM,
     val refreshInterval: RefreshInterval = RefreshInterval.FIVE_SEC,
-    val defaultStartTab: StartTabOption = StartTabOption.GAMES
+    val defaultStartTab: StartTabOption = StartTabOption.GAMES,
+    val notifyOnUpdate: Boolean = true
 )
 
 class SettingsRepository(context: Context) {
@@ -44,10 +45,13 @@ class SettingsRepository(context: Context) {
             ?.let { name -> StartTabOption.entries.find { it.name == name } }
             ?: StartTabOption.GAMES
 
+        val notifyOnUpdate = prefs.getBoolean(KEY_NOTIFY_ON_UPDATE, true)
+
         return AppSettings(
             theme = theme,
             refreshInterval = refresh,
-            defaultStartTab = startTab
+            defaultStartTab = startTab,
+            notifyOnUpdate = notifyOnUpdate
         )
     }
 
@@ -56,6 +60,7 @@ class SettingsRepository(context: Context) {
             .putString(KEY_THEME, settings.theme.name)
             .putString(KEY_REFRESH, settings.refreshInterval.name)
             .putString(KEY_START_TAB, settings.defaultStartTab.name)
+            .putBoolean(KEY_NOTIFY_ON_UPDATE, settings.notifyOnUpdate)
             .apply()
     }
 
@@ -65,11 +70,20 @@ class SettingsRepository(context: Context) {
         prefs.edit().putInt(KEY_LAST_SEEN_VERSION, versionCode).apply()
     }
 
+    fun hasRequestedNotificationPermission(): Boolean =
+        prefs.getBoolean(KEY_ASKED_NOTIF_PERMISSION, false)
+
+    fun markNotificationPermissionRequested() {
+        prefs.edit().putBoolean(KEY_ASKED_NOTIF_PERMISSION, true).apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "basketbol_settings"
         private const val KEY_THEME = "theme"
         private const val KEY_REFRESH = "refresh_interval"
         private const val KEY_START_TAB = "start_tab"
+        private const val KEY_NOTIFY_ON_UPDATE = "notify_on_update"
         private const val KEY_LAST_SEEN_VERSION = "last_seen_version_code"
+        private const val KEY_ASKED_NOTIF_PERMISSION = "asked_notif_permission"
     }
 }

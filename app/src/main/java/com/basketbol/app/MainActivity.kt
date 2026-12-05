@@ -1,12 +1,18 @@
 package com.basketbol.app
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +27,8 @@ import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.SportsBasketball
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -31,12 +39,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -45,8 +56,23 @@ import com.basketbol.app.ui.theme.BasketbolMotion
 import com.basketbol.app.ui.theme.BasketbolTheme
 
 class MainActivity : ComponentActivity() {
+    private val openSettingsTrigger = mutableIntStateOf(0)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(UpdateNotificationHelper.EXTRA_OPEN_SETTINGS, false)) {
+            intent.removeExtra(UpdateNotificationHelper.EXTRA_OPEN_SETTINGS)
+            openSettingsTrigger.intValue++
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent?.getBooleanExtra(UpdateNotificationHelper.EXTRA_OPEN_SETTINGS, false) == true) {
+            intent.removeExtra(UpdateNotificationHelper.EXTRA_OPEN_SETTINGS)
+            openSettingsTrigger.intValue++
+        }
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
@@ -55,6 +81,37 @@ class MainActivity : ComponentActivity() {
             val viewModel: BasketbolViewModel = viewModel()
             val uiState by viewModel.uiState.collectAsState()
             val lifecycleOwner = LocalLifecycleOwner.current
+            val openSettingsCount by openSettingsTrigger
+
+            val notificationPermissionLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                if (granted) {
+                    viewModel.onNotificationPermissionGranted()
+                }
+            }
+
+            LaunchedEffect(openSettingsCount) {
+                if (openSettingsCount > 0) {
+                    viewModel.openSettingsFromNotification()
+                }
+            }
+
+            LaunchedEffect(uiState.settings.notifyOnUpdate) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    uiState.settings.notifyOnUpdate &&
+                    !viewModel.hasRequestedNotificationPermission()
+                ) {
+                    val granted = ContextCompat.checkSelfPermission(
+                        this@MainActivity,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) == PackageManager.PERMISSION_GRANTED
+                    viewModel.markNotificationPermissionRequested()
+                    if (!granted) {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+            }
 
             DisposableEffect(lifecycleOwner, viewModel) {
                 val observer = LifecycleEventObserver { _, event ->
@@ -216,6 +273,9 @@ class MainActivity : ComponentActivity() {
                                         contentColor = MaterialTheme.colorScheme.onBackground,
                                         tonalElevation = 0.dp
                                     ) {
+                                        val hasAvailableUpdate =
+                                            uiState.updateState is UpdateState.Available ||
+                                                uiState.updateState is UpdateState.ReadyToInstall
                                         BasketbolTab.entries.forEach { tab ->
                                             val tabIcon = when (tab) {
                                                 BasketbolTab.GAMES -> Icons.Outlined.SportsBasketball
@@ -227,10 +287,25 @@ class MainActivity : ComponentActivity() {
                                                 selected = uiState.selectedTab == tab,
                                                 onClick = { viewModel.selectTab(tab) },
                                                 icon = {
-                                                    Icon(
-                                                        imageVector = tabIcon,
-                                                        contentDescription = tab.label
-                                                    )
+                                                    if (tab == BasketbolTab.SETTINGS && hasAvailableUpdate) {
+                                                        BadgedBox(
+                                                            badge = {
+                                                                Badge(
+                                                                    containerColor = MaterialTheme.colorScheme.primary
+                                                                )
+                                                            }
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = tabIcon,
+                                                                contentDescription = tab.label
+                                                            )
+                                                        }
+                                                    } else {
+                                                        Icon(
+                                                            imageVector = tabIcon,
+                                                            contentDescription = tab.label
+                                                        )
+                                                    }
                                                 },
                                                 label = {
                                                     Text(
@@ -297,6 +372,7 @@ class MainActivity : ComponentActivity() {
                                                 onSelectTheme = { viewModel.updateTheme(it) },
                                                 onSelectRefreshInterval = { viewModel.updateRefreshInterval(it) },
                                                 onSelectDefaultStartTab = { viewModel.updateDefaultStartTab(it) },
+                                                onToggleNotifyOnUpdate = { viewModel.updateNotifyOnUpdate(it) },
                                                 onCheckForUpdates = { viewModel.checkForUpdates() },
                                                 onDownloadUpdate = { release -> viewModel.downloadUpdate(release) },
                                                 onMarkUpdatePromptShown = { ver -> viewModel.markUpdatePromptShown(ver) },

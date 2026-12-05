@@ -62,4 +62,14 @@ class GitHubUpdaterTest {
         )
         assertEquals("", extractReleaseNotesFromHtml("<div>no notes</div>"))
     }
+
+    @Test
+    fun `shouldNotifyUpdate deduplicates per version and respects enabled flag`() {
+        assertTrue(shouldNotifyUpdate(enabled = true, remoteVersion = "2.1", lastNotifiedVersion = null))
+        assertTrue(shouldNotifyUpdate(enabled = true, remoteVersion = "2.1", lastNotifiedVersion = "2.0"))
+        assertFalse(shouldNotifyUpdate(enabled = true, remoteVersion = "2.1", lastNotifiedVersion = "2.1"))
+        assertFalse(shouldNotifyUpdate(enabled = true, remoteVersion = "v2.1", lastNotifiedVersion = "2.1"))
+        assertFalse(shouldNotifyUpdate(enabled = false, remoteVersion = "2.1", lastNotifiedVersion = null))
+        assertFalse(shouldNotifyUpdate(enabled = true, remoteVersion = "  ", lastNotifiedVersion = null))
+    }
 }

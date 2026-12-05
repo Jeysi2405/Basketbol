@@ -1,5 +1,10 @@
 package com.basketbol.app
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -17,11 +22,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -31,6 +38,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,8 +52,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.basketbol.app.ui.components.BasketbolTopBar
 import com.basketbol.app.ui.theme.BasketbolMotion
 import java.io.File
@@ -58,15 +69,30 @@ fun SettingsScreen(
     onSelectTheme: (ThemePreference) -> Unit,
     onSelectRefreshInterval: (RefreshInterval) -> Unit,
     onSelectDefaultStartTab: (StartTabOption) -> Unit,
+    onToggleNotifyOnUpdate: (Boolean) -> Unit = {},
     onCheckForUpdates: () -> Unit,
     onDownloadUpdate: (ReleaseInfo) -> Unit,
     onMarkUpdatePromptShown: (String) -> Unit = {},
     onInstallApk: (File) -> Boolean
 ) {
+    val context = LocalContext.current
     var showChangelogDialog by remember { mutableStateOf(false) }
     var showCreditsDialog by remember { mutableStateOf(false) }
     var showLegalDialog by remember { mutableStateOf(false) }
     var isDataSourceExpanded by remember { mutableStateOf(false) }
+    var notificationPermissionHint by remember { mutableStateOf(false) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            notificationPermissionHint = false
+            onToggleNotifyOnUpdate(true)
+        } else {
+            notificationPermissionHint = true
+            onToggleNotifyOnUpdate(false)
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -154,6 +180,71 @@ fun SettingsScreen(
                     onInstallApk(file)
                 }
             )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 12.dp)
+                    ) {
+                        Text(
+                            text = "Update reminders",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            text = "Notify when a new app version is available",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = settings.notifyOnUpdate,
+                        onCheckedChange = { enabled ->
+                            if (!enabled) {
+                                notificationPermissionHint = false
+                                onToggleNotifyOnUpdate(false)
+                            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                val granted = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (granted) {
+                                    notificationPermissionHint = false
+                                    onToggleNotifyOnUpdate(true)
+                                } else {
+                                    notificationPermissionLauncher.launch(
+                                        Manifest.permission.POST_NOTIFICATIONS
+                                    )
+                                }
+                            } else {
+                                notificationPermissionHint = false
+                                onToggleNotifyOnUpdate(true)
+                            }
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                            checkedTrackColor = MaterialTheme.colorScheme.primary
+                        )
+                    )
+                }
+                if (notificationPermissionHint) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Enable notification permission in Android settings for update reminders.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -354,86 +445,209 @@ private fun UpdateSection(
             .padding(horizontal = 20.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Check for updates",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                val subtitle = when (updateState) {
-                    is UpdateState.Idle -> "Pull latest release from GitHub"
-                    is UpdateState.Checking -> "Checking GitHub releases…"
-                    is UpdateState.UpToDate -> "Up to date (v${updateState.currentVersion})"
-                    is UpdateState.Available -> "v${updateState.release.versionName} available"
-                    is UpdateState.Downloading -> {
-                        val mbDone = updateState.downloadedBytes / (1024f * 1024f)
-                        val mbTotal = updateState.totalBytes.coerceAtLeast(1L) / (1024f * 1024f)
-                        val mbPerSec = updateState.speedBytesPerSec / (1024f * 1024f)
-                        String.format(
-                            Locale.US,
-                            "Downloading %.1f / %.1f MB (%.1f MB/s)",
-                            mbDone,
-                            mbTotal,
-                            mbPerSec
-                        )
-                    }
-                    is UpdateState.ReadyToInstall -> "v${updateState.versionName} ready to install"
-                    is UpdateState.Error -> updateState.message
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = when (updateState) {
+                    is UpdateState.Available -> "New update available"
+                    is UpdateState.ReadyToInstall -> "Update ready to install"
+                    else -> "App update"
+                },
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            val subtitle = when (updateState) {
+                is UpdateState.Idle -> "Current version v${BuildConfig.VERSION_NAME} • Pull latest release from GitHub"
+                is UpdateState.Checking -> "Checking GitHub releases…"
+                is UpdateState.UpToDate -> "Up to date (v${updateState.currentVersion})"
+                is UpdateState.Available -> "v${updateState.release.versionName} is ready to download"
+                is UpdateState.Downloading -> {
+                    val mbDone = updateState.downloadedBytes / (1024f * 1024f)
+                    val mbTotal = updateState.totalBytes.coerceAtLeast(1L) / (1024f * 1024f)
+                    val mbPerSec = updateState.speedBytesPerSec / (1024f * 1024f)
+                    String.format(
+                        Locale.US,
+                        "Downloading %.1f / %.1f MB (%.1f MB/s)",
+                        mbDone,
+                        mbTotal,
+                        mbPerSec
+                    )
                 }
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (updateState is UpdateState.Error) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                )
+                is UpdateState.ReadyToInstall -> "v${updateState.versionName} downloaded and ready to install"
+                is UpdateState.Error -> updateState.message
             }
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = when (updateState) {
+                    is UpdateState.Error -> MaterialTheme.colorScheme.error
+                    is UpdateState.Available,
+                    is UpdateState.ReadyToInstall -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            )
+        }
 
-            when (updateState) {
-                is UpdateState.Checking -> {
-                    CircularProgressIndicator(
+        when (updateState) {
+            is UpdateState.Idle,
+            is UpdateState.UpToDate,
+            is UpdateState.Error -> {
+                Button(
+                    onClick = onCheckForUpdates,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp),
+                    shape = MaterialTheme.shapes.medium,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.SystemUpdate,
+                        contentDescription = null,
                         modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (updateState is UpdateState.Error) "Retry Update Check" else "Check for Update",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+            is UpdateState.Checking -> {
+                Button(
+                    onClick = {},
+                    enabled = false,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp),
+                    shape = MaterialTheme.shapes.medium,
+                    colors = ButtonDefaults.buttonColors(
+                        disabledContainerColor = MaterialTheme.colorScheme.surface,
+                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
                         strokeWidth = 2.dp,
                         color = MaterialTheme.colorScheme.primary
                     )
-                }
-                is UpdateState.Idle,
-                is UpdateState.UpToDate,
-                is UpdateState.Error -> {
+                    Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = "Check",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .clickable(onClick = onCheckForUpdates)
-                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                        text = "Checking for updates…",
+                        style = MaterialTheme.typography.labelLarge
                     )
                 }
-                else -> Unit
             }
-        }
+            is UpdateState.Available -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Button(
+                        onClick = {
+                            showReleaseNotesDialog = false
+                            onDownloadUpdate(updateState.release)
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp),
+                        shape = MaterialTheme.shapes.medium,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.SystemUpdate,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Update to v${updateState.release.versionName}",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    TextButton(onClick = { showReleaseNotesDialog = true }) {
+                        Text(
+                            text = "What's new",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
 
-        if (updateState is UpdateState.Available) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+                if (showReleaseNotesDialog) {
+                    AlertDialog(
+                        onDismissRequest = { showReleaseNotesDialog = false },
+                        containerColor = MaterialTheme.colorScheme.background,
+                        title = {
+                            Text(
+                                text = "Update v${updateState.release.versionName}",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                        },
+                        text = {
+                            Column(
+                                modifier = Modifier
+                                    .heightIn(max = 280.dp)
+                                    .verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = updateState.release.releaseNotes
+                                        .ifBlank { "Bug fixes and improvements." },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(
+                                onClick = {
+                                    showReleaseNotesDialog = false
+                                    onDownloadUpdate(updateState.release)
+                                }
+                            ) {
+                                Text("Update", color = MaterialTheme.colorScheme.primary)
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showReleaseNotesDialog = false }) {
+                                Text("Later", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    )
+                }
+            }
+            is UpdateState.Downloading -> {
+                val progress = if (updateState.totalBytes > 0L) {
+                    (updateState.downloadedBytes.toFloat() / updateState.totalBytes.toFloat())
+                        .coerceIn(0f, 1f)
+                } else {
+                    0f
+                }
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surface
+                )
+            }
+            is UpdateState.ReadyToInstall -> {
                 Button(
                     onClick = {
-                        showReleaseNotesDialog = false
-                        onDownloadUpdate(updateState.release)
+                        val started = onInstallApk(updateState.apkFile)
+                        needsInstallPermissionHint = !started
                     },
                     modifier = Modifier
-                        .weight(1f)
+                        .fillMaxWidth()
                         .height(44.dp),
                     shape = MaterialTheme.shapes.medium,
                     colors = ButtonDefaults.buttonColors(
@@ -442,105 +656,18 @@ private fun UpdateSection(
                     )
                 ) {
                     Text(
-                        text = "Download v${updateState.release.versionName}",
-                        style = MaterialTheme.typography.labelLarge
+                        text = "Install Update (v${updateState.versionName})",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
-                TextButton(onClick = { showReleaseNotesDialog = true }) {
+                if (needsInstallPermissionHint) {
                     Text(
-                        text = "What's new",
-                        style = MaterialTheme.typography.labelMedium,
+                        text = "Allow unknown app installs in Android settings, then tap Install again.",
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            }
-
-            if (showReleaseNotesDialog) {
-                AlertDialog(
-                    onDismissRequest = { showReleaseNotesDialog = false },
-                    containerColor = MaterialTheme.colorScheme.background,
-                    title = {
-                        Text(
-                            text = "Update v${updateState.release.versionName}",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                    },
-                    text = {
-                        Column(
-                            modifier = Modifier
-                                .heightIn(max = 280.dp)
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = updateState.release.releaseNotes
-                                    .ifBlank { "Bug fixes and improvements." },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                showReleaseNotesDialog = false
-                                onDownloadUpdate(updateState.release)
-                            }
-                        ) {
-                            Text("Download", color = MaterialTheme.colorScheme.primary)
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showReleaseNotesDialog = false }) {
-                            Text("Later", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                )
-            }
-        }
-
-        if (updateState is UpdateState.Downloading) {
-            val progress = if (updateState.totalBytes > 0L) {
-                (updateState.downloadedBytes.toFloat() / updateState.totalBytes.toFloat())
-                    .coerceIn(0f, 1f)
-            } else {
-                0f
-            }
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surface
-            )
-        }
-
-        if (updateState is UpdateState.ReadyToInstall) {
-            Button(
-                onClick = {
-                    val started = onInstallApk(updateState.apkFile)
-                    needsInstallPermissionHint = !started
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp),
-                shape = MaterialTheme.shapes.medium,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
-            ) {
-                Text(
-                    text = "Install v${updateState.versionName}",
-                    style = MaterialTheme.typography.labelLarge
-                )
-            }
-            if (needsInstallPermissionHint) {
-                Text(
-                    text = "Allow unknown app installs in Android settings, then tap Install again.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
     }
