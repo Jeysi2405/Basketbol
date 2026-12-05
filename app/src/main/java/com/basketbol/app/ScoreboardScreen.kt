@@ -1,6 +1,8 @@
 package com.basketbol.app
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -60,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.basketbol.app.ui.components.BasketbolTopBar
 import com.basketbol.app.ui.components.StateMessage
+import com.basketbol.app.ui.theme.BasketbolMotion
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -97,8 +100,12 @@ fun ScoreboardScreen(
         calendarDays.find { it.dayKey == selectedDayKey } ?: calendarDays.getOrNull(todayIndex)
     }
 
-    val dayEvents = remember(events, selectedDayKey, favoriteTeamId) {
-        val forDay = events.filter { formatPhDayKey(it.date) == selectedDayKey }
+    val eventsByDayKey = remember(events) {
+        events.groupBy { formatPhDayKey(it.date) }
+    }
+
+    val dayEvents = remember(eventsByDayKey, selectedDayKey, favoriteTeamId) {
+        val forDay = eventsByDayKey[selectedDayKey].orEmpty()
             .sortedWith(
                 compareBy<NbaEvent>(
                     {
@@ -192,20 +199,26 @@ fun ScoreboardScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(calendarDays, key = { it.dayKey }) { day ->
+                items(calendarDays, key = { it.dayKey }, contentType = { "day_pill" }) { day ->
                     val isSelected = day.dayKey == selectedDayKey
                     val pillShape = RoundedCornerShape(16.dp)
+                    val bgColor by animateColorAsState(
+                        targetValue = when {
+                            isSelected -> MaterialTheme.colorScheme.primary
+                            day.isToday -> MaterialTheme.colorScheme.surfaceVariant
+                            else -> MaterialTheme.colorScheme.surface
+                        },
+                        animationSpec = tween(
+                            durationMillis = BasketbolMotion.DURATION_MICRO,
+                            easing = BasketbolMotion.StandardEmphasized
+                        ),
+                        label = "day_pill_bg"
+                    )
                     Column(
                         modifier = Modifier
                             .width(56.dp)
                             .clip(pillShape)
-                            .background(
-                                when {
-                                    isSelected -> MaterialTheme.colorScheme.primary
-                                    day.isToday -> MaterialTheme.colorScheme.surfaceVariant
-                                    else -> MaterialTheme.colorScheme.surface
-                                }
-                            )
+                            .background(bgColor)
                             .border(
                                 width = if (day.isToday && !isSelected) 1.dp else 0.dp,
                                 color = if (day.isToday && !isSelected) {
@@ -313,7 +326,11 @@ fun ScoreboardScreen(
                                 contentPadding = PaddingValues(top = 8.dp, bottom = 76.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                itemsIndexed(dayEvents, key = { _, item -> item.id }) { _, event ->
+                                itemsIndexed(
+                                    dayEvents,
+                                    key = { _, item -> item.id },
+                                    contentType = { _, _ -> "game_card" }
+                                ) { _, event ->
                                     ScoreboardRow(
                                         event = event,
                                         favoriteTeamId = favoriteTeamId,
@@ -329,8 +346,16 @@ fun ScoreboardScreen(
                 // Floating Today pill button at bottom-center (above between Standings and Teams)
                 androidx.compose.animation.AnimatedVisibility(
                     visible = selectedDayKey != todayKey,
-                    enter = fadeIn() + slideInVertically { it / 2 },
-                    exit = fadeOut() + slideOutVertically { it / 2 },
+                    enter = fadeIn(
+                        tween(BasketbolMotion.DURATION_ENTER, easing = BasketbolMotion.EmphasizedDecelerate)
+                    ) + slideInVertically(
+                        tween(BasketbolMotion.DURATION_ENTER, easing = BasketbolMotion.EmphasizedDecelerate)
+                    ) { it / 2 },
+                    exit = fadeOut(
+                        tween(BasketbolMotion.DURATION_EXIT, easing = BasketbolMotion.EmphasizedAccelerate)
+                    ) + slideOutVertically(
+                        tween(BasketbolMotion.DURATION_EXIT, easing = BasketbolMotion.EmphasizedAccelerate)
+                    ) { it / 2 },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 14.dp)

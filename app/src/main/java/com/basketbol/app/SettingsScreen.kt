@@ -1,6 +1,10 @@
 package com.basketbol.app
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,12 +18,16 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -34,9 +42,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.basketbol.app.ui.components.BasketbolTopBar
+import com.basketbol.app.ui.theme.BasketbolMotion
 import java.io.File
 import java.util.Locale
 
@@ -54,6 +64,9 @@ fun SettingsScreen(
     onInstallApk: (File) -> Boolean
 ) {
     var showChangelogDialog by remember { mutableStateOf(false) }
+    var showCreditsDialog by remember { mutableStateOf(false) }
+    var showLegalDialog by remember { mutableStateOf(false) }
+    var isDataSourceExpanded by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -172,7 +185,86 @@ fun SettingsScreen(
             // ABOUT
             SettingsSectionHeader("ABOUT")
             AboutRow(label = "Version", value = BuildConfig.VERSION_NAME)
-            AboutRow(label = "Data source", value = "ESPN, Basketball-Reference, TheSportsDB")
+
+            // Expandable Data Source (collapsed by default)
+            val chevronRotation by animateFloatAsState(
+                targetValue = if (isDataSourceExpanded) 180f else 0f,
+                animationSpec = tween(
+                    durationMillis = BasketbolMotion.DURATION_MICRO,
+                    easing = BasketbolMotion.StandardEmphasized
+                ),
+                label = "data_source_chevron"
+            )
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { isDataSourceExpanded = !isDataSourceExpanded }
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Data source",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Icon(
+                        imageVector = Icons.Outlined.KeyboardArrowDown,
+                        contentDescription = if (isDataSourceExpanded) "Collapse" else "Expand",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .rotate(chevronRotation)
+                    )
+                }
+                AnimatedVisibility(
+                    visible = isDataSourceExpanded,
+                    enter = BasketbolMotion.expandEnter(),
+                    exit = BasketbolMotion.collapseExit()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 20.dp, end = 20.dp, bottom = 10.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surface)
+                            .border(
+                                1.dp,
+                                MaterialTheme.colorScheme.outlineVariant,
+                                RoundedCornerShape(16.dp)
+                            )
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        DataSourceDetailItem(
+                            name = "ESPN",
+                            role = "Live scores, box scores, standings, odds, injuries & team rosters"
+                        )
+                        DataSourceDetailItem(
+                            name = "Basketball-Reference",
+                            role = "Franchise history, championship records & classic team logos"
+                        )
+                        DataSourceDetailItem(
+                            name = "TheSportsDB",
+                            role = "Backup schedule failover"
+                        )
+                    }
+                }
+            }
+
+            SettingsActionRow(
+                title = "App Credits",
+                subtitle = "Developer & open-source acknowledgments",
+                actionLabel = "View",
+                onClick = { showCreditsDialog = true }
+            )
+            SettingsActionRow(
+                title = "Terms & Legal",
+                subtitle = "Disclaimer, trademarks & privacy notice",
+                actionLabel = "View",
+                onClick = { showLegalDialog = true }
+            )
 
             Spacer(modifier = Modifier.height(24.dp))
         }
@@ -180,6 +272,12 @@ fun SettingsScreen(
 
     if (showChangelogDialog) {
         ChangelogDialog(onDismiss = { showChangelogDialog = false })
+    }
+    if (showCreditsDialog) {
+        AppCreditsDialog(onDismiss = { showCreditsDialog = false })
+    }
+    if (showLegalDialog) {
+        LegalTermsDialog(onDismiss = { showLegalDialog = false })
     }
 }
 
@@ -586,4 +684,190 @@ private fun SettingsSectionHeader(text: String) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 6.dp)
     )
+}
+
+@Composable
+private fun DataSourceDetailItem(name: String, role: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = name,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+        Text(
+            text = role,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun SettingsActionRow(
+    title: String,
+    subtitle: String,
+    actionLabel: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Text(
+            text = actionLabel,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary
+        )
+    }
+}
+
+@Composable
+private fun AppCreditsDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.background,
+        title = {
+            Text(
+                text = "App Credits",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 380.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Basketbol v${BuildConfig.VERSION_NAME}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Text(
+                        text = "Created & maintained by Jeysi2405",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "BUILT WITH",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "Kotlin, Jetpack Compose, Material Design 3, Retrofit, OkHttp, Coil, and the Urbanist typeface.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "SPORTS DATA & MEDIA",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "Public NBA schedules, standings, rosters, and historical team logos sourced from ESPN, Basketball-Reference, and TheSportsDB.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close", color = MaterialTheme.colorScheme.primary)
+            }
+        }
+    )
+}
+
+@Composable
+private fun LegalTermsDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.background,
+        title = {
+            Text(
+                text = "Terms & Legal",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 400.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                LegalSection(
+                    heading = "UNOFFICIAL FAN APP DISCLAIMER",
+                    body = "Basketbol is an independent, unofficial fan-made application. It is not affiliated with, endorsed by, sponsored by, or officially connected to the National Basketball Association (NBA), ESPN, Basketball-Reference, or any NBA franchise."
+                )
+                LegalSection(
+                    heading = "TRADEMARKS & LOGOS",
+                    body = "All NBA team names, conference and tournament logos, player likenesses, and related marks belong exclusively to their respective owners and are displayed strictly for informational and editorial reference."
+                )
+                LegalSection(
+                    heading = "INFORMATIONAL USE ONLY",
+                    body = "Scores, schedules, player statistics, win probabilities, and game odds are provided \"as is\" for general informational and entertainment purposes only. Accuracy or real-time availability is not guaranteed, and odds are not intended as betting or financial advice."
+                )
+                LegalSection(
+                    heading = "PRIVACY & LOCAL DATA",
+                    body = "Your profile, favorite team, favorite player, and app preferences are stored locally on your device. Basketbol does not collect, sell, or transmit your personal information to external servers."
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close", color = MaterialTheme.colorScheme.primary)
+            }
+        }
+    )
+}
+
+@Composable
+private fun LegalSection(heading: String, body: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = heading,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Text(
+            text = body,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }

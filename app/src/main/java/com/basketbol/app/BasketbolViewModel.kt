@@ -3,6 +3,7 @@ package com.basketbol.app
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -34,6 +36,21 @@ data class ReleaseChangelog(
 )
 
 val APP_CHANGELOGS = listOf(
+    ReleaseChangelog(
+        version = "1.9",
+        date = "Dec 2026",
+        added = listOf(
+            "Material Design 3 micro-transitions across tabs, chips, and expandable rows",
+            "Real official Eastern and Western Conference logos bundled offline",
+            "App Credits and Terms & Legal dialogs in Settings",
+            "Shared Coil memory and disk image cache for smoother scrolling"
+        ),
+        changed = listOf(
+            "Major performance boost: lightweight 5s live-day polling, lifecycle-aware background pause, and cached date parsing",
+            "NBA Cup and Playoffs tabs now display clean trophy icons without wordmark text",
+            "Data source in Settings is now expandable and hidden by default"
+        )
+    ),
     ReleaseChangelog(
         version = "1.8",
         date = "Dec 2026",
@@ -173,6 +190,8 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
 
     private var pollingJob: Job? = null
     private var isScoreboardFetchInFlight = false
+    private var hasLoadedFullWindow = false
+    private var isAppInForeground = true
 
     init {
         restartScorePolling(initialSettings.refreshInterval.millis)
@@ -183,8 +202,20 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun setAppForeground(inForeground: Boolean) {
+        if (isAppInForeground == inForeground) return
+        isAppInForeground = inForeground
+        if (inForeground) {
+            restartScorePolling(_uiState.value.settings.refreshInterval.millis)
+        } else {
+            pollingJob?.cancel()
+            pollingJob = null
+        }
+    }
+
     private fun restartScorePolling(intervalMillis: Long?) {
         pollingJob?.cancel()
+        if (!isAppInForeground) return
         pollingJob = viewModelScope.launch {
             if (intervalMillis == null) {
                 if (_uiState.value.events.isEmpty()) {
@@ -193,7 +224,7 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
                 return@launch
             }
             while (isActive) {
-                fetchScoreboard()
+                fetchScoreboard(isManualRefresh = false)
                 delay(intervalMillis)
             }
         }
@@ -202,6 +233,8 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
     fun fetchScoreboard(isManualRefresh: Boolean = false) {
         if (isScoreboardFetchInFlight) return
         isScoreboardFetchInFlight = true
+        val needsFullWindow = !hasLoadedFullWindow || isManualRefresh || _uiState.value.events.isEmpty()
+
         viewModelScope.launch {
             if (_uiState.value.events.isEmpty()) {
                 _uiState.update { it.copy(isScoreboardLoading = true) }
@@ -209,68 +242,77 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
                 _uiState.update { it.copy(isScoreboardRefreshing = true) }
             }
             try {
-                val (months, startWindowMillis, endWindowMillis) = twoMonthGameWindow()
-                val fetchedEvents = coroutineScope {
-                    months.map { monthParam ->
-                        async {
-                            runCatching {
-                                RetrofitClient.withEspnFallback { service ->
-                                    service.getScoreboard(
-                                        dates = monthParam,
-                                        limit = 500
-                                    ).events
+                val sortedEvents = withContext(Dispatchers.Default) {
+                    if (needsFullWindow) {
+                        val (months, startWindowMillis, endWindowMillis) = twoMonthGameWindow()
+                        val fetchedEvents = coroutineScope {
+                            months.map { monthParam ->
+                                async {
+                                    runCatching {
+                                        RetrofitClient.withEspnFallback { service ->
+                                            service.getScoreboard(
+                                                dates = monthParam,
+                                                limit = 500
+                                            ).events
+                                        }
+                                    }.getOrDefault(emptyList())
                                 }
-                            }.getOrDefault(emptyList())
+                            }.awaitAll().flatten()
                         }
-                    }.awaitAll().flatten()
-                }
 
-                val deduped = fetchedEvents.distinctBy { it.id }
-                val windowEvents = deduped.filter { event ->
-                    val state = event.status?.type?.state
-                    if (state == "in") return@filter true
-                    val eventMillis = parseEspnIsoDateMillis(event.date)
-                    eventMillis != null && eventMillis in startWindowMillis..endWindowMillis
-                }
-
-                val rawEvents = if (windowEvents.isNotEmpty()) {
-                    windowEvents
-                } else {
-                    runCatching {
-                        RetrofitClient.withEspnFallback { it.getScoreboard(dates = null).events }
-                    }.getOrDefault(emptyList()).ifEmpty {
-                        fetchTheSportsDbFallback()
-                    }
-                }
-
-                val sortedEvents = rawEvents.sortedWith(
-                    compareBy<NbaEvent>(
-                        {
-                            when (it.status?.type?.state) {
-                                "in" -> 0
-                                "pre" -> 1
-                                else -> 2
-                            }
-                        },
-                        { event ->
-                            val millis = parseEspnIsoDateMillis(event.date) ?: Long.MAX_VALUE
-                            if (event.status?.type?.state == "post") -millis else millis
+                        val deduped = fetchedEvents.distinctBy { it.id }
+                        val windowEvents = deduped.filter { event ->
+                            val state = event.status?.type?.state
+                            if (state == "in") return@filter true
+                            val eventMillis = parseEspnIsoDateMillis(event.date)
+                            eventMillis != null && eventMillis in startWindowMillis..endWindowMillis
                         }
-                    )
-                )
-                _uiState.update { current ->
-                    val updatedSelected = current.selectedEvent?.let { sel ->
-                        sortedEvents.find { it.id == sel.id } ?: sel
-                    }
-                    current.copy(
-                        events = sortedEvents,
-                        selectedEvent = updatedSelected,
-                        scoreboardMessage = if (sortedEvents.isEmpty()) {
-                            "No games available right now"
+
+                        val rawEvents = if (windowEvents.isNotEmpty()) {
+                            hasLoadedFullWindow = true
+                            windowEvents
                         } else {
-                            null
+                            runCatching {
+                                RetrofitClient.withEspnFallback { it.getScoreboard(dates = null).events }
+                            }.getOrDefault(emptyList()).ifEmpty {
+                                fetchTheSportsDbFallback()
+                            }
                         }
-                    )
+                        sortEvents(rawEvents)
+                    } else {
+                        // Lightweight live-day poll (~5-12 games) merged into existing cached window
+                        val liveUpdates = runCatching {
+                            RetrofitClient.withEspnFallback { it.getScoreboard(dates = null).events }
+                        }.getOrDefault(emptyList())
+
+                        val existing = _uiState.value.events
+                        if (liveUpdates.isEmpty()) {
+                            existing
+                        } else {
+                            val byId = LinkedHashMap<String, NbaEvent>(existing.size + liveUpdates.size)
+                            existing.forEach { byId[it.id] = it }
+                            liveUpdates.forEach { byId[it.id] = it }
+                            sortEvents(byId.values.toList())
+                        }
+                    }
+                }
+
+                val currentEvents = _uiState.value.events
+                if (sortedEvents != currentEvents || _uiState.value.scoreboardMessage != null) {
+                    _uiState.update { current ->
+                        val updatedSelected = current.selectedEvent?.let { sel ->
+                            sortedEvents.find { it.id == sel.id } ?: sel
+                        }
+                        current.copy(
+                            events = sortedEvents,
+                            selectedEvent = updatedSelected,
+                            scoreboardMessage = if (sortedEvents.isEmpty()) {
+                                "No games available right now"
+                            } else {
+                                null
+                            }
+                        )
+                    }
                 }
                 GameNotificationHelper.checkAndNotify(
                     context = getApplication(),
@@ -294,6 +336,24 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
                 }
             }
         }
+    }
+
+    private fun sortEvents(rawEvents: List<NbaEvent>): List<NbaEvent> {
+        return rawEvents.sortedWith(
+            compareBy<NbaEvent>(
+                {
+                    when (it.status?.type?.state) {
+                        "in" -> 0
+                        "pre" -> 1
+                        else -> 2
+                    }
+                },
+                { event ->
+                    val millis = parseEspnIsoDateMillis(event.date) ?: Long.MAX_VALUE
+                    if (event.status?.type?.state == "post") -millis else millis
+                }
+            )
+        )
     }
 
     fun openGame(event: NbaEvent) {

@@ -5,6 +5,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.concurrent.ConcurrentHashMap
 
 data class ScoreboardResponse(
     val events: List<NbaEvent> = emptyList()
@@ -130,32 +131,53 @@ data class StatusType(
 )
 
 internal val PH_TIME_ZONE: TimeZone = TimeZone.getTimeZone("Asia/Manila")
+private val UTC_TIME_ZONE: TimeZone = TimeZone.getTimeZone("UTC")
+
+private val isoDateCache = ConcurrentHashMap<String, Long>()
+private val phTimeCache = ConcurrentHashMap<String, String>()
+private val phDayKeyCache = ConcurrentHashMap<String, String>()
+
+private val utcParsers = object : ThreadLocal<List<SimpleDateFormat>>() {
+    override fun initialValue(): List<SimpleDateFormat> = listOf(
+        SimpleDateFormat("yyyy-MM-dd'T'HH:mm'Z'", Locale.US).apply { timeZone = UTC_TIME_ZONE },
+        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply { timeZone = UTC_TIME_ZONE },
+        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).apply { timeZone = UTC_TIME_ZONE }
+    )
+}
+
+private val phTimeFormatter = object : ThreadLocal<SimpleDateFormat>() {
+    override fun initialValue(): SimpleDateFormat =
+        SimpleDateFormat("h:mm a", Locale.US).apply { timeZone = PH_TIME_ZONE }
+}
+
+private val phDayKeyFormatter = object : ThreadLocal<SimpleDateFormat>() {
+    override fun initialValue(): SimpleDateFormat =
+        SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = PH_TIME_ZONE }
+}
 
 internal fun parseEspnIsoDateMillis(isoDate: String): Long? {
     if (isoDate.isBlank()) return null
-    val utc = TimeZone.getTimeZone("UTC")
-    val formats = listOf(
-        "yyyy-MM-dd'T'HH:mm'Z'",
-        "yyyy-MM-dd'T'HH:mm:ss'Z'",
-        "yyyy-MM-dd'T'HH:mm:ss"
-    )
-    for (pattern in formats) {
-        val parsed = runCatching {
-            SimpleDateFormat(pattern, Locale.US).apply {
-                timeZone = utc
-            }.parse(isoDate)?.time
-        }.getOrNull()
-        if (parsed != null) return parsed
+    isoDateCache[isoDate]?.let { return it }
+    val parsers = utcParsers.get().orEmpty()
+    for (formatter in parsers) {
+        val parsed = runCatching { formatter.parse(isoDate)?.time }.getOrNull()
+        if (parsed != null) {
+            if (isoDateCache.size > 2000) isoDateCache.clear()
+            isoDateCache[isoDate] = parsed
+            return parsed
+        }
     }
     return null
 }
 
 internal fun formatPhScheduleTime(isoDate: String): String {
+    if (isoDate.isBlank()) return ""
+    phTimeCache[isoDate]?.let { return it }
     val millis = parseEspnIsoDateMillis(isoDate) ?: return ""
-    val formatter = SimpleDateFormat("h:mm a", Locale.US).apply {
-        timeZone = PH_TIME_ZONE
-    }
-    return formatter.format(Date(millis))
+    val formatted = phTimeFormatter.get()?.format(Date(millis)).orEmpty()
+    if (phTimeCache.size > 2000) phTimeCache.clear()
+    phTimeCache[isoDate] = formatted
+    return formatted
 }
 
 internal fun formatPhDateHeader(
@@ -303,16 +325,17 @@ data class CalendarDayItem(
 )
 
 internal fun formatPhDayKey(isoDate: String): String {
+    if (isoDate.isBlank()) return ""
+    phDayKeyCache[isoDate]?.let { return it }
     val millis = parseEspnIsoDateMillis(isoDate) ?: return ""
-    return SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
-        timeZone = PH_TIME_ZONE
-    }.format(Date(millis))
+    val key = phDayKeyFormatter.get()?.format(Date(millis)).orEmpty()
+    if (phDayKeyCache.size > 2000) phDayKeyCache.clear()
+    phDayKeyCache[isoDate] = key
+    return key
 }
 
 internal fun todayPhDayKey(nowMillis: Long = System.currentTimeMillis()): String {
-    return SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
-        timeZone = PH_TIME_ZONE
-    }.format(Date(nowMillis))
+    return phDayKeyFormatter.get()?.format(Date(nowMillis)).orEmpty()
 }
 
 internal fun buildCalendarDays(

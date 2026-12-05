@@ -8,11 +8,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,7 +37,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.basketbol.app.ui.theme.BasketbolMotion
 import com.basketbol.app.ui.theme.BasketbolTheme
 
 class MainActivity : ComponentActivity() {
@@ -55,6 +54,19 @@ class MainActivity : ComponentActivity() {
         setContent {
             val viewModel: BasketbolViewModel = viewModel()
             val uiState by viewModel.uiState.collectAsState()
+            val lifecycleOwner = LocalLifecycleOwner.current
+
+            DisposableEffect(lifecycleOwner, viewModel) {
+                val observer = LifecycleEventObserver { _, event ->
+                    when (event) {
+                        Lifecycle.Event.ON_START -> viewModel.setAppForeground(true)
+                        Lifecycle.Event.ON_STOP -> viewModel.setAppForeground(false)
+                        else -> Unit
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
             val darkTheme = when (uiState.settings.theme) {
                 ThemePreference.SYSTEM -> isSystemInDarkTheme()
                 ThemePreference.LIGHT -> false
@@ -99,19 +111,7 @@ class MainActivity : ComponentActivity() {
 
                     AnimatedContent(
                         targetState = screenKey,
-                        transitionSpec = {
-                            fadeIn(
-                                animationSpec = tween(
-                                    durationMillis = 120,
-                                    easing = FastOutSlowInEasing
-                                )
-                            ) togetherWith fadeOut(
-                                animationSpec = tween(
-                                    durationMillis = 120,
-                                    easing = FastOutSlowInEasing
-                                )
-                            )
-                        },
+                        transitionSpec = { BasketbolMotion.screenTransition() },
                         label = "screen_transition"
                     ) { key ->
                         val event = if (key.startsWith("game_")) currentEvent else null
@@ -242,19 +242,7 @@ class MainActivity : ComponentActivity() {
                                 ) {
                                     AnimatedContent(
                                         targetState = uiState.selectedTab,
-                                        transitionSpec = {
-                                            fadeIn(
-                                                animationSpec = tween(
-                                                    durationMillis = 120,
-                                                    easing = FastOutSlowInEasing
-                                                )
-                                            ) togetherWith fadeOut(
-                                                animationSpec = tween(
-                                                    durationMillis = 120,
-                                                    easing = FastOutSlowInEasing
-                                                )
-                                            )
-                                        },
+                                        transitionSpec = { BasketbolMotion.screenTransition() },
                                         label = "tab_transition"
                                     ) { tab ->
                                         when (tab) {

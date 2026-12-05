@@ -1,6 +1,7 @@
 package com.basketbol.app.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,16 +27,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,6 +46,7 @@ import com.basketbol.app.BracketMatchup
 import com.basketbol.app.BracketTeamSlot
 import com.basketbol.app.ConferenceStandings
 import com.basketbol.app.NbaEvent
+import com.basketbol.app.R
 import com.basketbol.app.StandingsEntry
 import com.basketbol.app.StandingsGroup
 import com.basketbol.app.StandingsStat
@@ -675,7 +677,7 @@ fun NbaCupTrophyIcon(modifier: Modifier = Modifier) {
             style = Stroke(width = w * 0.045f, cap = StrokeCap.Round)
         )
 
-        // 2. Left outer/inner gold prong assembly (tapering down to base)
+        // 2. Left outer/inner gold prong assembly
         val leftWing = Path().apply {
             moveTo(w * 0.11f, h * 0.06f)
             lineTo(w * 0.23f, h * 0.04f)
@@ -694,7 +696,7 @@ fun NbaCupTrophyIcon(modifier: Modifier = Modifier) {
         }
         drawPath(leftWingShadow, color = goldDark)
 
-        // 3. Right outer/inner gold prong assembly (mirrored)
+        // 3. Right outer/inner gold prong assembly
         val rightWing = Path().apply {
             moveTo(w * 0.89f, h * 0.06f)
             lineTo(w * 0.77f, h * 0.04f)
@@ -733,42 +735,36 @@ fun NbaCupTrophyIcon(modifier: Modifier = Modifier) {
         drawPath(centerSpineRight, color = goldDark)
 
         // 5. Tiered black & gold base
-        // Top gold collar under prongs
         drawRoundRect(
             color = goldMid,
             topLeft = Offset(w * 0.24f, h * 0.745f),
             size = Size(w * 0.52f, h * 0.035f),
             cornerRadius = CornerRadius(w * 0.02f, w * 0.02f)
         )
-        // Upper black tier
         drawRoundRect(
             color = cupBlack,
             topLeft = Offset(w * 0.19f, h * 0.775f),
             size = Size(w * 0.62f, h * 0.045f),
             cornerRadius = CornerRadius(w * 0.03f, w * 0.03f)
         )
-        // Middle gold ring band
         drawRoundRect(
             color = goldLight,
             topLeft = Offset(w * 0.14f, h * 0.815f),
             size = Size(w * 0.72f, h * 0.024f),
             cornerRadius = CornerRadius(w * 0.02f, w * 0.02f)
         )
-        // Main lower black pedestal
         drawRoundRect(
             color = cupBlack,
             topLeft = Offset(w * 0.12f, h * 0.835f),
             size = Size(w * 0.76f, h * 0.105f),
             cornerRadius = CornerRadius(w * 0.04f, w * 0.04f)
         )
-        // Lower gold rim stripe
         drawRoundRect(
             color = goldMid,
             topLeft = Offset(w * 0.11f, h * 0.925f),
             size = Size(w * 0.78f, h * 0.025f),
             cornerRadius = CornerRadius(w * 0.02f, w * 0.02f)
         )
-        // Bottom black footing
         drawRoundRect(
             color = cupBlack,
             topLeft = Offset(w * 0.11f, h * 0.945f),
@@ -780,208 +776,27 @@ fun NbaCupTrophyIcon(modifier: Modifier = Modifier) {
 
 @Composable
 fun EastConferenceIcon(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val cx = w * 0.5f
-        val cy = h * 0.5f
-        val r = minOf(w, h) * 0.46f
-
-        val eastBlue = Color(0xFF1D428A)
-        val silver = Color(0xFF9EA3AA)
-        val ballOrange = Color(0xFFD45B22)
-        val outlineDark = Color(0xFF111111)
-
-        // Outer royal blue ring
-        drawCircle(color = eastBlue, radius = r, center = Offset(cx, cy))
-        drawCircle(
-            color = outlineDark,
-            radius = r,
-            center = Offset(cx, cy),
-            style = Stroke(width = r * 0.09f)
-        )
-        // Silver accent ring + orange basketball center
-        drawCircle(color = silver, radius = r * 0.84f, center = Offset(cx, cy))
-        drawCircle(color = ballOrange, radius = r * 0.64f, center = Offset(cx, cy))
-
-        // Basketball seam arcs
-        drawArc(
-            color = outlineDark,
-            startAngle = -55f,
-            sweepAngle = 110f,
-            useCenter = false,
-            topLeft = Offset(cx - r * 0.82f, cy - r * 0.48f),
-            size = Size(r * 0.65f, r * 0.96f),
-            style = Stroke(width = r * 0.07f)
-        )
-        drawArc(
-            color = outlineDark,
-            startAngle = 125f,
-            sweepAngle = 110f,
-            useCenter = false,
-            topLeft = Offset(cx + r * 0.17f, cy - r * 0.48f),
-            size = Size(r * 0.65f, r * 0.96f),
-            style = Stroke(width = r * 0.07f)
-        )
-
-        // Curved horizontal East blue banner across the middle
-        val banner = Path().apply {
-            moveTo(cx - r * 1.02f, cy - r * 0.24f)
-            quadraticTo(cx, cy - r * 0.36f, cx + r * 1.02f, cy - r * 0.24f)
-            lineTo(cx + r * 1.02f, cy + r * 0.24f)
-            quadraticTo(cx, cy + r * 0.12f, cx - r * 1.02f, cy + r * 0.24f)
-            close()
-        }
-        drawPath(banner, color = eastBlue)
-        drawPath(banner, color = outlineDark, style = Stroke(width = r * 0.07f))
-
-        // Bold white "E" glyph inside banner
-        val exLeft = cx - r * 0.22f
-        val exRight = cx + r * 0.22f
-        val eyTop = cy - r * 0.18f
-        val eyBot = cy + r * 0.10f
-        val stroke = r * 0.10f
-        drawLine(Color.White, Offset(exLeft, eyTop), Offset(exLeft, eyBot), strokeWidth = stroke, cap = StrokeCap.Square)
-        drawLine(Color.White, Offset(exLeft, eyTop), Offset(exRight, eyTop), strokeWidth = stroke, cap = StrokeCap.Square)
-        drawLine(Color.White, Offset(exLeft, (eyTop + eyBot) * 0.5f), Offset(exRight * 0.96f, (eyTop + eyBot) * 0.5f), strokeWidth = stroke * 0.85f, cap = StrokeCap.Square)
-        drawLine(Color.White, Offset(exLeft, eyBot), Offset(exRight, eyBot), strokeWidth = stroke, cap = StrokeCap.Square)
-    }
+    Image(
+        painter = painterResource(id = R.drawable.logo_east_conference),
+        contentDescription = "Eastern Conference",
+        contentScale = ContentScale.Fit,
+        modifier = modifier
+    )
 }
 
 @Composable
 fun WestConferenceIcon(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val cx = w * 0.5f
-        val cy = h * 0.5f
-        val r = minOf(w, h) * 0.46f
-
-        val westRed = Color(0xFFC8102E)
-        val goldTan = Color(0xFFC2A378)
-        val ballOrange = Color(0xFFD45B22)
-        val outlineDark = Color(0xFF111111)
-
-        // Outer crimson ring
-        drawCircle(color = westRed, radius = r, center = Offset(cx, cy))
-        drawCircle(
-            color = outlineDark,
-            radius = r,
-            center = Offset(cx, cy),
-            style = Stroke(width = r * 0.09f)
-        )
-        // Warm tan ring + orange basketball center
-        drawCircle(color = goldTan, radius = r * 0.84f, center = Offset(cx, cy))
-        drawCircle(color = ballOrange, radius = r * 0.64f, center = Offset(cx, cy))
-
-        // Basketball seam arcs
-        drawArc(
-            color = outlineDark,
-            startAngle = -55f,
-            sweepAngle = 110f,
-            useCenter = false,
-            topLeft = Offset(cx - r * 0.82f, cy - r * 0.48f),
-            size = Size(r * 0.65f, r * 0.96f),
-            style = Stroke(width = r * 0.07f)
-        )
-        drawArc(
-            color = outlineDark,
-            startAngle = 125f,
-            sweepAngle = 110f,
-            useCenter = false,
-            topLeft = Offset(cx + r * 0.17f, cy - r * 0.48f),
-            size = Size(r * 0.65f, r * 0.96f),
-            style = Stroke(width = r * 0.07f)
-        )
-
-        // Hexagonal/diamond crimson West banner
-        val banner = Path().apply {
-            moveTo(cx - r * 1.02f, cy - r * 0.16f)
-            lineTo(cx, cy - r * 0.36f)
-            lineTo(cx + r * 1.02f, cy - r * 0.16f)
-            lineTo(cx + r * 1.02f, cy + r * 0.16f)
-            lineTo(cx, cy + r * 0.36f)
-            lineTo(cx - r * 1.02f, cy + r * 0.16f)
-            close()
-        }
-        drawPath(banner, color = westRed)
-        drawPath(banner, color = outlineDark, style = Stroke(width = r * 0.07f))
-
-        // Bold white "W" chevron inside banner
-        val wPath = Path().apply {
-            moveTo(cx - r * 0.32f, cy - r * 0.14f)
-            lineTo(cx - r * 0.16f, cy + r * 0.14f)
-            lineTo(cx, cy - r * 0.05f)
-            lineTo(cx + r * 0.16f, cy + r * 0.14f)
-            lineTo(cx + r * 0.32f, cy - r * 0.14f)
-        }
-        drawPath(
-            path = wPath,
-            color = Color.White,
-            style = Stroke(width = r * 0.11f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        )
-    }
+    Image(
+        painter = painterResource(id = R.drawable.logo_west_conference),
+        contentDescription = "Western Conference",
+        contentScale = ContentScale.Fit,
+        modifier = modifier
+    )
 }
 
 @Composable
 fun PlayoffsBadgeIcon(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val nbaBlue = Color(0xFF1D428A)
-        val nbaRed = Color(0xFFC8102E)
-
-        val clipShape = Path().apply {
-            addRoundRect(
-                RoundRect(
-                    rect = Rect(0f, 0f, w, h),
-                    cornerRadius = CornerRadius(w * 0.22f, w * 0.22f)
-                )
-            )
-        }
-
-        clipPath(clipShape) {
-            // Left royal blue half
-            drawRect(
-                color = nbaBlue,
-                topLeft = Offset.Zero,
-                size = Size(w * 0.56f, h)
-            )
-            // Right crimson red half
-            drawRect(
-                color = nbaRed,
-                topLeft = Offset(w * 0.52f, 0f),
-                size = Size(w * 0.48f, h)
-            )
-
-            // Stylized white player silhouette + basketball
-            drawCircle(
-                color = Color.White,
-                radius = w * 0.13f,
-                center = Offset(w * 0.52f, h * 0.18f)
-            )
-            val bodyPath = Path().apply {
-                moveTo(w * 0.32f, h * 0.34f)
-                quadraticTo(w * 0.50f, h * 0.27f, w * 0.64f, h * 0.36f)
-                lineTo(w * 0.62f, h * 0.56f)
-                lineTo(w * 0.72f, h * 0.90f)
-                lineTo(w * 0.57f, h * 0.92f)
-                lineTo(w * 0.50f, h * 0.66f)
-                lineTo(w * 0.34f, h * 0.92f)
-                lineTo(w * 0.22f, h * 0.88f)
-                lineTo(w * 0.36f, h * 0.56f)
-                close()
-            }
-            drawPath(bodyPath, color = Color.White)
-
-            // Basketball in player's hand
-            drawCircle(
-                color = Color.White,
-                radius = w * 0.13f,
-                center = Offset(w * 0.72f, h * 0.54f)
-            )
-        }
-    }
+    NbaChampionshipTrophyIcon(modifier = modifier)
 }
 
 @Composable

@@ -1,5 +1,7 @@
 package com.basketbol.app
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -53,6 +55,7 @@ import com.basketbol.app.ui.components.PlayoffBracketSection
 import com.basketbol.app.ui.components.PlayoffsBadgeIcon
 import com.basketbol.app.ui.components.StateMessage
 import com.basketbol.app.ui.components.WestConferenceIcon
+import com.basketbol.app.ui.theme.BasketbolMotion
 import com.basketbol.app.ui.theme.BasketbolTheme
 
 private enum class StandingsMode(val label: String) {
@@ -133,16 +136,22 @@ fun StandingsScreen(
                     items(availableModes) { mode ->
                         val isSelected = mode == safeMode
                         val chipShape = RoundedCornerShape(16.dp)
+                        val chipBg by animateColorAsState(
+                            targetValue = if (isSelected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.surface
+                            },
+                            animationSpec = tween(
+                                durationMillis = BasketbolMotion.DURATION_MICRO,
+                                easing = BasketbolMotion.StandardEmphasized
+                            ),
+                            label = "standings_chip_bg"
+                        )
                         Row(
                             modifier = Modifier
                                 .clip(chipShape)
-                                .background(
-                                    if (isSelected) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.surface
-                                    }
-                                )
+                                .background(chipBg)
                                 .border(
                                     width = 1.dp,
                                     color = if (isSelected) {
@@ -158,10 +167,10 @@ fun StandingsScreen(
                             horizontalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
                             when (mode) {
-                                StandingsMode.EAST -> EastConferenceIcon(modifier = Modifier.size(20.dp))
-                                StandingsMode.WEST -> WestConferenceIcon(modifier = Modifier.size(20.dp))
-                                StandingsMode.NBA_CUP -> NbaCupTrophyIcon(modifier = Modifier.size(width = 14.dp, height = 20.dp))
-                                StandingsMode.PLAYOFFS -> PlayoffsBadgeIcon(modifier = Modifier.size(width = 14.dp, height = 20.dp))
+                                StandingsMode.EAST -> EastConferenceIcon(modifier = Modifier.size(22.dp))
+                                StandingsMode.WEST -> WestConferenceIcon(modifier = Modifier.size(22.dp))
+                                StandingsMode.NBA_CUP -> NbaCupTrophyIcon(modifier = Modifier.size(width = 15.dp, height = 22.dp))
+                                StandingsMode.PLAYOFFS -> PlayoffsBadgeIcon(modifier = Modifier.size(width = 15.dp, height = 22.dp))
                             }
                             Text(
                                 text = mode.label,
