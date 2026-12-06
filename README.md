@@ -32,36 +32,6 @@ A minimal, clean NBA live scores, box scores, standings, and teams app for Andro
 - **Networking & Images**: Retrofit 3, OkHttp 4 (4-chunk parallel ranged APK downloader), Gson, Coil
 - **Persistence & Backup**: `SharedPreferences` + Storage Access Framework (`.json` export/import)
 
-## Build from Source
-
-### Prerequisites
-
-- Android Studio (JDK 11+)
-- Android SDK (`compileSdk 37`, `minSdk 24`)
-
-### Commands
-
-```powershell
-# Build debug APK
-.\gradlew.bat :app:assembleDebug
-
-# Run unit tests
-.\gradlew.bat :app:testDebugUnitTest
-```
-
-### Configuration
-
-- **In-app Updates**: `GITHUB_REPO` in `app/build.gradle.kts` defaults to `"Jeysi2405/Basketbol"`.
-
-## Versioning & Releases
-
-Each release follows a consistent naming convention so the in-app GitHub Releases updater detects and installs updates cleanly:
-
-- **`versionName`**: `<major>.<minor>` (current release: `2.1`)
-- **`versionCode`**: Increment by `1` for every release (current: `12`)
-- **GitHub Tag**: `v<versionName>` (current: `v2.1`)
-- **APK Asset Name**: `Basketbol-v<versionName>.apk` (current: `Basketbol-v2.1.apk`)
-
 ## Data Source & Disclaimer
 
 Matchups, standings, team rosters, and box scores are fetched from ESPN's public API. Basketbol is an unofficial, independent project and is not affiliated with or endorsed by the NBA or ESPN.
