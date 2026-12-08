@@ -37,6 +37,17 @@ data class ReleaseChangelog(
 
 val APP_CHANGELOGS = listOf(
     ReleaseChangelog(
+        version = "2.2",
+        date = "Dec 2026",
+        added = listOf(
+            "Floating Liquid Glass pill navigation bar with live AGSL backdrop refraction, chromatic bezel optics, and diagonal specular rim highlights",
+            "Interactive travelling glass lens that swells, magnifies, and tracks taps or horizontal drag scrubbing across tabs with haptic feedback"
+        ),
+        changed = listOf(
+            "All main tab screens now scroll edge-to-edge behind the floating glass navigation pill with automatic bottom clearance"
+        )
+    ),
+    ReleaseChangelog(
         version = "2.1",
         date = "Dec 2026",
         added = listOf(

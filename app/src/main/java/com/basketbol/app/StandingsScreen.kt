@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -48,6 +49,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.basketbol.app.ui.components.BasketbolTopBar
+import com.basketbol.app.ui.components.LocalFloatingNavBarBottomPadding
 import com.basketbol.app.ui.components.EastConferenceIcon
 import com.basketbol.app.ui.components.NbaCupBracketSection
 import com.basketbol.app.ui.components.NbaCupTrophyIcon
@@ -231,6 +233,7 @@ fun StandingsScreen(
                                 modifier = Modifier.align(Alignment.Center)
                             )
                         } else {
+                            val navBottomPadding = LocalFloatingNavBarBottomPadding.current
                             Column(
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -240,6 +243,7 @@ fun StandingsScreen(
                                     conferences = conferences,
                                     events = events
                                 )
+                                Spacer(modifier = Modifier.height(navBottomPadding))
                             }
                         }
                     }
@@ -253,7 +257,11 @@ fun StandingsScreen(
                         )
                     }
                     else -> {
-                        LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        val navBottomPadding = LocalFloatingNavBarBottomPadding.current
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = navBottomPadding)
+                        ) {
                             if (previewCupConference != null && previewCupConference.children.isNotEmpty()) {
                                 item(key = "nba_cup_preview_${previewCupConference.name}") {
                                     NbaCupPreviewCard(
@@ -511,7 +519,11 @@ private fun NbaCupStandingsList(
     favoriteTeamId: String,
     onTeamClick: (StandingsEntry) -> Unit = {}
 ) {
-    LazyColumn(modifier = Modifier.fillMaxSize()) {
+    val navBottomPadding = LocalFloatingNavBarBottomPadding.current
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = navBottomPadding)
+    ) {
         item(key = "nba_cup_bracket_section") {
             NbaCupBracketSection(
                 cupConferences = cupConferences,

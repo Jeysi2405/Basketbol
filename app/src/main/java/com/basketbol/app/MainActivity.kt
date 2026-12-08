@@ -18,33 +18,29 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Leaderboard
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.SportsBasketball
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -52,6 +48,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.basketbol.app.ui.components.FloatingLiquidGlassNavBar
+import com.basketbol.app.ui.components.LiquidGlassNavItem
+import com.basketbol.app.ui.components.LocalFloatingNavBarBottomPadding
+import com.basketbol.app.ui.components.liquidGlassPillBackdrop
+import com.basketbol.app.ui.components.rememberLiquidGlassBackdropState
 import com.basketbol.app.ui.theme.BasketbolMotion
 import com.basketbol.app.ui.theme.BasketbolTheme
 
@@ -265,124 +266,103 @@ class MainActivity : ComponentActivity() {
                                 onBack = { viewModel.closeProfile() }
                             )
                         } else {
-                            Scaffold(
-                                containerColor = MaterialTheme.colorScheme.background,
-                                bottomBar = {
-                                    NavigationBar(
-                                        containerColor = MaterialTheme.colorScheme.background,
-                                        contentColor = MaterialTheme.colorScheme.onBackground,
-                                        tonalElevation = 0.dp
-                                    ) {
-                                        val hasAvailableUpdate =
-                                            uiState.updateState is UpdateState.Available ||
-                                                uiState.updateState is UpdateState.ReadyToInstall
-                                        BasketbolTab.entries.forEach { tab ->
-                                            val tabIcon = when (tab) {
-                                                BasketbolTab.GAMES -> Icons.Outlined.SportsBasketball
-                                                BasketbolTab.STANDINGS -> Icons.Outlined.Leaderboard
-                                                BasketbolTab.TEAMS -> Icons.Outlined.Shield
-                                                BasketbolTab.SETTINGS -> Icons.Outlined.Settings
-                                            }
-                                            NavigationBarItem(
-                                                selected = uiState.selectedTab == tab,
-                                                onClick = { viewModel.selectTab(tab) },
-                                                icon = {
-                                                    if (tab == BasketbolTab.SETTINGS && hasAvailableUpdate) {
-                                                        BadgedBox(
-                                                            badge = {
-                                                                Badge(
-                                                                    containerColor = MaterialTheme.colorScheme.primary
-                                                                )
-                                                            }
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = tabIcon,
-                                                                contentDescription = tab.label
-                                                            )
-                                                        }
-                                                    } else {
-                                                        Icon(
-                                                            imageVector = tabIcon,
-                                                            contentDescription = tab.label
-                                                        )
-                                                    }
-                                                },
-                                                label = {
-                                                    Text(
-                                                        text = tab.label,
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        maxLines = 1
-                                                    )
-                                                },
-                                                colors = NavigationBarItemDefaults.colors(
-                                                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    indicatorColor = ComposeColor.Transparent
-                                                )
-                                            )
-                                        }
-                                    }
+                            val glassBackdropState = rememberLiquidGlassBackdropState()
+                            val navBarInset = WindowInsets.navigationBars
+                                .asPaddingValues()
+                                .calculateBottomPadding()
+                            val floatingNavClearance = 96.dp + navBarInset
+                            val hasAvailableUpdate =
+                                uiState.updateState is UpdateState.Available ||
+                                    uiState.updateState is UpdateState.ReadyToInstall
+                            val navItems = BasketbolTab.entries.map { tab ->
+                                val tabIcon = when (tab) {
+                                    BasketbolTab.GAMES -> Icons.Outlined.SportsBasketball
+                                    BasketbolTab.STANDINGS -> Icons.Outlined.Leaderboard
+                                    BasketbolTab.TEAMS -> Icons.Outlined.Shield
+                                    BasketbolTab.SETTINGS -> Icons.Outlined.Settings
                                 }
-                            ) { innerPadding ->
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(bottom = innerPadding.calculateBottomPadding())
+                                LiquidGlassNavItem(
+                                    id = tab,
+                                    label = tab.label,
+                                    icon = tabIcon,
+                                    hasBadge = tab == BasketbolTab.SETTINGS && hasAvailableUpdate
+                                )
+                            }
+
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                CompositionLocalProvider(
+                                    LocalFloatingNavBarBottomPadding provides floatingNavClearance
                                 ) {
-                                    AnimatedContent(
-                                        targetState = uiState.selectedTab,
-                                        transitionSpec = { BasketbolMotion.screenTransition() },
-                                        label = "tab_transition"
-                                    ) { tab ->
-                                        when (tab) {
-                                            BasketbolTab.GAMES -> ScoreboardScreen(
-                                                events = uiState.events,
-                                                isLoading = uiState.isScoreboardLoading,
-                                                isRefreshing = uiState.isScoreboardRefreshing,
-                                                statusMessage = uiState.scoreboardMessage,
-                                                favoriteTeamId = favoriteTeamId,
-                                                userProfile = uiState.userProfile,
-                                                onOpenProfile = { viewModel.openProfile() },
-                                                onRefresh = { viewModel.fetchScoreboard(isManualRefresh = true) },
-                                                onGameClick = { selected -> viewModel.openGame(selected) }
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .liquidGlassPillBackdrop(
+                                                state = glassBackdropState,
+                                                isDark = darkTheme
                                             )
-                                            BasketbolTab.STANDINGS -> StandingsScreen(
-                                                conferences = uiState.conferences,
-                                                nbaCupConferences = uiState.nbaCupConferences,
-                                                events = uiState.events,
-                                                isLoading = uiState.isStandingsLoading,
-                                                errorMessage = uiState.standingsErrorMessage,
-                                                favoriteTeamId = favoriteTeamId,
-                                                onRefresh = { viewModel.fetchStandings() },
-                                                onTeamClick = { entry -> viewModel.openStandingsTeam(entry) }
-                                            )
-                                            BasketbolTab.TEAMS -> TeamsScreen(
-                                                teams = uiState.teams,
-                                                isLoading = uiState.isTeamsLoading,
-                                                errorMessage = uiState.teamsErrorMessage,
-                                                onRefresh = { viewModel.fetchTeams() },
-                                                onTeamClick = { selectedTeam -> viewModel.openTeam(selectedTeam) }
-                                            )
-                                            BasketbolTab.SETTINGS -> SettingsScreen(
-                                                settings = uiState.settings,
-                                                updateState = uiState.updateState,
-                                                promptedUpdateVersion = uiState.promptedUpdateVersion,
-                                                onSelectTheme = { viewModel.updateTheme(it) },
-                                                onSelectRefreshInterval = { viewModel.updateRefreshInterval(it) },
-                                                onSelectDefaultStartTab = { viewModel.updateDefaultStartTab(it) },
-                                                onToggleNotifyOnUpdate = { viewModel.updateNotifyOnUpdate(it) },
-                                                onCheckForUpdates = { viewModel.checkForUpdates() },
-                                                onDownloadUpdate = { release -> viewModel.downloadUpdate(release) },
-                                                onMarkUpdatePromptShown = { ver -> viewModel.markUpdatePromptShown(ver) },
-                                                onInstallApk = { file ->
-                                                    viewModel.updater.installApk(context, file)
-                                                }
-                                            )
+                                    ) {
+                                        AnimatedContent(
+                                            targetState = uiState.selectedTab,
+                                            transitionSpec = { BasketbolMotion.screenTransition() },
+                                            label = "tab_transition"
+                                        ) { tab ->
+                                            when (tab) {
+                                                BasketbolTab.GAMES -> ScoreboardScreen(
+                                                    events = uiState.events,
+                                                    isLoading = uiState.isScoreboardLoading,
+                                                    isRefreshing = uiState.isScoreboardRefreshing,
+                                                    statusMessage = uiState.scoreboardMessage,
+                                                    favoriteTeamId = favoriteTeamId,
+                                                    userProfile = uiState.userProfile,
+                                                    onOpenProfile = { viewModel.openProfile() },
+                                                    onRefresh = { viewModel.fetchScoreboard(isManualRefresh = true) },
+                                                    onGameClick = { selected -> viewModel.openGame(selected) }
+                                                )
+                                                BasketbolTab.STANDINGS -> StandingsScreen(
+                                                    conferences = uiState.conferences,
+                                                    nbaCupConferences = uiState.nbaCupConferences,
+                                                    events = uiState.events,
+                                                    isLoading = uiState.isStandingsLoading,
+                                                    errorMessage = uiState.standingsErrorMessage,
+                                                    favoriteTeamId = favoriteTeamId,
+                                                    onRefresh = { viewModel.fetchStandings() },
+                                                    onTeamClick = { entry -> viewModel.openStandingsTeam(entry) }
+                                                )
+                                                BasketbolTab.TEAMS -> TeamsScreen(
+                                                    teams = uiState.teams,
+                                                    isLoading = uiState.isTeamsLoading,
+                                                    errorMessage = uiState.teamsErrorMessage,
+                                                    onRefresh = { viewModel.fetchTeams() },
+                                                    onTeamClick = { selectedTeam -> viewModel.openTeam(selectedTeam) }
+                                                )
+                                                BasketbolTab.SETTINGS -> SettingsScreen(
+                                                    settings = uiState.settings,
+                                                    updateState = uiState.updateState,
+                                                    promptedUpdateVersion = uiState.promptedUpdateVersion,
+                                                    onSelectTheme = { viewModel.updateTheme(it) },
+                                                    onSelectRefreshInterval = { viewModel.updateRefreshInterval(it) },
+                                                    onSelectDefaultStartTab = { viewModel.updateDefaultStartTab(it) },
+                                                    onToggleNotifyOnUpdate = { viewModel.updateNotifyOnUpdate(it) },
+                                                    onCheckForUpdates = { viewModel.checkForUpdates() },
+                                                    onDownloadUpdate = { release -> viewModel.downloadUpdate(release) },
+                                                    onMarkUpdatePromptShown = { ver -> viewModel.markUpdatePromptShown(ver) },
+                                                    onInstallApk = { file ->
+                                                        viewModel.updater.installApk(context, file)
+                                                    }
+                                                )
+                                            }
                                         }
                                     }
                                 }
+
+                                FloatingLiquidGlassNavBar(
+                                    items = navItems,
+                                    selectedItem = uiState.selectedTab,
+                                    onSelect = { viewModel.selectTab(it) },
+                                    backdropState = glassBackdropState,
+                                    isDark = darkTheme,
+                                    modifier = Modifier.align(Alignment.BottomCenter)
+                                )
                             }
                         }
                     }

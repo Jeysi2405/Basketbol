@@ -57,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.basketbol.app.ui.components.BasketbolTopBar
+import com.basketbol.app.ui.components.LocalFloatingNavBarBottomPadding
 import com.basketbol.app.ui.theme.BasketbolMotion
 import java.io.File
 import java.util.Locale
@@ -357,7 +358,7 @@ fun SettingsScreen(
                 onClick = { showLegalDialog = true }
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(LocalFloatingNavBarBottomPadding.current + 16.dp))
         }
     }
 

@@ -2,6 +2,7 @@ package com.basketbol.app
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.basketbol.app.ui.components.BasketbolTopBar
+import com.basketbol.app.ui.components.LocalFloatingNavBarBottomPadding
 import com.basketbol.app.ui.components.StateMessage
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -159,7 +161,11 @@ fun TeamsScreen(
                         )
                     }
                     else -> {
-                        LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        val navBottomPadding = LocalFloatingNavBarBottomPadding.current
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = navBottomPadding)
+                        ) {
                             items(filteredTeams, key = { it.id }) { team ->
                                 Row(
                                     modifier = Modifier

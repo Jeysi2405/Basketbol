@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.basketbol.app.ui.components.BasketbolTopBar
+import com.basketbol.app.ui.components.LocalFloatingNavBarBottomPadding
 import com.basketbol.app.ui.components.StateMessage
 import com.basketbol.app.ui.theme.BasketbolMotion
 import kotlinx.coroutines.launch
@@ -321,9 +322,10 @@ fun ScoreboardScreen(
                             )
                         }
                         else -> {
+                            val navBottomPadding = LocalFloatingNavBarBottomPadding.current
                             LazyColumn(
                                 modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(top = 8.dp, bottom = 76.dp),
+                                contentPadding = PaddingValues(top = 8.dp, bottom = navBottomPadding + 56.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 itemsIndexed(
@@ -343,7 +345,8 @@ fun ScoreboardScreen(
                     }
                 }
 
-                // Floating Today pill button at bottom-center (above between Standings and Teams)
+                // Floating Today pill button at bottom-center above the floating glass nav bar
+                val todayBottomPadding = LocalFloatingNavBarBottomPadding.current + 6.dp
                 androidx.compose.animation.AnimatedVisibility(
                     visible = selectedDayKey != todayKey,
                     enter = fadeIn(
@@ -358,7 +361,7 @@ fun ScoreboardScreen(
                     ) { it / 2 },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 14.dp)
+                        .padding(bottom = todayBottomPadding)
                 ) {
                     ElevatedButton(
                         onClick = {
