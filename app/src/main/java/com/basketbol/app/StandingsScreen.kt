@@ -24,8 +24,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Leaderboard
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -48,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.basketbol.app.ui.components.BasketbolIcons
 import com.basketbol.app.ui.components.BasketbolTopBar
 import com.basketbol.app.ui.components.LocalFloatingNavBarBottomPadding
 import com.basketbol.app.ui.components.EastConferenceIcon
@@ -102,18 +101,6 @@ fun StandingsScreen(
         sortStandingsEntries(
             conferences.getOrNull(activeConferenceIndex)?.standings?.entries.orEmpty()
         )
-    }
-
-    val previewCupConference = remember(nbaCupConferences, safeMode) {
-        when (safeMode) {
-            StandingsMode.EAST -> nbaCupConferences.find {
-                it.name.contains("East", ignoreCase = true)
-            } ?: nbaCupConferences.getOrNull(0)
-            StandingsMode.WEST -> nbaCupConferences.find {
-                it.name.contains("West", ignoreCase = true)
-            } ?: nbaCupConferences.getOrNull(1)
-            StandingsMode.NBA_CUP, StandingsMode.PLAYOFFS -> null
-        }
     }
 
     val isRefreshing = isLoading && (entries.isNotEmpty() || nbaCupConferences.isNotEmpty())
@@ -209,7 +196,7 @@ fun StandingsScreen(
                         if (nbaCupConferences.isEmpty()) {
                             StateMessage(
                                 message = "NBA Cup standings not available",
-                                icon = Icons.Outlined.Leaderboard,
+                                icon = BasketbolIcons.SocialLeaderboard,
                                 actionLabel = "Retry",
                                 onAction = onRefresh,
                                 modifier = Modifier.align(Alignment.Center)
@@ -227,7 +214,7 @@ fun StandingsScreen(
                         if (conferences.isEmpty()) {
                             StateMessage(
                                 message = errorMessage ?: "No standings available",
-                                icon = Icons.Outlined.Leaderboard,
+                                icon = BasketbolIcons.SocialLeaderboard,
                                 actionLabel = "Retry",
                                 onAction = onRefresh,
                                 modifier = Modifier.align(Alignment.Center)
@@ -250,7 +237,7 @@ fun StandingsScreen(
                     entries.isEmpty() -> {
                         StateMessage(
                             message = errorMessage ?: "No standings available",
-                            icon = Icons.Outlined.Leaderboard,
+                            icon = BasketbolIcons.SocialLeaderboard,
                             actionLabel = "Retry",
                             onAction = onRefresh,
                             modifier = Modifier.align(Alignment.Center)
@@ -262,19 +249,6 @@ fun StandingsScreen(
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(bottom = navBottomPadding)
                         ) {
-                            if (previewCupConference != null && previewCupConference.children.isNotEmpty()) {
-                                item(key = "nba_cup_preview_${previewCupConference.name}") {
-                                    NbaCupPreviewCard(
-                                        conference = previewCupConference,
-                                        onViewAll = { selectedMode = StandingsMode.NBA_CUP },
-                                        modifier = Modifier.padding(
-                                            horizontal = 20.dp,
-                                            vertical = 8.dp
-                                        )
-                                    )
-                                }
-                            }
-
                             item(key = "standings_table_header") {
                                 StandingsTableHeader()
                             }
@@ -424,91 +398,6 @@ private fun StandingsTableHeader() {
             textAlign = TextAlign.End,
             modifier = Modifier.width(38.dp)
         )
-    }
-}
-
-@Composable
-private fun NbaCupPreviewCard(
-    conference: ConferenceStandings,
-    onViewAll: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surface)
-            .clickable(onClick = onViewAll)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "NBA CUP LEADERS",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Text(
-                text = "View all",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-
-        conference.children.forEach { group ->
-            val leader = sortStandingsEntries(group.standings?.entries.orEmpty()).firstOrNull()
-            if (leader != null) {
-                val wins = leader.stats.find { it.name == "wins" }?.displayValue ?: "-"
-                val losses = leader.stats.find { it.name == "losses" }?.displayValue ?: "-"
-                val diff = leader.stats.find { it.name == "pointDifferential" }?.displayValue ?: "-"
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = group.name,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.width(64.dp)
-                    )
-                    AsyncImage(
-                        model = leader.team.logos.firstOrNull()?.href,
-                        contentDescription = leader.team.displayName,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = leader.team.abbreviation.ifEmpty { leader.team.displayName },
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = "$wins-$losses",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier.width(44.dp)
-                    )
-                    Text(
-                        text = diff,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier.width(42.dp)
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -712,11 +601,6 @@ private fun NbaCupStandingsPreview() {
     )
     BasketbolTheme {
         Column(modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
-            NbaCupPreviewCard(
-                conference = sampleCup.first(),
-                onViewAll = {},
-                modifier = Modifier.padding(16.dp)
-            )
             NbaCupStandingsList(
                 cupConferences = sampleCup,
                 events = emptyList(),

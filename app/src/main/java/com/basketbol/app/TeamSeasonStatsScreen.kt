@@ -1,14 +1,10 @@
 package com.basketbol.app
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -17,20 +13,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Leaderboard
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,9 +32,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.basketbol.app.ui.components.BasketbolIcons
+import com.basketbol.app.ui.components.BasketbolSelectBox
 import com.basketbol.app.ui.components.BasketbolTopBar
 import com.basketbol.app.ui.components.StateMessage
-import com.basketbol.app.ui.theme.BasketbolMotion
 
 const val CURRENT_NBA_SEASON_YEAR = 2027
 val AVAILABLE_STANDINGS_SEASONS: List<Int> = (CURRENT_NBA_SEASON_YEAR downTo 2000).toList()
@@ -119,59 +112,32 @@ fun TeamSeasonStatsScreen(
                 }
             }
 
-            // Season Selector (Current down to 2000)
-            Text(
-                text = "SELECT SEASON (2000 TO PRESENT)",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
-            )
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            // Season Selector Dropdown (Current down to 2000)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                items(AVAILABLE_STANDINGS_SEASONS, key = { it }) { seasonYear ->
-                    val isSelected = seasonYear == selectedSeason
-                    val chipShape = RoundedCornerShape(14.dp)
-                    val chipBg by animateColorAsState(
-                        targetValue = if (isSelected) {
-                            MaterialTheme.colorScheme.primary
+                Text(
+                    text = "SEASON (2000–PRESENT)",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                BasketbolSelectBox(
+                    items = AVAILABLE_STANDINGS_SEASONS,
+                    selectedItem = selectedSeason,
+                    label = { seasonYear ->
+                        if (seasonYear == CURRENT_NBA_SEASON_YEAR) {
+                            "${formatNbaSeasonLabel(seasonYear)} (Current)"
                         } else {
-                            MaterialTheme.colorScheme.surface
-                        },
-                        animationSpec = tween(
-                            durationMillis = BasketbolMotion.DURATION_MICRO,
-                            easing = BasketbolMotion.StandardEmphasized
-                        ),
-                        label = "season_chip_bg"
-                    )
-                    Box(
-                        modifier = Modifier
-                            .clip(chipShape)
-                            .background(chipBg)
-                            .border(
-                                1.dp,
-                                if (isSelected) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.outlineVariant,
-                                chipShape
-                            )
-                            .clickable { onSelectSeason(seasonYear) }
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = formatNbaSeasonLabel(seasonYear),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) {
-                                MaterialTheme.colorScheme.onPrimary
-                            } else {
-                                MaterialTheme.colorScheme.onBackground
-                            }
-                        )
-                    }
-                }
+                            formatNbaSeasonLabel(seasonYear)
+                        }
+                    },
+                    onSelect = onSelectSeason
+                )
             }
 
             // Stats Content
@@ -200,7 +166,7 @@ fun TeamSeasonStatsScreen(
                     seasonEntry == null -> {
                         StateMessage(
                             message = "No standings stats found for ${formatNbaSeasonLabel(selectedSeason)}",
-                            icon = Icons.Outlined.Leaderboard,
+                            icon = BasketbolIcons.SocialLeaderboard,
                             modifier = Modifier.align(Alignment.Center)
                         )
                     }

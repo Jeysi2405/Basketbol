@@ -1,11 +1,15 @@
 package com.basketbol.app.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -24,8 +28,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.basketbol.app.ui.theme.BasketbolMotion
 
 /**
  * Minimal theme-styled dropdown selection box matching Basketbol's Light/Dark monochrome palette.
@@ -36,13 +43,24 @@ fun <T> BasketbolSelectBox(
     selectedItem: T,
     label: (T) -> String,
     onSelect: (T) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    fillWidth: Boolean = false,
+    menuMaxHeight: Dp = 320.dp
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(
+            durationMillis = BasketbolMotion.DURATION_MICRO,
+            easing = BasketbolMotion.StandardEmphasized
+        ),
+        label = "select_box_chevron"
+    )
 
     Box(modifier = modifier) {
         Row(
             modifier = Modifier
+                .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
                 .clip(MaterialTheme.shapes.medium)
                 .background(MaterialTheme.colorScheme.surface)
                 .border(
@@ -51,9 +69,13 @@ fun <T> BasketbolSelectBox(
                     shape = MaterialTheme.shapes.medium
                 )
                 .clickable { expanded = true }
-                .padding(horizontal = 14.dp, vertical = 9.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = if (fillWidth) {
+                Arrangement.SpaceBetween
+            } else {
+                Arrangement.spacedBy(8.dp)
+            }
         ) {
             Text(
                 text = label(selectedItem),
@@ -65,7 +87,9 @@ fun <T> BasketbolSelectBox(
                 imageVector = Icons.Outlined.KeyboardArrowDown,
                 contentDescription = "Select",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier
+                    .size(18.dp)
+                    .rotate(chevronRotation)
             )
         }
 
@@ -73,7 +97,8 @@ fun <T> BasketbolSelectBox(
             expanded = expanded,
             onDismissRequest = { expanded = false },
             containerColor = MaterialTheme.colorScheme.surface,
-            shape = MaterialTheme.shapes.medium
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.heightIn(max = menuMaxHeight)
         ) {
             items.forEach { item ->
                 val isSelected = item == selectedItem

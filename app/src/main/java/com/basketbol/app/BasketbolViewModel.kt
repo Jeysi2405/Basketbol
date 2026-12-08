@@ -37,6 +37,17 @@ data class ReleaseChangelog(
 
 val APP_CHANGELOGS = listOf(
     ReleaseChangelog(
+        version = "2.3",
+        date = "Dec 2026",
+        added = listOf(
+            "Season dropdown selector in Standings team season stats (2000 to present)"
+        ),
+        changed = listOf(
+            "Updated Standings icon to Social Leaderboard and Teams icon to Heart",
+            "Removed the NBA Cup Leaders preview card from the East and West standings tabs"
+        )
+    ),
+    ReleaseChangelog(
         version = "2.2",
         date = "Dec 2026",
         added = listOf(

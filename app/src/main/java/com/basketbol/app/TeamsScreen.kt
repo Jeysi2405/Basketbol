@@ -15,8 +15,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -145,7 +145,7 @@ fun TeamsScreen(
                     teams.isEmpty() -> {
                         StateMessage(
                             message = errorMessage ?: "No teams available",
-                            icon = Icons.Outlined.Shield,
+                            icon = Icons.Outlined.FavoriteBorder,
                             actionLabel = "Retry",
                             onAction = onRefresh,
                             modifier = Modifier.align(Alignment.Center)

@@ -23,9 +23,8 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Leaderboard
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.SportsBasketball
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
@@ -48,6 +47,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.basketbol.app.ui.components.BasketbolIcons
 import com.basketbol.app.ui.components.FloatingLiquidGlassNavBar
 import com.basketbol.app.ui.components.LiquidGlassNavItem
 import com.basketbol.app.ui.components.LocalFloatingNavBarBottomPadding
@@ -277,8 +277,8 @@ class MainActivity : ComponentActivity() {
                             val navItems = BasketbolTab.entries.map { tab ->
                                 val tabIcon = when (tab) {
                                     BasketbolTab.GAMES -> Icons.Outlined.SportsBasketball
-                                    BasketbolTab.STANDINGS -> Icons.Outlined.Leaderboard
-                                    BasketbolTab.TEAMS -> Icons.Outlined.Shield
+                                    BasketbolTab.STANDINGS -> BasketbolIcons.SocialLeaderboard
+                                    BasketbolTab.TEAMS -> Icons.Outlined.FavoriteBorder
                                     BasketbolTab.SETTINGS -> Icons.Outlined.Settings
                                 }
                                 LiquidGlassNavItem(
