@@ -37,6 +37,14 @@ data class ReleaseChangelog(
 
 val APP_CHANGELOGS = listOf(
     ReleaseChangelog(
+        version = "2.4",
+        date = "Dec 2026",
+        added = emptyList(),
+        changed = listOf(
+            "Fixed floating glass navigation bar tap/drag state so tapping Games (or any initial tab) reliably switches back from Standings, Teams, and Settings"
+        )
+    ),
+    ReleaseChangelog(
         version = "2.3",
         date = "Dec 2026",
         added = listOf(

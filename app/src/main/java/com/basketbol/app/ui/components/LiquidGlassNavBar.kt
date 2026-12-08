@@ -480,6 +480,7 @@ fun <T> FloatingLiquidGlassNavBar(
     val selectedIndex = items.indexOfFirst { it.id == selectedItem }.coerceAtLeast(0)
     val latestItems by rememberUpdatedState(items)
     val latestOnSelect by rememberUpdatedState(onSelect)
+    val latestSelectedIndex by rememberUpdatedState(selectedIndex)
 
     // Spring-driven normalized lens center index [0f .. items.lastIndex]
     val lensIndex = remember { Animatable(selectedIndex.toFloat()) }
@@ -656,7 +657,7 @@ fun <T> FloatingLiquidGlassNavBar(
                         val targetIdx = if (dragged) latestIndex else downIndex
                         val chosen = latestItems.getOrNull(targetIdx)
                         if (chosen != null) {
-                            if (targetIdx != selectedIndex) {
+                            if (targetIdx != latestSelectedIndex) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 latestOnSelect(chosen.id)
                             }
