@@ -135,7 +135,7 @@ fun ScoreboardScreen(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             BasketbolTopBar(
-                title = "Basketbol",
+                title = "HoopLive",
                 actions = {
                     if (userProfile != null) {
                         Row(

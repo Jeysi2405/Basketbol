@@ -1,10 +1,10 @@
-# Basketbol
+# HoopLive
 
 A minimal, clean NBA live scores, box scores, standings, and teams app for Android built with Jetpack Compose.
 
 ## Download
 
-- **Latest APK**: [Download from GitHub Releases](https://github.com/Jeysi2405/Basketbol/releases/latest) (`Basketbol-v2.1.apk`)
+- **Latest APK**: [Download from GitHub Releases](https://github.com/Jeysi2405/Basketbol/releases/latest) (`HoopLive-v2.6.apk`)
 - **Requirements**: Android 7.0 (API 24) or higher
 - **In-app Updates**: Once installed, open **Settings → Check for updates** to download and install newer GitHub releases directly inside the app.
 
@@ -18,12 +18,9 @@ A minimal, clean NBA live scores, box scores, standings, and teams app for Andro
 - **Updates**: Automatic update checks, update reminders, an update notification badge, Settings tab badge, release notes, and in-app GitHub Releases APK downloads.
 - **Settings**: System / Light / Dark themes, configurable live score polling, default start tab, update controls, credits, and legal information.
 
-## What's New in v2.1
+## What's New in v2.6
 
-- App update reminder notifications that open directly to the Updates section in Settings.
-- Update reminders toggle and a Settings tab badge dot when an update is ready.
-- A Jerseys tab for every NBA team with Association, Icon, Statement, City, Classic, classic alternate, and historical era jersey previews.
-- Prominent in-app update controls and automatic update checks on app launch.
+- Renamed the app from **Basketbol** to **HoopLive** while keeping the existing package ID (`com.basketbol.app`) for seamless in-place updates.
 
 ## Tech Stack
 
@@ -57,14 +54,14 @@ A minimal, clean NBA live scores, box scores, standings, and teams app for Andro
 
 Each release follows a consistent naming convention so the in-app GitHub Releases updater detects and installs updates cleanly:
 
-- **`versionName`**: `<major>.<minor>` (current release: `2.1`)
-- **`versionCode`**: Increment by `1` for every release (current: `12`)
-- **GitHub Tag**: `v<versionName>` (current: `v2.1`)
-- **APK Asset Name**: `Basketbol-v<versionName>.apk` (current: `Basketbol-v2.1.apk`)
+- **`versionName`**: `<major>.<minor>` (current release: `2.6`)
+- **`versionCode`**: Increment by `1` for every release (current: `17`)
+- **GitHub Tag**: `v<versionName>` (current: `v2.6`)
+- **APK Asset Name**: `HoopLive-v<versionName>.apk` (current: `HoopLive-v2.6.apk`)
 
 ## Data Source & Disclaimer
 
-Matchups, standings, team rosters, and box scores are fetched from ESPN's public API. Basketbol is an unofficial, independent project and is not affiliated with or endorsed by the NBA or ESPN.
+Matchups, standings, team rosters, and box scores are fetched from ESPN's public API. HoopLive is an unofficial, independent project and is not affiliated with or endorsed by the NBA or ESPN.
 
 ## License
 

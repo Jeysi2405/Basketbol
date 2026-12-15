@@ -40,7 +40,7 @@ object UpdateNotificationHelper {
                 "App Updates",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Reminders when a new version of Basketbol is available"
+                description = "Reminders when a new version of HoopLive is available"
             }
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             manager?.createNotificationChannel(channel)
@@ -80,7 +80,7 @@ object UpdateNotificationHelper {
         )
 
         val title = "New Update Available (v${release.versionName})"
-        val body = "Basketbol v${release.versionName} is ready. Tap to open Settings and update."
+        val body = "HoopLive v${release.versionName} is ready. Tap to open Settings and update."
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)

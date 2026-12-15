@@ -889,7 +889,7 @@ private fun AppCreditsDialog(onDismiss: () -> Unit) {
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "Basketbol v${BuildConfig.VERSION_NAME}",
+                        text = "HoopLive v${BuildConfig.VERSION_NAME}",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground
@@ -959,7 +959,7 @@ private fun LegalTermsDialog(onDismiss: () -> Unit) {
             ) {
                 LegalSection(
                     heading = "UNOFFICIAL FAN APP DISCLAIMER",
-                    body = "Basketbol is an independent, unofficial fan-made application. It is not affiliated with, endorsed by, sponsored by, or officially connected to the National Basketball Association (NBA), ESPN, Basketball-Reference, or any NBA franchise."
+                    body = "HoopLive is an independent, unofficial fan-made application. It is not affiliated with, endorsed by, sponsored by, or officially connected to the National Basketball Association (NBA), ESPN, Basketball-Reference, or any NBA franchise."
                 )
                 LegalSection(
                     heading = "TRADEMARKS & LOGOS",
@@ -971,7 +971,7 @@ private fun LegalTermsDialog(onDismiss: () -> Unit) {
                 )
                 LegalSection(
                     heading = "PRIVACY & LOCAL DATA",
-                    body = "Your profile, favorite team, favorite player, and app preferences are stored locally on your device. Basketbol does not collect, sell, or transmit your personal information to external servers."
+                    body = "Your profile, favorite team, favorite player, and app preferences are stored locally on your device. HoopLive does not collect, sell, or transmit your personal information to external servers."
                 )
             }
         },

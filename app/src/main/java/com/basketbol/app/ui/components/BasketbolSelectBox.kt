@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.basketbol.app.ui.theme.BasketbolMotion
 
 /**
- * Minimal theme-styled dropdown selection box matching Basketbol's Light/Dark monochrome palette.
+ * Minimal theme-styled dropdown selection box matching HoopLive's Light/Dark monochrome palette.
  */
 @Composable
 fun <T> BasketbolSelectBox(

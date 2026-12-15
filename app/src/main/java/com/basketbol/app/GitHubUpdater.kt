@@ -131,7 +131,7 @@ class GitHubUpdater(private val context: Context) {
                 val request = Request.Builder()
                     .url("https://api.github.com/repos/$repo/releases/latest")
                     .header("Accept", "application/vnd.github+json")
-                    .header("User-Agent", "Basketbol-Android")
+                    .header("User-Agent", "HoopLive-Android")
                     .build()
 
                 client.newCall(request).execute().use { response ->
@@ -163,7 +163,7 @@ class GitHubUpdater(private val context: Context) {
                             versionName = cleanVersion,
                             releaseNotes = parsed.body.orEmpty().trim(),
                             apkUrl = apkAsset.browserDownloadUrl.orEmpty(),
-                            apkFileName = apkAsset.name ?: "basketbol-$cleanVersion.apk",
+                            apkFileName = apkAsset.name ?: "hooplive-$cleanVersion.apk",
                             apkSizeBytes = apkAsset.size
                         )
                     )
@@ -177,7 +177,7 @@ class GitHubUpdater(private val context: Context) {
         return runCatching {
             val latestRequest = Request.Builder()
                 .url("https://github.com/$repo/releases/latest")
-                .header("User-Agent", "Basketbol-Android")
+                .header("User-Agent", "HoopLive-Android")
                 .build()
 
             var releaseHtml = ""
@@ -195,7 +195,7 @@ class GitHubUpdater(private val context: Context) {
 
             val assetsRequest = Request.Builder()
                 .url("https://github.com/$repo/releases/expanded_assets/$tag")
-                .header("User-Agent", "Basketbol-Android")
+                .header("User-Agent", "HoopLive-Android")
                 .build()
 
             val apkPath = client.newCall(assetsRequest).execute().use { response ->
@@ -205,12 +205,12 @@ class GitHubUpdater(private val context: Context) {
             } ?: return null
 
             val apkUrl = "https://github.com$apkPath"
-            val apkFileName = apkPath.substringAfterLast("/").ifEmpty { "basketbol-$tag.apk" }
+            val apkFileName = apkPath.substringAfterLast("/").ifEmpty { "hooplive-$tag.apk" }
             val apkSize = runCatching {
                 val sizeReq = Request.Builder()
                     .url(apkUrl)
                     .head()
-                    .header("User-Agent", "Basketbol-Android")
+                    .header("User-Agent", "HoopLive-Android")
                     .build()
                 client.newCall(sizeReq).execute().use { probe ->
                     probe.header("Content-Length")?.toLongOrNull() ?: 0L
@@ -242,7 +242,7 @@ class GitHubUpdater(private val context: Context) {
             val probeRequest = Request.Builder()
                 .url(release.apkUrl)
                 .head()
-                .header("User-Agent", "Basketbol-Android")
+                .header("User-Agent", "HoopLive-Android")
                 .build()
 
             var supportsRanges = false
@@ -309,7 +309,7 @@ class GitHubUpdater(private val context: Context) {
                     val request = Request.Builder()
                         .url(url)
                         .header("Range", "bytes=$start-$end")
-                        .header("User-Agent", "Basketbol-Android")
+                        .header("User-Agent", "HoopLive-Android")
                         .build()
 
                     client.newCall(request).execute().use { response ->
@@ -356,7 +356,7 @@ class GitHubUpdater(private val context: Context) {
     ) {
         val request = Request.Builder()
             .url(url)
-            .header("User-Agent", "Basketbol-Android")
+            .header("User-Agent", "HoopLive-Android")
             .build()
 
         val startTime = System.currentTimeMillis()

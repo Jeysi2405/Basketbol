@@ -22,6 +22,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Basketbol"
+rootProject.name = "HoopLive"
 include(":app")
  
