@@ -4,7 +4,7 @@ A minimal, clean NBA live scores, box scores, standings, and teams app for Andro
 
 ## Download
 
-- **Latest APK**: [Download from GitHub Releases](https://github.com/Jeysi2405/Basketbol/releases/latest) (`HoopLive-v2.6.apk`)
+- **Latest APK**: [Download from GitHub Releases](https://github.com/Jeysi2405/Basketbol/releases/latest) (`HoopLive-v2.7.apk`)
 - **Requirements**: Android 7.0 (API 24) or higher
 - **In-app Updates**: Once installed, open **Settings → Check for updates** to download and install newer GitHub releases directly inside the app.
 
@@ -18,8 +18,9 @@ A minimal, clean NBA live scores, box scores, standings, and teams app for Andro
 - **Updates**: Automatic update checks, update reminders, an update notification badge, Settings tab badge, release notes, and in-app GitHub Releases APK downloads.
 - **Settings**: System / Light / Dark themes, configurable live score polling, default start tab, update controls, credits, and legal information.
 
-## What's New in v2.6
+## What's New in v2.7
 
+- Fixed a startup crash in the release APK caused by R8 code shrinking.
 - Renamed the app from **Basketbol** to **HoopLive** while keeping the existing package ID (`com.basketbol.app`) for seamless in-place updates.
 
 ## Tech Stack
@@ -54,10 +55,10 @@ A minimal, clean NBA live scores, box scores, standings, and teams app for Andro
 
 Each release follows a consistent naming convention so the in-app GitHub Releases updater detects and installs updates cleanly:
 
-- **`versionName`**: `<major>.<minor>` (current release: `2.6`)
-- **`versionCode`**: Increment by `1` for every release (current: `17`)
-- **GitHub Tag**: `v<versionName>` (current: `v2.6`)
-- **APK Asset Name**: `HoopLive-v<versionName>.apk` (current: `HoopLive-v2.6.apk`)
+- **`versionName`**: `<major>.<minor>` (current release: `2.7`)
+- **`versionCode`**: Increment by `1` for every release (current: `18`)
+- **GitHub Tag**: `v<versionName>` (current: `v2.7`)
+- **APK Asset Name**: `HoopLive-v<versionName>.apk` (current: `HoopLive-v2.7.apk`)
 
 ## Data Source & Disclaimer
 
