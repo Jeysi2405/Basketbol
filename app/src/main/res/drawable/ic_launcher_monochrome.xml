@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Monochrome outline basketball for Android 13+ themed icons -->
+    <path
+        android:pathData="M37.9,58.0 A19.5,19.5 0 1,1 70.1,58.0"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.0" />
+    <path
+        android:pathData="M54,27.5 L54,58.0 M34.5,47 L73.5,47"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.6" />
+    <path
+        android:pathData="M40.5,33.0 Q49.5,47 42.0,58.0"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.6" />
+    <path
+        android:pathData="M67.5,33.0 Q58.5,47 66.0,58.0"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.6" />
+    <!-- Hoop rim -->
+    <path
+        android:pathData="M33,61.5 L75,61.5"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.6" />
+    <!-- Geometric net -->
+    <path
+        android:pathData="M37.5,62 L43.5,79 M70.5,62 L64.5,79 M37.5,62 L54,79 L70.5,62 M43.5,79 L54,62 L64.5,79"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.6" />
+</vector>

@@ -4,28 +4,42 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Minimal off-white geometric basketball inside the 66dp adaptive safe zone -->
+    <!-- Flat 2D geometric basketball clipped cleanly above the hoop rim -->
     <group>
-        <clip-path android:pathData="M54,30 A24,24 0 1,1 53.99,30 Z" />
+        <clip-path android:pathData="M37.9,58.0 A19.5,19.5 0 1,1 70.1,58.0 Z" />
         <path
-            android:fillColor="#F5F5F7"
-            android:pathData="M30,30h48v48h-48z" />
-        <!-- Precision negative-space seams -->
+            android:fillColor="#FF6B35"
+            android:pathData="M34,27h40v32h-40z" />
+        <!-- Bold symmetrical negative-space seams -->
         <path
-            android:pathData="M54,28 L54,80 M28,54 L80,54"
-            android:strokeWidth="2.4"
-            android:strokeColor="#0A0A0A" />
+            android:pathData="M54,25 L54,68 M32,47 L76,47"
+            android:strokeColor="#000000"
+            android:strokeLineCap="round"
+            android:strokeWidth="3.0" />
         <path
-            android:pathData="M36,36 C46,45 46,63 36,72"
-            android:strokeWidth="2.4"
-            android:strokeColor="#0A0A0A" />
+            android:pathData="M38.5,31.5 Q49.5,47 38.5,62.5"
+            android:strokeColor="#000000"
+            android:strokeLineCap="round"
+            android:strokeWidth="3.0" />
         <path
-            android:pathData="M72,36 C62,45 62,63 72,72"
-            android:strokeWidth="2.4"
-            android:strokeColor="#0A0A0A" />
+            android:pathData="M69.5,31.5 Q58.5,47 69.5,62.5"
+            android:strokeColor="#000000"
+            android:strokeLineCap="round"
+            android:strokeWidth="3.0" />
     </group>
-    <!-- Subtle vermilion live-dot accent -->
+
+    <!-- Crisp off-white hoop rim -->
     <path
-        android:fillColor="#EF4444"
-        android:pathData="M74,31 A2.6,2.6 0 1,1 73.99,31 Z" />
+        android:pathData="M33,61.5 L75,61.5"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.6" />
+
+    <!-- Minimalist symmetrical geometric net -->
+    <path
+        android:pathData="M37.5,62 L43.5,79 M70.5,62 L64.5,79 M37.5,62 L54,79 L70.5,62 M43.5,79 L54,62 L64.5,79"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.6" />
 </vector>
