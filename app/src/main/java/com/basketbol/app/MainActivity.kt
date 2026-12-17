@@ -48,11 +48,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.basketbol.app.ui.components.BasketbolIcons
-import com.basketbol.app.ui.components.FloatingLiquidGlassNavBar
-import com.basketbol.app.ui.components.LiquidGlassNavItem
+import com.basketbol.app.ui.components.FloatingNavItem
+import com.basketbol.app.ui.components.FloatingPillNavBar
 import com.basketbol.app.ui.components.LocalFloatingNavBarBottomPadding
-import com.basketbol.app.ui.components.liquidGlassPillBackdrop
-import com.basketbol.app.ui.components.rememberLiquidGlassBackdropState
 import com.basketbol.app.ui.theme.BasketbolMotion
 import com.basketbol.app.ui.theme.BasketbolTheme
 
@@ -266,7 +264,6 @@ class MainActivity : ComponentActivity() {
                                 onBack = { viewModel.closeProfile() }
                             )
                         } else {
-                            val glassBackdropState = rememberLiquidGlassBackdropState()
                             val navBarInset = WindowInsets.navigationBars
                                 .asPaddingValues()
                                 .calculateBottomPadding()
@@ -281,7 +278,7 @@ class MainActivity : ComponentActivity() {
                                     BasketbolTab.TEAMS -> Icons.Outlined.FavoriteBorder
                                     BasketbolTab.SETTINGS -> Icons.Outlined.Settings
                                 }
-                                LiquidGlassNavItem(
+                                FloatingNavItem(
                                     id = tab,
                                     label = tab.label,
                                     icon = tabIcon,
@@ -293,14 +290,7 @@ class MainActivity : ComponentActivity() {
                                 CompositionLocalProvider(
                                     LocalFloatingNavBarBottomPadding provides floatingNavClearance
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .liquidGlassPillBackdrop(
-                                                state = glassBackdropState,
-                                                isDark = darkTheme
-                                            )
-                                    ) {
+                                    Box(modifier = Modifier.fillMaxSize()) {
                                         AnimatedContent(
                                             targetState = uiState.selectedTab,
                                             transitionSpec = { BasketbolMotion.screenTransition() },
@@ -355,11 +345,10 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
 
-                                FloatingLiquidGlassNavBar(
+                                FloatingPillNavBar(
                                     items = navItems,
                                     selectedItem = uiState.selectedTab,
                                     onSelect = { viewModel.selectTab(it) },
-                                    backdropState = glassBackdropState,
                                     isDark = darkTheme,
                                     modifier = Modifier.align(Alignment.BottomCenter)
                                 )

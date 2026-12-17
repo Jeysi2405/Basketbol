@@ -37,6 +37,14 @@ data class ReleaseChangelog(
 
 val APP_CHANGELOGS = listOf(
     ReleaseChangelog(
+        version = "2.8",
+        date = "Dec 2026",
+        added = emptyList(),
+        changed = listOf(
+            "Replaced the liquid glass navigation bar with a clean, high-contrast solid pill navigation bar"
+        )
+    ),
+    ReleaseChangelog(
         version = "2.4",
         date = "Dec 2026",
         added = emptyList(),
