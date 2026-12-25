@@ -1995,12 +1995,7 @@ private fun RosterGroupCard(
             letterSpacing = 0.5.sp
         )
         players.forEachIndexed { idx, player ->
-            val url = player.headshot?.href?.ifBlank { null }
-                ?: if (player.id.isNotBlank()) {
-                    "https://a.espncdn.com/i/headshots/nba/players/full/${player.id}.png"
-                } else {
-                    ""
-                }
+            val url = player.resolvedAvatarUrl()
             val pos = player.position?.abbreviation?.ifBlank { "-" } ?: "-"
             val jersey = player.jersey.ifBlank { "-" }
             Row(
@@ -2017,7 +2012,9 @@ private fun RosterGroupCard(
                                 headshotUrl = url,
                                 teamId = teamId,
                                 teamAbbr = teamAbbr,
-                                teamLogo = teamLogo
+                                teamLogo = teamLogo,
+                                salaryDisplay = player.formattedSalary(),
+                                careerEarningsDisplay = player.careerEarningsFormatted()
                             )
                         )
                     },

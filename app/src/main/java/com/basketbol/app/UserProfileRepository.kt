@@ -85,41 +85,8 @@ data class UserProfile(
     }
 }
 
-data class ProfileBackup(
-    val schemaVersion: Int = 2,
-    val exportedAtMillis: Long = System.currentTimeMillis(),
-    val profile: UserProfile = UserProfile(),
-    val settings: AppSettings = AppSettings()
-)
-
-private val backupGson by lazy {
-    GsonBuilder().setPrettyPrinting().create()
-}
-
-internal fun serializeProfileBackup(
-    profile: UserProfile,
-    settings: AppSettings,
-    exportedAtMillis: Long = System.currentTimeMillis()
-): String {
-    val backup = ProfileBackup(
-        schemaVersion = 2,
-        exportedAtMillis = exportedAtMillis,
-        profile = profile,
-        settings = settings
-    )
-    return backupGson.toJson(backup)
-}
-
-internal fun deserializeProfileBackup(json: String): Result<ProfileBackup> {
-    return runCatching {
-        val parsed = backupGson.fromJson(json, ProfileBackup::class.java)
-            ?: error("Invalid backup file")
-        val trimmedName = parsed.profile.displayName.trim()
-        if (trimmedName.isEmpty()) {
-            error("Backup file does not contain a valid profile")
-        }
-        parsed.copy(profile = parsed.profile.copy(displayName = trimmedName))
-    }
+private val profileGson by lazy {
+    GsonBuilder().create()
 }
 
 class UserProfileRepository(context: Context) {
@@ -147,7 +114,7 @@ class UserProfileRepository(context: Context) {
                 emptyList()
             } else {
                 val type = object : TypeToken<List<FavoriteTeamItem>>() {}.type
-                backupGson.fromJson<List<FavoriteTeamItem>>(raw, type).orEmpty()
+                profileGson.fromJson<List<FavoriteTeamItem>>(raw, type).orEmpty()
             }
         }.getOrDefault(emptyList()).ifEmpty {
             if (primaryTeamId.isNotBlank()) {
@@ -163,7 +130,7 @@ class UserProfileRepository(context: Context) {
                 emptyList()
             } else {
                 val type = object : TypeToken<List<FavoritePlayerItem>>() {}.type
-                backupGson.fromJson<List<FavoritePlayerItem>>(raw, type).orEmpty()
+                profileGson.fromJson<List<FavoritePlayerItem>>(raw, type).orEmpty()
             }
         }.getOrDefault(emptyList()).ifEmpty {
             if (primaryPlayerId.isNotBlank()) {
@@ -220,8 +187,8 @@ class UserProfileRepository(context: Context) {
             .putString(KEY_FAV_PLAYER_TEAM_ID, primaryPlayer?.teamId.orEmpty())
             .putString(KEY_FAV_PLAYER_TEAM_ABBR, primaryPlayer?.teamAbbr.orEmpty())
             .putString(KEY_FAV_PLAYER_AVATAR, primaryPlayer?.avatar.orEmpty())
-            .putString(KEY_FAV_TEAMS_JSON, backupGson.toJson(teamsList))
-            .putString(KEY_FAV_PLAYERS_JSON, backupGson.toJson(playersList))
+            .putString(KEY_FAV_TEAMS_JSON, profileGson.toJson(teamsList))
+            .putString(KEY_FAV_PLAYERS_JSON, profileGson.toJson(playersList))
             .putBoolean(KEY_NOTIFY_ON_GAME, profile.notifyOnGame)
             .putBoolean(KEY_NOTIFY_TIPOFF, profile.notifyTipoff)
             .putBoolean(KEY_NOTIFY_LIVE_START, profile.notifyLiveStart)

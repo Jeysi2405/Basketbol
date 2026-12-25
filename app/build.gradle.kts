@@ -22,8 +22,8 @@ android {
         applicationId = "com.basketbol.app"
         minSdk = 24
         targetSdk = 37
-        versionCode = 28
-        versionName = "6.0.4"
+        versionCode = 29
+        versionName = "6.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

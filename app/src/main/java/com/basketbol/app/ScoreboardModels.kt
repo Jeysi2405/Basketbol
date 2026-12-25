@@ -227,13 +227,6 @@ internal fun formatPhDateHeader(
     }
 }
 
-internal fun formatPhDateSubtitle(isoDate: String): String {
-    val millis = parseEspnIsoDateMillis(isoDate) ?: return ""
-    return SimpleDateFormat("EEE, MMM d", Locale.US).apply {
-        timeZone = PH_TIME_ZONE
-    }.format(Date(millis))
-}
-
 internal fun formatCourtLabel(competition: Competition?, homeTeam: Competitor?): String {
     val venueName = competition?.venue?.fullName?.trim().orEmpty()
     val homeAbbr = homeTeam?.team?.abbreviation?.trim().orEmpty()

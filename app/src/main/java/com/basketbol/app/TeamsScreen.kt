@@ -211,11 +211,12 @@ fun TeamsScreen(
                             ),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            if (showFavoriteSpotlight && favoriteTeam != null) {
+                            val spotlightTeam = if (showFavoriteSpotlight) favoriteTeam else null
+                            if (spotlightTeam != null) {
                                 item(key = "favorite_team_spotlight") {
                                     FavoriteTeamCard(
-                                        team = favoriteTeam,
-                                        onClick = { onTeamClick(favoriteTeam) }
+                                        team = spotlightTeam,
+                                        onClick = { onTeamClick(spotlightTeam) }
                                     )
                                 }
                             }

@@ -300,10 +300,7 @@ private fun CreateProfileForm(
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val playerAvatar = selectedPlayer?.headshot?.href?.ifBlank { null }
-                    ?: selectedPlayer?.id?.takeIf { it.isNotBlank() }
-                        ?.let { "https://a.espncdn.com/i/headshots/nba/players/full/$it.png" }
-                        .orEmpty()
+                val playerAvatar = selectedPlayer?.resolvedAvatarUrl().orEmpty()
                 if (playerAvatar.isNotEmpty()) {
                     AsyncImage(
                         model = playerAvatar,
@@ -499,22 +496,22 @@ private fun ActiveProfileContent(
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(46.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.background)
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (profile.favoriteTeamLogo.isNotEmpty()) {
-                        AsyncImage(
-                            model = profile.favoriteTeamLogo,
-                            contentDescription = profile.favoriteTeamName,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.size(30.dp)
-                        )
-                    } else {
+                if (profile.favoriteTeamLogo.isNotEmpty()) {
+                    AsyncImage(
+                        model = profile.favoriteTeamLogo,
+                        contentDescription = profile.favoriteTeamName,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(42.dp)
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.background)
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text(
                             text = initial,
                             style = MaterialTheme.typography.titleMedium,
@@ -666,9 +663,10 @@ private fun ActiveProfileContent(
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (favPlayer.avatar.isNotEmpty()) {
+                    val resolvedFavAvatar = resolvePlayerAvatarUrl(favPlayer.id, favPlayer.avatar)
+                    if (resolvedFavAvatar.isNotEmpty()) {
                         AsyncImage(
-                            model = favPlayer.avatar,
+                            model = resolvedFavAvatar,
                             contentDescription = favPlayer.name,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
@@ -1260,10 +1258,7 @@ private fun PlayerPickerBottomSheet(
                     ) {
                         items(filteredPlayers, key = { it.id.ifEmpty { it.displayName } }) { player ->
                             val isSelected = player.id == selectedPlayerId
-                            val avatar = player.headshot?.href?.ifBlank { null }
-                                ?: player.id.takeIf { it.isNotBlank() }
-                                    ?.let { "https://a.espncdn.com/i/headshots/nba/players/full/$it.png" }
-                                    .orEmpty()
+                            val avatar = player.resolvedAvatarUrl()
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()

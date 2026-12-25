@@ -766,13 +766,13 @@ private fun BracketTeamRow(
     onClick: (BracketTeamSlot) -> Unit
 ) {
     val contentAlpha = if (slot?.isEliminated == true) 0.45f else 1f
-    val canTap = slot != null && (slot.id.isNotBlank() || slot.abbreviation != "TBD")
+    val tappableSlot = slot?.takeIf { it.id.isNotBlank() || it.abbreviation != "TBD" }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
             .then(
-                if (canTap && slot != null) Modifier.clickable { onClick(slot) } else Modifier
+                if (tappableSlot != null) Modifier.clickable { onClick(tappableSlot) } else Modifier
             )
             .alpha(contentAlpha)
             .padding(vertical = 2.dp),

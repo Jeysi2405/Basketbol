@@ -394,15 +394,7 @@ data class AthleteInfo(
     val headshot: AthleteHeadshot? = null,
     val position: AthletePosition? = null
 ) {
-    fun avatarUrl(): String {
-        val explicit = headshot?.href.orEmpty().trim()
-        if (explicit.isNotEmpty()) return explicit
-        return if (id.isNotBlank()) {
-            "https://a.espncdn.com/i/headshots/nba/players/full/$id.png"
-        } else {
-            ""
-        }
-    }
+    fun avatarUrl(): String = resolvePlayerAvatarUrl(id, headshot?.href)
 }
 
 data class AthleteHeadshot(

@@ -161,8 +161,7 @@ data class EspnSearchItem(
     fun toPlayerProfileTarget(): PlayerProfileTarget {
         val teamCore = teamRelationships.firstOrNull()?.core
         val abbr = teamCore?.abbreviation.orEmpty()
-        val headshotUrl = headshot?.href?.ifBlank { null }
-            ?: if (id.isNotBlank()) "https://a.espncdn.com/i/headshots/nba/players/full/$id.png" else ""
+        val headshotUrl = resolvePlayerAvatarUrl(id, headshot?.href)
         val logoUrl = if (abbr.isNotBlank()) {
             "https://a.espncdn.com/i/teamlogos/nba/500/${abbr.lowercase()}.png"
         } else {

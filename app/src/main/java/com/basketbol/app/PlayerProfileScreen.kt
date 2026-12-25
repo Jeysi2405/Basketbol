@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.basketbol.app.ui.components.BasketbolTopBar
 import com.basketbol.app.ui.components.PhosphorIcons
 import com.basketbol.app.ui.components.PlayerProfileSkeleton
@@ -79,11 +80,14 @@ fun PlayerProfileScreen(
         jersey = target.jersey,
         positionDisplay = target.position,
         positionAbbr = target.position,
-        headshotUrl = target.headshotUrl,
+        headshotUrl = resolvePlayerAvatarUrl(target.id, target.headshotUrl),
         teamId = target.teamId,
         teamName = target.teamName,
         teamAbbr = target.teamAbbr,
-        teamLogo = target.teamLogo
+        teamLogo = target.teamLogo,
+        salaryDisplay = target.salaryDisplay,
+        contractYears = target.contractYears,
+        careerEarningsDisplay = target.careerEarningsDisplay
     )
     var selectedTab by remember(target.id) { mutableIntStateOf(0) } // 0=Overview, 1=Career, 2=Game Log, 3=Bio & Awards
     var careerSeasonType by remember(target.id) { mutableIntStateOf(0) } // 0=Regular, 1=Playoffs
@@ -358,10 +362,14 @@ private fun PlayerHeroCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            val avatarContext = LocalContext.current
             Box(modifier = Modifier.size(78.dp)) {
                 if (details.headshotUrl.isNotBlank()) {
                     AsyncImage(
-                        model = details.headshotUrl,
+                        model = ImageRequest.Builder(avatarContext)
+                            .data(details.headshotUrl)
+                            .crossfade(true)
+                            .build(),
                         contentDescription = details.displayName,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
@@ -445,7 +453,8 @@ private fun PlayerHeroCard(
                     details.height.takeIf { it.isNotBlank() },
                     details.weight.takeIf { it.isNotBlank() },
                     details.age?.let { "Age $it" },
-                    details.experience.takeIf { it.isNotBlank() }
+                    details.experience.takeIf { it.isNotBlank() },
+                    details.salaryDisplay.takeIf { it.isNotBlank() }
                 ).joinToString(" × ")
                 if (quickBio.isNotEmpty()) {
                     Text(
@@ -1168,18 +1177,31 @@ private fun MiniStatColumn(
 @Composable
 private fun PlayerBioCard(details: PlayerProfileDetails) {
     val cardShape = RoundedCornerShape(18.dp)
-    val bioRows = listOf(
-        "Height" to details.height.ifBlank { "-" },
-        "Weight" to details.weight.ifBlank { "-" },
-        "Age" to (details.age?.toString() ?: "-"),
-        "Date of Birth" to details.dob.ifBlank { "-" },
-        "Birthplace" to details.birthPlace.ifBlank { "-" },
-        "College" to details.college.ifBlank { "-" },
-        "Draft" to details.draft.ifBlank { "Undrafted / N/A" },
-        "NBA Debut" to (details.debutYear?.toString() ?: "-"),
-        "Experience" to details.experience.ifBlank { "-" },
-        "Status" to details.status.ifBlank { "Active" }
-    )
+    val salaryLine = when {
+        details.salaryDisplay.isNotBlank() && (details.contractYears ?: 0) > 1 ->
+            "${details.salaryDisplay} (${details.contractYears} yrs left)"
+        details.salaryDisplay.isNotBlank() && details.contractYears == 1 ->
+            "${details.salaryDisplay} (1 yr left)"
+        else -> details.salaryDisplay
+    }
+    val bioRows = buildList {
+        add("Height" to details.height.ifBlank { "-" })
+        add("Weight" to details.weight.ifBlank { "-" })
+        add("Age" to (details.age?.toString() ?: "-"))
+        add("Date of Birth" to details.dob.ifBlank { "-" })
+        add("Birthplace" to details.birthPlace.ifBlank { "-" })
+        add("College" to details.college.ifBlank { "-" })
+        add("Draft" to details.draft.ifBlank { "Undrafted / N/A" })
+        add("NBA Debut" to (details.debutYear?.toString() ?: "-"))
+        add("Experience" to details.experience.ifBlank { "-" })
+        if (salaryLine.isNotBlank()) {
+            add("2026–27 Salary" to salaryLine)
+        }
+        if (details.careerEarningsDisplay.isNotBlank()) {
+            add("Career Earnings" to details.careerEarningsDisplay)
+        }
+        add("Status" to details.status.ifBlank { "Active" })
+    }
 
     Column(
         modifier = Modifier

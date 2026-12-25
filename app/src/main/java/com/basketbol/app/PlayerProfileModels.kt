@@ -2,6 +2,29 @@ package com.basketbol.app
 
 import com.google.gson.annotations.SerializedName
 
+data class CoreAthleteDetail(
+    @SerializedName("id") val id: String = "",
+    @SerializedName("displayName") val displayName: String = "",
+    @SerializedName("jersey") val jersey: String = "",
+    @SerializedName("displayHeight") val displayHeight: String = "",
+    @SerializedName("displayWeight") val displayWeight: String = "",
+    @SerializedName("age") val age: Int? = null,
+    @SerializedName("debutYear") val debutYear: Int? = null,
+    @SerializedName("headshot") val headshot: RosterHeadshot? = null,
+    @SerializedName("birthPlace") val birthPlace: RosterBirthPlace? = null,
+    @SerializedName("draft") val draft: CoreAthleteDraft? = null,
+    @SerializedName("contract") val contract: CoreAthleteContract? = null
+)
+
+data class CoreAthleteDraft(
+    @SerializedName("displayText") val displayText: String = ""
+)
+
+data class CoreAthleteContract(
+    @SerializedName("salary") val salary: Long? = null,
+    @SerializedName("yearsRemaining") val yearsRemaining: Int? = null
+)
+
 // --- ESPN Common v3 Athlete API Response Models ---
 
 data class AthleteBioResponse(
@@ -173,7 +196,10 @@ data class PlayerProfileTarget(
     val teamId: String = "",
     val teamName: String = "",
     val teamAbbr: String = "",
-    val teamLogo: String = ""
+    val teamLogo: String = "",
+    val salaryDisplay: String = "",
+    val contractYears: Int? = null,
+    val careerEarningsDisplay: String = ""
 )
 
 data class PlayerHeadlineStat(
@@ -253,6 +279,9 @@ data class PlayerProfileDetails(
     val experience: String = "",
     val draft: String = "",
     val debutYear: Int? = null,
+    val salaryDisplay: String = "",
+    val contractYears: Int? = null,
+    val careerEarningsDisplay: String = "",
     val status: String = "Active",
     val injuryStatus: String = "",
     val injuryComment: String = "",
@@ -276,12 +305,16 @@ fun buildPlayerProfileDetails(
     overview: AthleteOverviewResponse?,
     regularStats: AthleteCareerStatsResponse?,
     playoffStats: AthleteCareerStatsResponse?,
-    gameLog: AthleteGameLogResponse?
+    gameLog: AthleteGameLogResponse?,
+    coreAthlete: CoreAthleteDetail? = null
 ): PlayerProfileDetails {
-    val resolvedId = bio?.id?.ifBlank { target.id } ?: target.id
-    val resolvedHeadshot = bio?.headshot?.href?.ifBlank { null }
+    val resolvedId = bio?.id?.ifBlank { coreAthlete?.id?.ifBlank { target.id } ?: target.id }
+        ?: coreAthlete?.id?.ifBlank { target.id }
+        ?: target.id
+    val directHeadshot = bio?.headshot?.href?.ifBlank { null }
+        ?: coreAthlete?.headshot?.href?.ifBlank { null }
         ?: target.headshotUrl.ifBlank { null }
-        ?: if (resolvedId.isNotBlank()) "https://a.espncdn.com/i/headshots/nba/players/full/$resolvedId.png" else ""
+    val resolvedHeadshot = resolvePlayerAvatarUrl(resolvedId, directHeadshot)
 
     val resolvedTeamId = bio?.team?.id?.ifBlank { target.teamId } ?: target.teamId
     val resolvedTeamName = bio?.team?.displayName?.ifBlank { target.teamName } ?: target.teamName
@@ -418,10 +451,22 @@ fun buildPlayerProfileDetails(
 
     val firstInjury = bio?.injuries?.firstOrNull()
 
+    val coreBirthPlace = coreAthlete?.birthPlace?.let { bp ->
+        listOf(bp.city, bp.state, bp.country).filter { it.isNotBlank() }.joinToString(", ")
+    }.orEmpty()
+    val resolvedSalary = formatUsdSalary(coreAthlete?.contract?.salary)
+        .ifBlank { target.salaryDisplay }
+    val resolvedContractYears = coreAthlete?.contract?.yearsRemaining?.takeIf { it > 0 }
+        ?: target.contractYears?.takeIf { it > 0 }
+
     return PlayerProfileDetails(
         id = resolvedId,
-        displayName = bio?.displayName?.ifBlank { target.displayName } ?: target.displayName,
-        jersey = bio?.jersey?.ifBlank { target.jersey } ?: target.jersey,
+        displayName = bio?.displayName?.ifBlank { coreAthlete?.displayName?.ifBlank { target.displayName } ?: target.displayName }
+            ?: coreAthlete?.displayName?.ifBlank { target.displayName }
+            ?: target.displayName,
+        jersey = bio?.jersey?.ifBlank { coreAthlete?.jersey?.ifBlank { target.jersey } ?: target.jersey }
+            ?: coreAthlete?.jersey?.ifBlank { target.jersey }
+            ?: target.jersey,
         positionDisplay = bio?.position?.displayName?.ifBlank { bio.position.abbreviation }
             ?: target.position,
         positionAbbr = bio?.position?.abbreviation?.ifBlank { target.position } ?: target.position,
@@ -430,15 +475,21 @@ fun buildPlayerProfileDetails(
         teamName = resolvedTeamName,
         teamAbbr = resolvedTeamAbbr,
         teamLogo = resolvedTeamLogo,
-        height = bio?.displayHeight.orEmpty(),
-        weight = bio?.displayWeight.orEmpty(),
-        age = bio?.age,
+        height = bio?.displayHeight?.ifBlank { coreAthlete?.displayHeight.orEmpty() }
+            ?: coreAthlete?.displayHeight.orEmpty(),
+        weight = bio?.displayWeight?.ifBlank { coreAthlete?.displayWeight.orEmpty() }
+            ?: coreAthlete?.displayWeight.orEmpty(),
+        age = bio?.age ?: coreAthlete?.age,
         dob = bio?.displayDob.orEmpty(),
-        birthPlace = bio?.displayBirthPlace.orEmpty(),
+        birthPlace = bio?.displayBirthPlace?.ifBlank { coreBirthPlace } ?: coreBirthPlace,
         college = bio?.college?.name.orEmpty(),
         experience = bio?.displayExperience.orEmpty(),
-        draft = bio?.displayDraft.orEmpty(),
-        debutYear = bio?.debutYear,
+        draft = bio?.displayDraft?.ifBlank { coreAthlete?.draft?.displayText.orEmpty() }
+            ?: coreAthlete?.draft?.displayText.orEmpty(),
+        debutYear = bio?.debutYear ?: coreAthlete?.debutYear,
+        salaryDisplay = resolvedSalary,
+        contractYears = resolvedContractYears,
+        careerEarningsDisplay = target.careerEarningsDisplay,
         status = bio?.status?.name?.ifBlank { if (bio.active) "Active" else "Inactive" } ?: "Active",
         injuryStatus = firstInjury?.status.orEmpty(),
         injuryComment = firstInjury?.shortComment?.ifBlank { firstInjury.longComment }.orEmpty(),

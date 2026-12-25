@@ -104,4 +104,9 @@ interface EspnCoreApiService {
         @Path("season") season: Int,
         @Path("teamId") teamId: String
     ): CoreTeamStatisticsResponse
+
+    @GET("v2/sports/basketball/leagues/nba/athletes/{athleteId}")
+    suspend fun getCoreAthlete(
+        @Path("athleteId") athleteId: String
+    ): CoreAthleteDetail
 }

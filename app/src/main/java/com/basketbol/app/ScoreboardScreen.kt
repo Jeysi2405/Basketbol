@@ -963,7 +963,6 @@ private fun TeamScoreRow(
         Box(
             modifier = Modifier
                 .size(34.dp)
-                .clip(CircleShape)
                 .then(
                     if (canTapTeam) Modifier.clickable(onClick = onTeamLogoClick) else Modifier
                 ),

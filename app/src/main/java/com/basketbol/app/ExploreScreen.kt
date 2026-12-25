@@ -394,8 +394,7 @@ fun ExploreScreen(
                                                             onClick = {
                                                                 val ath = entry.athlete ?: return@LeaderRowItem
                                                                 if (ath.id.isNotBlank()) {
-                                                                    val headshot = ath.headshot?.href?.ifBlank { null }
-                                                                        ?: "https://a.espncdn.com/i/headshots/nba/players/full/${ath.id}.png"
+                                                                    val headshot = resolvePlayerAvatarUrl(ath.id, ath.headshot?.href)
                                                                     onPlayerClick(
                                                                         PlayerProfileTarget(
                                                                             id = ath.id,
@@ -748,8 +747,7 @@ fun ExploreScreen(
                     displayName = ath.displayName,
                     jersey = ath.jersey,
                     position = ath.position?.abbreviation.orEmpty(),
-                    headshotUrl = ath.headshot?.href?.ifBlank { null }
-                        ?: "https://a.espncdn.com/i/headshots/nba/players/full/${ath.id}.png",
+                    headshotUrl = resolvePlayerAvatarUrl(ath.id, ath.headshot?.href),
                     teamId = entry.team?.id.orEmpty(),
                     teamName = entry.team?.displayName.orEmpty(),
                     teamAbbr = entry.team?.abbreviation.orEmpty(),
@@ -1012,9 +1010,7 @@ private fun LeaderRowItem(
     onClick: () -> Unit
 ) {
     val ath = entry.athlete
-    val headshot = ath?.headshot?.href?.ifBlank { null }
-        ?: ath?.id?.takeIf { it.isNotBlank() }?.let { "https://a.espncdn.com/i/headshots/nba/players/full/$it.png" }
-        .orEmpty()
+    val headshot = resolvePlayerAvatarUrl(ath?.id.orEmpty(), ath?.headshot?.href)
     val rankColor = when (rank) {
         1 -> Color(0xFFD97706)
         2, 3 -> MaterialTheme.colorScheme.primary
@@ -1201,9 +1197,7 @@ private fun TeamInjuryReportCard(
         group.injuries.forEachIndexed { idx, inj ->
             val ath = inj.athlete
             val athId = ath?.resolvedAthleteId().orEmpty()
-            val avatar = ath?.headshot?.href?.ifBlank { null }
-                ?: athId.takeIf { it.isNotBlank() }?.let { "https://a.espncdn.com/i/headshots/nba/players/full/$it.png" }
-                .orEmpty()
+            val avatar = resolvePlayerAvatarUrl(athId, ath?.headshot?.href)
             val isOut = inj.status.equals("Out", ignoreCase = true)
             val statusColor = if (isOut) Color(0xFFEF4444) else Color(0xFFF59E0B)
 

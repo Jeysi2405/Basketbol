@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.basketbol.app.ui.components.BasketbolTopBar
 import com.basketbol.app.ui.components.PhosphorIcons
 import com.basketbol.app.ui.components.RosterListSkeleton
@@ -96,14 +98,18 @@ fun TeamDetailScreen(
             currentLogoUrl = team.logos.firstOrNull()?.href.orEmpty()
         )
     }
+    val context = LocalContext.current
     val jerseys = remember(team.abbreviation) {
-        getTeamJerseys(team.abbreviation)
+        getTeamJerseys(context, team.abbreviation)
     }
     val currentJerseys = remember(jerseys) {
         jerseys.filter { it.category == JerseyCategory.CURRENT }
     }
-    val classicAlternateJerseys = remember(jerseys) {
-        jerseys.filter { it.category == JerseyCategory.CLASSIC_ALTERNATE }
+    val recentNikeJerseys = remember(jerseys) {
+        jerseys.filter { it.category == JerseyCategory.RECENT_NIKE }
+    }
+    val specialAltJerseys = remember(jerseys) {
+        jerseys.filter { it.category == JerseyCategory.SPECIAL_ALT }
     }
     val eraJerseys = remember(jerseys) {
         jerseys.filter { it.category == JerseyCategory.ERA }
@@ -112,6 +118,7 @@ fun TeamDetailScreen(
     var selectedSection by remember(team.id) { mutableIntStateOf(0) } // 0=Overview, 1=Roster, 2=Schedule, 3=History, 4=Media
     var historySubTab by remember(team.id) { mutableIntStateOf(0) } // 0=Seasons, 1=Leaders & Awards, 2=Lineage & #s
     var mediaSubTab by remember(team.id) { mutableIntStateOf(0) } // 0=Jerseys, 1=Logos
+    var selectedJerseyFilter by remember(team.id) { mutableStateOf("All") }
     var selectedPositionFilter by remember(team.id) { mutableStateOf("All") }
     var selectedHistoryFilter by remember(team.id) { mutableStateOf("All") }
     var selectedLeaderCategory by remember(team.id) { mutableStateOf("PTS") }
@@ -202,7 +209,6 @@ fun TeamDetailScreen(
                         team = team,
                         achievement = achievement,
                         liveExtras = liveExtras,
-                        accentColor = teamAccent,
                         onOpenSeasonStats = { onOpenSeasonStats(null) }
                     )
                 }
@@ -332,23 +338,19 @@ fun TeamDetailScreen(
                                             RosterPlayerRow(
                                                 player = player,
                                                 onClick = {
-                                                    val headshot = player.headshot?.href?.ifBlank { null }
-                                                        ?: if (player.id.isNotBlank()) {
-                                                            "https://a.espncdn.com/i/headshots/nba/players/full/${player.id}.png"
-                                                        } else {
-                                                            ""
-                                                        }
                                                     onPlayerClick(
                                                         PlayerProfileTarget(
                                                             id = player.id,
                                                             displayName = player.displayName,
                                                             jersey = player.jersey,
                                                             position = player.position?.abbreviation.orEmpty(),
-                                                            headshotUrl = headshot,
+                                                            headshotUrl = player.resolvedAvatarUrl(),
                                                             teamId = team.id,
                                                             teamName = team.displayName,
                                                             teamAbbr = team.abbreviation,
-                                                            teamLogo = team.logos.firstOrNull()?.href.orEmpty()
+                                                            teamLogo = team.logos.firstOrNull()?.href.orEmpty(),
+                                                            salaryDisplay = player.formattedSalary(),
+                                                            careerEarningsDisplay = player.careerEarningsFormatted()
                                                         )
                                                     )
                                                 }
@@ -548,13 +550,48 @@ fun TeamDetailScreen(
                         }
 
                         if (mediaSubTab == 0) {
-                            if (currentJerseys.isNotEmpty()) {
+                            item(key = "jersey_category_filters") {
+                                val filterOptions = remember(
+                                    jerseys.size,
+                                    currentJerseys.size,
+                                    recentNikeJerseys.size,
+                                    specialAltJerseys.size,
+                                    eraJerseys.size
+                                ) {
+                                    buildList {
+                                        add("All" to "All (${jerseys.size})")
+                                        if (currentJerseys.isNotEmpty()) add("CURRENT" to "2026–27 (${currentJerseys.size})")
+                                        if (recentNikeJerseys.isNotEmpty()) add("RECENT_NIKE" to "2023–26 (${recentNikeJerseys.size})")
+                                        if (specialAltJerseys.isNotEmpty()) add("SPECIAL_ALT" to "Specials (${specialAltJerseys.size})")
+                                        if (eraJerseys.isNotEmpty()) add("ERA" to "Classic Eras (${eraJerseys.size})")
+                                    }
+                                }
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    items(filterOptions, key = { it.first }) { (key, label) ->
+                                        TeamFilterChip(
+                                            label = label,
+                                            selected = selectedJerseyFilter == key,
+                                            onClick = { selectedJerseyFilter = key }
+                                        )
+                                    }
+                                }
+                            }
+
+                            val showCurrent = selectedJerseyFilter == "All" || selectedJerseyFilter == "CURRENT"
+                            val showRecent = selectedJerseyFilter == "All" || selectedJerseyFilter == "RECENT_NIKE"
+                            val showSpecial = selectedJerseyFilter == "All" || selectedJerseyFilter == "SPECIAL_ALT"
+                            val showEra = selectedJerseyFilter == "All" || selectedJerseyFilter == "ERA"
+
+                            if (showCurrent && currentJerseys.isNotEmpty()) {
                                 item(key = "jerseys_current_header") {
-                                    TeamDetailSectionHeader("CURRENT & ALTERNATE JERSEYS")
+                                    TeamDetailSectionHeader("2026–27 LATEST UNIFORMS (${currentJerseys.size})")
                                 }
                                 items(
                                     currentJerseys.chunked(2),
-                                    key = { pair -> "cur_${pair.first().name}_${pair.first().years}" }
+                                    key = { pair -> "cur_${pair.first().imageUrl.hashCode()}_${pair.first().name}" }
                                 ) { pair ->
                                     TeamJerseyGridRow(
                                         jerseys = pair,
@@ -563,13 +600,13 @@ fun TeamDetailScreen(
                                 }
                             }
 
-                            if (classicAlternateJerseys.isNotEmpty()) {
-                                item(key = "jerseys_alt_header") {
-                                    TeamDetailSectionHeader("CLASSIC ALTERNATES")
+                            if (showRecent && recentNikeJerseys.isNotEmpty()) {
+                                item(key = "jerseys_recent_header") {
+                                    TeamDetailSectionHeader("2023–26 NIKE ERA (${recentNikeJerseys.size})")
                                 }
                                 items(
-                                    classicAlternateJerseys.chunked(2),
-                                    key = { pair -> "alt_${pair.first().name}_${pair.first().years}_${pair.first().imageUrl.hashCode()}" }
+                                    recentNikeJerseys.chunked(2),
+                                    key = { pair -> "rec_${pair.first().imageUrl.hashCode()}_${pair.first().name}" }
                                 ) { pair ->
                                     TeamJerseyGridRow(
                                         jerseys = pair,
@@ -578,13 +615,28 @@ fun TeamDetailScreen(
                                 }
                             }
 
-                            if (eraJerseys.isNotEmpty()) {
+                            if (showSpecial && specialAltJerseys.isNotEmpty()) {
+                                item(key = "jerseys_special_header") {
+                                    TeamDetailSectionHeader("SPECIAL, HOLIDAY & ALTERNATE JERSEYS (${specialAltJerseys.size})")
+                                }
+                                items(
+                                    specialAltJerseys.chunked(2),
+                                    key = { pair -> "spc_${pair.first().imageUrl.hashCode()}_${pair.first().name}" }
+                                ) { pair ->
+                                    TeamJerseyGridRow(
+                                        jerseys = pair,
+                                        onSelect = { expandedJersey = it }
+                                    )
+                                }
+                            }
+
+                            if (showEra && eraJerseys.isNotEmpty()) {
                                 item(key = "jerseys_era_header") {
-                                    TeamDetailSectionHeader("ERA JERSEYS (OLD TO MODERN)")
+                                    TeamDetailSectionHeader("ALL HISTORICAL ERAS (${eraJerseys.size})")
                                 }
                                 items(
                                     eraJerseys.chunked(2),
-                                    key = { pair -> "era_${pair.first().name}_${pair.first().years}_${pair.first().imageUrl.hashCode()}" }
+                                    key = { pair -> "era_${pair.first().imageUrl.hashCode()}_${pair.first().name}" }
                                 ) { pair ->
                                     TeamJerseyGridRow(
                                         jerseys = pair,
@@ -714,7 +766,6 @@ private fun TeamHeroCard(
     team: NbaTeamInfo,
     achievement: TeamAchievement,
     liveExtras: TeamLiveProfileExtras,
-    accentColor: Color,
     onOpenSeasonStats: () -> Unit
 ) {
     val cardShape = RoundedCornerShape(20.dp)
@@ -735,21 +786,12 @@ private fun TeamHeroCard(
         ) {
             val logo = team.logos.firstOrNull()?.href.orEmpty()
             if (logo.isNotEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .size(64.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(accentColor.copy(alpha = 0.10f))
-                        .border(1.dp, accentColor.copy(alpha = 0.28f), RoundedCornerShape(16.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    AsyncImage(
-                        model = logo,
-                        contentDescription = team.displayName,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(48.dp)
-                    )
-                }
+                AsyncImage(
+                    model = logo,
+                    contentDescription = team.displayName,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(56.dp)
+                )
             }
 
             Column(
@@ -1929,13 +1971,10 @@ private fun RosterPlayerRow(
     player: RosterAthlete,
     onClick: () -> Unit
 ) {
-    val avatarUrl = player.headshot?.href?.ifBlank { null }
-        ?: if (player.id.isNotBlank()) {
-            "https://a.espncdn.com/i/headshots/nba/players/full/${player.id}.png"
-        } else {
-            ""
-        }
+    val context = LocalContext.current
+    val avatarUrl = remember(player.id, player.headshot?.href) { player.resolvedAvatarUrl() }
     val injury = player.injuries.firstOrNull()
+    val salaryText = remember(player.contracts) { player.formattedSalary() }
 
     Row(
         modifier = Modifier
@@ -1946,7 +1985,10 @@ private fun RosterPlayerRow(
     ) {
         if (avatarUrl.isNotEmpty()) {
             AsyncImage(
-                model = avatarUrl,
+                model = ImageRequest.Builder(context)
+                    .data(avatarUrl)
+                    .crossfade(true)
+                    .build(),
                 contentDescription = player.displayName,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
@@ -2010,7 +2052,8 @@ private fun RosterPlayerRow(
                 player.position?.abbreviation?.takeIf { it.isNotBlank() },
                 player.displayHeight.takeIf { it.isNotBlank() },
                 player.age?.let { "Age $it" },
-                expLabel
+                expLabel,
+                salaryText.takeIf { it.isNotBlank() }
             ).joinToString(" × ")
             if (meta.isNotEmpty()) {
                 Text(
@@ -2356,8 +2399,13 @@ private fun TeamJerseyCard(
     modifier: Modifier = Modifier
 ) {
     val cardShape = RoundedCornerShape(18.dp)
-    val isAlternate = jersey.edition.equals("Alternate", ignoreCase = true) ||
-        jersey.edition.equals("Throwback", ignoreCase = true)
+    val isHighlightedEdition = jersey.category == JerseyCategory.CURRENT ||
+        jersey.edition.equals("Specter", ignoreCase = true) ||
+        jersey.edition.equals("City", ignoreCase = true) ||
+        jersey.edition.equals("Classic", ignoreCase = true) ||
+        jersey.edition.equals("Alternate", ignoreCase = true) ||
+        jersey.edition.equals("Throwback", ignoreCase = true) ||
+        jersey.edition.equals("Christmas", ignoreCase = true)
 
     Column(
         modifier = modifier
@@ -2378,7 +2426,7 @@ private fun TeamJerseyCard(
                 text = jersey.edition,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = if (isAlternate) {
+                color = if (isHighlightedEdition) {
                     MaterialTheme.colorScheme.primary
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -2468,6 +2516,16 @@ private fun JerseyPreviewDialog(
                     .size(260.dp)
                     .padding(8.dp)
             )
+
+            if (jersey.description.isNotBlank()) {
+                Text(
+                    text = jersey.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
     }
 }

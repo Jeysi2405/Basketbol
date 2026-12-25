@@ -286,7 +286,7 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.onBackground
                             )
                             Text(
-                                text = "ESPN, Basketball-Reference & TheSportsDB",
+                                text = "Open-Source NBA Datasets, ESPN & NBA Uniform CDN",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -322,16 +322,20 @@ fun SettingsScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             DataSourceDetailItem(
-                                name = "ESPN",
-                                role = "Live scores, box scores, standings, odds, injuries & team rosters"
+                                name = "Open-Source NBA Datasets (GitHub)",
+                                role = "Community Basketball-Reference CSV data (sumitrodatta/bball-reference-datasets) for open-source rosters & 1946–present franchise history"
                             )
                             DataSourceDetailItem(
-                                name = "Basketball-Reference",
-                                role = "Franchise history, championship records & classic team logos"
+                                name = "Basketball Jersey Database & NBA CDN",
+                                role = "Complete NBA uniform history including 2026–27 Association, Icon, Statement, City, Classic & Specter jerseys plus every historical era"
                             )
                             DataSourceDetailItem(
-                                name = "TheSportsDB",
-                                role = "Backup schedule failover"
+                                name = "ESPN & Core Sports APIs",
+                                role = "Live scores, play-by-play, standings, injuries, contracts & 2026–27 player portraits"
+                            )
+                            DataSourceDetailItem(
+                                name = "TheSportsDB & Wikipedia",
+                                role = "Open backup schedule failover & franchise archive references"
                             )
                         }
                     }
@@ -383,22 +387,22 @@ private fun ProfileSummaryCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(42.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.background)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            if (!userProfile?.favoriteTeamLogo.isNullOrEmpty()) {
-                AsyncImage(
-                    model = userProfile?.favoriteTeamLogo,
-                    contentDescription = userProfile?.favoriteTeamName,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(28.dp)
-                )
-            } else {
+        if (!userProfile?.favoriteTeamLogo.isNullOrEmpty()) {
+            AsyncImage(
+                model = userProfile?.favoriteTeamLogo,
+                contentDescription = userProfile?.favoriteTeamName,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(38.dp)
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.background)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
                 Icon(
                     imageVector = PhosphorIcons.User,
                     contentDescription = "Profile",
