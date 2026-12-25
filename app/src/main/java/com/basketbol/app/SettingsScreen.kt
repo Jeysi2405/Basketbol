@@ -6,13 +6,17 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -24,10 +28,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -52,10 +59,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import coil.compose.AsyncImage
 import com.basketbol.app.ui.components.BasketbolTopBar
 import com.basketbol.app.ui.components.LocalFloatingNavBarBottomPadding
 import com.basketbol.app.ui.theme.BasketbolMotion
@@ -67,6 +79,8 @@ fun SettingsScreen(
     settings: AppSettings,
     updateState: UpdateState,
     promptedUpdateVersion: String? = null,
+    userProfile: UserProfile? = null,
+    onOpenProfile: (() -> Unit)? = null,
     onSelectTheme: (ThemePreference) -> Unit,
     onSelectRefreshInterval: (RefreshInterval) -> Unit,
     onSelectDefaultStartTab: (StartTabOption) -> Unit,
@@ -107,61 +121,40 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
+                .padding(top = 4.dp)
         ) {
-            // APPEARANCE
-            SettingsSectionHeader("APPEARANCE")
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 10.dp)
-            ) {
-                Text(
-                    text = "Theme",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onBackground
+            // PROFILE QUICK-ACCESS CARD
+            if (onOpenProfile != null) {
+                ProfileSummaryCard(
+                    userProfile = userProfile,
+                    onClick = onOpenProfile
                 )
-                Spacer(modifier = Modifier.height(10.dp))
-                SegmentedSelector(
+            }
+
+            // PREFERENCES GROUP
+            SettingsSectionHeader("PREFERENCES")
+            SettingsCardGroup {
+                SettingsSegmentRow(
+                    title = "Theme",
+                    subtitle = "Choose light, dark, or match device",
                     items = ThemePreference.entries,
                     selected = settings.theme,
                     label = { it.label },
                     onSelect = onSelectTheme
                 )
-            }
-
-            // LIVE SCORES
-            SettingsSectionHeader("LIVE SCORES")
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 10.dp)
-            ) {
-                Text(
-                    text = "Auto-refresh interval",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                SegmentedSelector(
+                SettingsCardDivider()
+                SettingsSegmentRow(
+                    title = "Auto-refresh scores",
+                    subtitle = "Live game update frequency",
                     items = RefreshInterval.entries,
                     selected = settings.refreshInterval,
                     label = { it.label },
                     onSelect = onSelectRefreshInterval
                 )
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 10.dp)
-            ) {
-                Text(
-                    text = "Default start tab",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                SegmentedSelector(
+                SettingsCardDivider()
+                SettingsSegmentRow(
+                    title = "Default start tab",
+                    subtitle = "Screen shown when HoopLive opens",
                     items = StartTabOption.entries,
                     selected = settings.defaultStartTab,
                     label = { it.label },
@@ -169,196 +162,189 @@ fun SettingsScreen(
                 )
             }
 
-            // UPDATES
+            // UPDATES GROUP
             SettingsSectionHeader("UPDATES")
-            UpdateSection(
-                updateState = updateState,
-                promptedUpdateVersion = promptedUpdateVersion,
-                onCheckForUpdates = onCheckForUpdates,
-                onDownloadUpdate = onDownloadUpdate,
-                onMarkUpdatePromptShown = onMarkUpdatePromptShown,
-                onInstallApk = { file ->
-                    onInstallApk(file)
-                }
-            )
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            SettingsCardGroup {
+                UpdateSection(
+                    updateState = updateState,
+                    promptedUpdateVersion = promptedUpdateVersion,
+                    onCheckForUpdates = onCheckForUpdates,
+                    onDownloadUpdate = onDownloadUpdate,
+                    onMarkUpdatePromptShown = onMarkUpdatePromptShown,
+                    onInstallApk = onInstallApk
+                )
+                SettingsCardDivider()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 12.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Update reminders",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Text(
-                            text = "Notify when a new app version is available",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = settings.notifyOnUpdate,
-                        onCheckedChange = { enabled ->
-                            if (!enabled) {
-                                notificationPermissionHint = false
-                                onToggleNotifyOnUpdate(false)
-                            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                val granted = ContextCompat.checkSelfPermission(
-                                    context,
-                                    Manifest.permission.POST_NOTIFICATIONS
-                                ) == PackageManager.PERMISSION_GRANTED
-                                if (granted) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 12.dp)
+                        ) {
+                            Text(
+                                text = "Update reminders",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Text(
+                                text = "Notify when a new version is ready",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = settings.notifyOnUpdate,
+                            onCheckedChange = { enabled ->
+                                if (!enabled) {
+                                    notificationPermissionHint = false
+                                    onToggleNotifyOnUpdate(false)
+                                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    val granted = ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.POST_NOTIFICATIONS
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                    if (granted) {
+                                        notificationPermissionHint = false
+                                        onToggleNotifyOnUpdate(true)
+                                    } else {
+                                        notificationPermissionLauncher.launch(
+                                            Manifest.permission.POST_NOTIFICATIONS
+                                        )
+                                    }
+                                } else {
                                     notificationPermissionHint = false
                                     onToggleNotifyOnUpdate(true)
-                                } else {
-                                    notificationPermissionLauncher.launch(
-                                        Manifest.permission.POST_NOTIFICATIONS
-                                    )
                                 }
-                            } else {
-                                notificationPermissionHint = false
-                                onToggleNotifyOnUpdate(true)
-                            }
-                        },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                            checkedTrackColor = MaterialTheme.colorScheme.primary
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary
+                            )
                         )
-                    )
+                    }
+                    if (notificationPermissionHint) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Enable notification permission in Android settings for update reminders.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                 }
-                if (notificationPermissionHint) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "Enable notification permission in Android settings for update reminders.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { showChangelogDialog = true }
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Changelog & Releases",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = "View newly added features and changes",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Text(
-                    text = "View",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary
+                SettingsCardDivider()
+                SettingsNavRow(
+                    title = "Changelog & Releases",
+                    subtitle = "See what's new across updates",
+                    trailingValue = "v${BuildConfig.VERSION_NAME}",
+                    onClick = { showChangelogDialog = true }
                 )
             }
 
-            // ABOUT
+            // ABOUT GROUP
             SettingsSectionHeader("ABOUT")
-            AboutRow(label = "Version", value = BuildConfig.VERSION_NAME)
+            SettingsCardGroup {
+                AboutRow(label = "Version", value = "v${BuildConfig.VERSION_NAME}")
+                SettingsCardDivider()
 
-            // Expandable Data Source (collapsed by default)
-            val chevronRotation by animateFloatAsState(
-                targetValue = if (isDataSourceExpanded) 180f else 0f,
-                animationSpec = tween(
-                    durationMillis = BasketbolMotion.DURATION_MICRO,
-                    easing = BasketbolMotion.StandardEmphasized
-                ),
-                label = "data_source_chevron"
-            )
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { isDataSourceExpanded = !isDataSourceExpanded }
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Data source",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Icon(
-                        imageVector = Icons.Outlined.KeyboardArrowDown,
-                        contentDescription = if (isDataSourceExpanded) "Collapse" else "Expand",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .size(20.dp)
-                            .rotate(chevronRotation)
-                    )
-                }
-                AnimatedVisibility(
-                    visible = isDataSourceExpanded,
-                    enter = BasketbolMotion.expandEnter(),
-                    exit = BasketbolMotion.collapseExit()
-                ) {
-                    Column(
+                val chevronRotation by animateFloatAsState(
+                    targetValue = if (isDataSourceExpanded) 180f else 0f,
+                    animationSpec = tween(
+                        durationMillis = BasketbolMotion.DURATION_MICRO,
+                        easing = BasketbolMotion.StandardEmphasized
+                    ),
+                    label = "data_source_chevron"
+                )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 20.dp, end = 20.dp, bottom = 10.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(MaterialTheme.colorScheme.surface)
-                            .border(
-                                1.dp,
-                                MaterialTheme.colorScheme.outlineVariant,
-                                RoundedCornerShape(16.dp)
-                            )
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                            .clickable { isDataSourceExpanded = !isDataSourceExpanded }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        DataSourceDetailItem(
-                            name = "ESPN",
-                            role = "Live scores, box scores, standings, odds, injuries & team rosters"
-                        )
-                        DataSourceDetailItem(
-                            name = "Basketball-Reference",
-                            role = "Franchise history, championship records & classic team logos"
-                        )
-                        DataSourceDetailItem(
-                            name = "TheSportsDB",
-                            role = "Backup schedule failover"
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Data sources",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Text(
+                                text = "ESPN, Basketball-Reference & TheSportsDB",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Outlined.KeyboardArrowDown,
+                            contentDescription = if (isDataSourceExpanded) "Collapse" else "Expand",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .size(20.dp)
+                                .rotate(chevronRotation)
                         )
                     }
+                    AnimatedVisibility(
+                        visible = isDataSourceExpanded,
+                        enter = BasketbolMotion.expandEnter(),
+                        exit = BasketbolMotion.collapseExit()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.background)
+                                .border(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outlineVariant,
+                                    RoundedCornerShape(14.dp)
+                                )
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            DataSourceDetailItem(
+                                name = "ESPN",
+                                role = "Live scores, box scores, standings, odds, injuries & team rosters"
+                            )
+                            DataSourceDetailItem(
+                                name = "Basketball-Reference",
+                                role = "Franchise history, championship records & classic team logos"
+                            )
+                            DataSourceDetailItem(
+                                name = "TheSportsDB",
+                                role = "Backup schedule failover"
+                            )
+                        }
+                    }
                 }
+                SettingsCardDivider()
+                SettingsNavRow(
+                    title = "App Credits",
+                    subtitle = "Developer & open-source acknowledgments",
+                    onClick = { showCreditsDialog = true }
+                )
+                SettingsCardDivider()
+                SettingsNavRow(
+                    title = "Terms & Legal",
+                    subtitle = "Disclaimer, trademarks & privacy notice",
+                    onClick = { showLegalDialog = true }
+                )
             }
 
-            SettingsActionRow(
-                title = "App Credits",
-                subtitle = "Developer & open-source acknowledgments",
-                actionLabel = "View",
-                onClick = { showCreditsDialog = true }
-            )
-            SettingsActionRow(
-                title = "Terms & Legal",
-                subtitle = "Disclaimer, trademarks & privacy notice",
-                actionLabel = "View",
-                onClick = { showLegalDialog = true }
-            )
-
-            Spacer(modifier = Modifier.height(LocalFloatingNavBarBottomPadding.current + 16.dp))
+            Spacer(modifier = Modifier.height(LocalFloatingNavBarBottomPadding.current + 20.dp))
         }
     }
 
@@ -374,43 +360,187 @@ fun SettingsScreen(
 }
 
 @Composable
+private fun ProfileSummaryCard(
+    userProfile: UserProfile?,
+    onClick: () -> Unit
+) {
+    val cardShape = RoundedCornerShape(18.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .clip(cardShape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.background)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            if (!userProfile?.favoriteTeamLogo.isNullOrEmpty()) {
+                AsyncImage(
+                    model = userProfile?.favoriteTeamLogo,
+                    contentDescription = userProfile?.favoriteTeamName,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(28.dp)
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Outlined.Person,
+                    contentDescription = "Profile",
+                    tint = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        }
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = userProfile?.displayName?.ifBlank { "My Profile" } ?: "Set up Profile",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            val subtitle = when {
+                userProfile == null -> "Pick favorite team, player & game alerts"
+                userProfile.favoriteTeamName.isNotEmpty() -> userProfile.favoriteTeamName
+                else -> "Manage favorite team & game alerts"
+            }
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Icon(
+            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+@Composable
+private fun SettingsCardGroup(
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val cardShape = RoundedCornerShape(18.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(cardShape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape),
+        content = content
+    )
+}
+
+@Composable
+private fun SettingsCardDivider() {
+    HorizontalDivider(
+        thickness = 1.dp,
+        color = MaterialTheme.colorScheme.outlineVariant,
+        modifier = Modifier.padding(horizontal = 16.dp)
+    )
+}
+
+@Composable
+private fun <T> SettingsSegmentRow(
+    title: String,
+    subtitle: String,
+    items: List<T>,
+    selected: T,
+    label: (T) -> String,
+    onSelect: (T) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        SegmentedSelector(
+            items = items,
+            selected = selected,
+            label = label,
+            onSelect = onSelect
+        )
+    }
+}
+
+@Composable
 private fun <T> SegmentedSelector(
     items: List<T>,
     selected: T,
     label: (T) -> String,
     onSelect: (T) -> Unit
 ) {
+    val trackShape = RoundedCornerShape(12.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.small)
-            .background(MaterialTheme.colorScheme.surface)
+            .clip(trackShape)
+            .background(MaterialTheme.colorScheme.background)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, trackShape)
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         items.forEach { item ->
             val isSelected = item == selected
-            Row(
+            val itemShape = RoundedCornerShape(9.dp)
+            val pillBg by animateColorAsState(
+                targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                animationSpec = tween(
+                    durationMillis = BasketbolMotion.DURATION_MICRO,
+                    easing = BasketbolMotion.StandardEmphasized
+                ),
+                label = "settings_segment_bg"
+            )
+            Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(MaterialTheme.shapes.small)
-                    .background(
-                        if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
-                    )
+                    .clip(itemShape)
+                    .background(pillBg)
                     .clickable { onSelect(item) }
                     .padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
+                contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = label(item),
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                     color = if (isSelected) {
                         MaterialTheme.colorScheme.onPrimary
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
-                    }
+                    },
+                    maxLines = 1
                 )
             }
         }
@@ -440,112 +570,101 @@ private fun UpdateSection(
         }
     }
 
+    val subtitle = when (updateState) {
+        is UpdateState.Idle -> "Current v${BuildConfig.VERSION_NAME} • Check GitHub releases"
+        is UpdateState.Checking -> "Checking GitHub releases…"
+        is UpdateState.UpToDate -> "Up to date (v${updateState.currentVersion})"
+        is UpdateState.Available -> "v${updateState.release.versionName} is ready to download"
+        is UpdateState.Downloading -> {
+            val mbDone = updateState.downloadedBytes / (1024f * 1024f)
+            val mbTotal = updateState.totalBytes.coerceAtLeast(1L) / (1024f * 1024f)
+            val mbPerSec = updateState.speedBytesPerSec / (1024f * 1024f)
+            String.format(
+                Locale.US,
+                "Downloading %.1f / %.1f MB (%.1f MB/s)",
+                mbDone,
+                mbTotal,
+                mbPerSec
+            )
+        }
+        is UpdateState.ReadyToInstall -> "v${updateState.versionName} ready to install"
+        is UpdateState.Error -> updateState.message
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = when (updateState) {
-                    is UpdateState.Available -> "New update available"
-                    is UpdateState.ReadyToInstall -> "Update ready to install"
-                    else -> "App update"
-                },
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            val subtitle = when (updateState) {
-                is UpdateState.Idle -> "Current version v${BuildConfig.VERSION_NAME} • Pull latest release from GitHub"
-                is UpdateState.Checking -> "Checking GitHub releases…"
-                is UpdateState.UpToDate -> "Up to date (v${updateState.currentVersion})"
-                is UpdateState.Available -> "v${updateState.release.versionName} is ready to download"
-                is UpdateState.Downloading -> {
-                    val mbDone = updateState.downloadedBytes / (1024f * 1024f)
-                    val mbTotal = updateState.totalBytes.coerceAtLeast(1L) / (1024f * 1024f)
-                    val mbPerSec = updateState.speedBytesPerSec / (1024f * 1024f)
-                    String.format(
-                        Locale.US,
-                        "Downloading %.1f / %.1f MB (%.1f MB/s)",
-                        mbDone,
-                        mbTotal,
-                        mbPerSec
-                    )
-                }
-                is UpdateState.ReadyToInstall -> "v${updateState.versionName} downloaded and ready to install"
-                is UpdateState.Error -> updateState.message
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 12.dp)
+            ) {
+                Text(
+                    text = when (updateState) {
+                        is UpdateState.Available -> "New update available"
+                        is UpdateState.ReadyToInstall -> "Update ready"
+                        else -> "App update"
+                    },
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = when (updateState) {
+                        is UpdateState.Error -> MaterialTheme.colorScheme.error
+                        is UpdateState.Available,
+                        is UpdateState.ReadyToInstall -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
             }
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = when (updateState) {
-                    is UpdateState.Error -> MaterialTheme.colorScheme.error
-                    is UpdateState.Available,
-                    is UpdateState.ReadyToInstall -> MaterialTheme.colorScheme.primary
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                }
-            )
-        }
 
-        when (updateState) {
-            is UpdateState.Idle,
-            is UpdateState.UpToDate,
-            is UpdateState.Error -> {
-                Button(
-                    onClick = onCheckForUpdates,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(44.dp),
-                    shape = MaterialTheme.shapes.medium,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        contentColor = MaterialTheme.colorScheme.onSurface
-                    )
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.SystemUpdate,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (updateState is UpdateState.Error) "Retry Update Check" else "Check for Update",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
+            when (updateState) {
+                is UpdateState.Idle,
+                is UpdateState.UpToDate,
+                is UpdateState.Error -> {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.background)
+                            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                            .clickable(onClick = onCheckForUpdates)
+                            .padding(horizontal = 14.dp, vertical = 7.dp)
+                    ) {
+                        Text(
+                            text = if (updateState is UpdateState.Error) "Retry" else "Check",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
                 }
-            }
-            is UpdateState.Checking -> {
-                Button(
-                    onClick = {},
-                    enabled = false,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(44.dp),
-                    shape = MaterialTheme.shapes.medium,
-                    colors = ButtonDefaults.buttonColors(
-                        disabledContainerColor = MaterialTheme.colorScheme.surface,
-                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                ) {
+                is UpdateState.Checking -> {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(20.dp),
                         strokeWidth = 2.dp,
                         color = MaterialTheme.colorScheme.primary
                     )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = "Checking for updates…",
-                        style = MaterialTheme.typography.labelLarge
-                    )
                 }
+                else -> Unit
             }
+        }
+
+        when (updateState) {
             is UpdateState.Available -> {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Button(
@@ -555,8 +674,9 @@ private fun UpdateSection(
                         },
                         modifier = Modifier
                             .weight(1f)
-                            .height(44.dp),
-                        shape = MaterialTheme.shapes.medium,
+                            .height(42.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary
@@ -565,7 +685,7 @@ private fun UpdateSection(
                         Icon(
                             imageVector = Icons.Outlined.SystemUpdate,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(17.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
@@ -576,7 +696,7 @@ private fun UpdateSection(
                     }
                     TextButton(onClick = { showReleaseNotesDialog = true }) {
                         Text(
-                            text = "What's new",
+                            text = "Notes",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -587,10 +707,12 @@ private fun UpdateSection(
                     AlertDialog(
                         onDismissRequest = { showReleaseNotesDialog = false },
                         containerColor = MaterialTheme.colorScheme.background,
+                        shape = RoundedCornerShape(22.dp),
                         title = {
                             Text(
                                 text = "Update v${updateState.release.versionName}",
                                 style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onBackground
                             )
                         },
@@ -636,9 +758,11 @@ private fun UpdateSection(
                 }
                 LinearProgressIndicator(
                     progress = { progress },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(CircleShape),
                     color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surface
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant
                 )
             }
             is UpdateState.ReadyToInstall -> {
@@ -649,8 +773,8 @@ private fun UpdateSection(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(44.dp),
-                    shape = MaterialTheme.shapes.medium,
+                        .height(42.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary
@@ -670,6 +794,7 @@ private fun UpdateSection(
                     )
                 }
             }
+            else -> Unit
         }
     }
 }
@@ -679,13 +804,14 @@ private fun AboutRow(label: String, value: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onBackground
         )
         Text(
@@ -697,10 +823,93 @@ private fun AboutRow(label: String, value: String) {
 }
 
 @Composable
+private fun SettingsSectionHeader(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        letterSpacing = 0.6.sp,
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 7.dp)
+    )
+}
+
+@Composable
+private fun DataSourceDetailItem(name: String, role: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = name,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+        Text(
+            text = role,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun SettingsNavRow(
+    title: String,
+    subtitle: String,
+    trailingValue: String? = null,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 13.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 10.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (!trailingValue.isNullOrEmpty()) {
+                Text(
+                    text = trailingValue,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
+@Composable
 private fun ChangelogDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.background,
+        shape = RoundedCornerShape(22.dp),
         title = {
             Text(
                 text = "Changelog & Releases",
@@ -804,74 +1013,11 @@ private fun ChangelogDialog(onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun SettingsSectionHeader(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Medium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 6.dp)
-    )
-}
-
-@Composable
-private fun DataSourceDetailItem(name: String, role: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            text = name,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-        Text(
-            text = role,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-@Composable
-private fun SettingsActionRow(
-    title: String,
-    subtitle: String,
-    actionLabel: String,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Text(
-            text = actionLabel,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary
-        )
-    }
-}
-
-@Composable
 private fun AppCreditsDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.background,
+        shape = RoundedCornerShape(22.dp),
         title = {
             Text(
                 text = "App Credits",
@@ -942,6 +1088,7 @@ private fun LegalTermsDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.background,
+        shape = RoundedCornerShape(22.dp),
         title = {
             Text(
                 text = "Terms & Legal",

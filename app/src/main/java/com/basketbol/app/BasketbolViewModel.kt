@@ -37,6 +37,18 @@ data class ReleaseChangelog(
 
 val APP_CHANGELOGS = listOf(
     ReleaseChangelog(
+        version = "3.6",
+        date = "Dec 2026",
+        added = listOf(
+            "Conference filter bar (All, East, West) and a pinned Favorite Team card at the top of Teams",
+            "Quick Profile card at the top of Settings for one-tap access to your profile and team alerts"
+        ),
+        changed = listOf(
+            "Redesigned Teams with a sleek search bar and a clean 2-column team logo grid",
+            "Grouped Settings into clean Preferences, Updates, and About cards with animated pill selectors and a compact update check button"
+        )
+    ),
+    ReleaseChangelog(
         version = "3.2",
         date = "Dec 2026",
         added = listOf(

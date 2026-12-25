@@ -322,6 +322,7 @@ class MainActivity : ComponentActivity() {
                                                     teams = uiState.teams,
                                                     isLoading = uiState.isTeamsLoading,
                                                     errorMessage = uiState.teamsErrorMessage,
+                                                    favoriteTeamId = favoriteTeamId,
                                                     onRefresh = { viewModel.fetchTeams() },
                                                     onTeamClick = { selectedTeam -> viewModel.openTeam(selectedTeam) }
                                                 )
@@ -329,6 +330,8 @@ class MainActivity : ComponentActivity() {
                                                     settings = uiState.settings,
                                                     updateState = uiState.updateState,
                                                     promptedUpdateVersion = uiState.promptedUpdateVersion,
+                                                    userProfile = uiState.userProfile,
+                                                    onOpenProfile = { viewModel.openProfile() },
                                                     onSelectTheme = { viewModel.updateTheme(it) },
                                                     onSelectRefreshInterval = { viewModel.updateRefreshInterval(it) },
                                                     onSelectDefaultStartTab = { viewModel.updateDefaultStartTab(it) },
