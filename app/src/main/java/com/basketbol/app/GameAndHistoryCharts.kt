@@ -74,7 +74,7 @@ fun GameScoreFlowChartCard(
                 letterSpacing = 0.5.sp
             )
             Text(
-                text = "${summary.leadChanges} LC • ${summary.ties} Ties",
+                text = "${summary.leadChanges} LC × ${summary.ties} Ties",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary
@@ -347,7 +347,7 @@ fun FranchiseWinTrendChartCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "$midYr  •  .500 dashed line",
+                text = "$midYr  ×  .500 dashed line",
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

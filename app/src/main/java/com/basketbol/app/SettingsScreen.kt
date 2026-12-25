@@ -577,7 +577,7 @@ private fun UpdateSection(
     }
 
     val subtitle = when (updateState) {
-        is UpdateState.Idle -> "Current v${BuildConfig.VERSION_NAME} • Check GitHub releases"
+        is UpdateState.Idle -> "Current v${BuildConfig.VERSION_NAME} × Check GitHub releases"
         is UpdateState.Checking -> "Checking GitHub releases…"
         is UpdateState.UpToDate -> "Up to date (v${updateState.currentVersion})"
         is UpdateState.Available -> "v${updateState.release.versionName} is ready to download"
@@ -992,7 +992,7 @@ private fun ChangelogDialog(onDismiss: () -> Unit) {
                                 )
                                 release.changed.forEach { item ->
                                     Text(
-                                        text = "• $item",
+                                        text = "× $item",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

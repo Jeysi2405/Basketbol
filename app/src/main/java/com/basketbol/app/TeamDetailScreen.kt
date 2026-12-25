@@ -465,7 +465,7 @@ fun TeamDetailScreen(
 
                                     item(key = "history_seasons_count") {
                                         Text(
-                                            text = "${filteredHistoricalSeasons.size} SEASONS • TAP ANY SEASON FOR FULL STATS",
+                                            text = "${filteredHistoricalSeasons.size} SEASONS × TAP ANY SEASON FOR FULL STATS",
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -765,7 +765,7 @@ private fun TeamHeroCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 val standingOrFounded = liveExtras.standingSummary.ifBlank {
-                    "${team.abbreviation} • Est. ${achievement.foundedYear}"
+                    "${team.abbreviation} × Est. ${achievement.foundedYear}"
                 }
                 Text(
                     text = standingOrFounded,
@@ -780,7 +780,7 @@ private fun TeamHeroCard(
                     "Est. ${achievement.foundedYear}"
                 )
                 Text(
-                    text = metaParts.joinToString(" • "),
+                    text = metaParts.joinToString(" × "),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -1452,7 +1452,7 @@ private fun HistoricalSeasonRowCard(
         )
         if (statChips.isNotEmpty()) {
             Text(
-                text = statChips.joinToString(" • "),
+                text = statChips.joinToString(" × "),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -1653,7 +1653,7 @@ private fun FranchiseAwardsCard(awards: List<FranchiseAward>) {
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "${aw.award} • ${aw.years}",
+                        text = "${aw.award} × ${aw.years}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1781,7 +1781,7 @@ private fun FranchiseLineageCard(eras: List<FranchiseEra>) {
                 }
                 Text(
                     text = "Record: ${formatCommaNumber(era.wins.toString())}-${formatCommaNumber(era.losses.toString())}" +
-                        if (era.arenas.isNotEmpty()) " • ${era.arenas.joinToString(", ")}" else "",
+                        if (era.arenas.isNotEmpty()) " × ${era.arenas.joinToString(", ")}" else "",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1874,7 +1874,7 @@ private fun FranchiseRetiredNumbersCard(
                         val meta = listOfNotNull(
                             item.position.takeIf { it.isNotBlank() },
                             item.years.takeIf { it.isNotBlank() }
-                        ).joinToString(" • ")
+                        ).joinToString(" × ")
                         if (meta.isNotEmpty()) {
                             Text(
                                 text = meta,
@@ -2011,7 +2011,7 @@ private fun RosterPlayerRow(
                 player.displayHeight.takeIf { it.isNotBlank() },
                 player.age?.let { "Age $it" },
                 expLabel
-            ).joinToString(" • ")
+            ).joinToString(" × ")
             if (meta.isNotEmpty()) {
                 Text(
                     text = meta,
@@ -2116,7 +2116,7 @@ private fun TeamScheduleCard(
                     val meta = when {
                         isLive -> event.status?.type?.shortDetail?.ifBlank { "Live" } ?: "Live"
                         isFinal -> dateLabel
-                        else -> listOf(dateLabel, timeLabel).filter { it.isNotBlank() }.joinToString(" • ")
+                        else -> listOf(dateLabel, timeLabel).filter { it.isNotBlank() }.joinToString(" × ")
                     }
                     if (meta.isNotEmpty()) {
                         Text(
@@ -2439,7 +2439,7 @@ private fun JerseyPreviewDialog(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "${jersey.edition} • ${jersey.years}",
+                        text = "${jersey.edition} × ${jersey.years}",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary

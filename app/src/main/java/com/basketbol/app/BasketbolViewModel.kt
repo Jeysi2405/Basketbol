@@ -38,6 +38,14 @@ data class ReleaseChangelog(
 
 val APP_CHANGELOGS = listOf(
     ReleaseChangelog(
+        version = "6.0.4",
+        date = "Dec 2026",
+        added = emptyList(),
+        changed = listOf(
+            "Replaced dot separators (•) with cross separators (×) across all screens and shared cards"
+        )
+    ),
+    ReleaseChangelog(
         version = "6.0",
         date = "Dec 2026",
         added = listOf(

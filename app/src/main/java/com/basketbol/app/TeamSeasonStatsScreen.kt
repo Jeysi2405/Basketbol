@@ -160,7 +160,7 @@ fun TeamSeasonStatsScreen(
                         ) {
                             Text(
                                 text = if (selectedSeason == CURRENT_NBA_SEASON_YEAR) {
-                                    "${formatNbaSeasonLabel(selectedSeason)} • Current"
+                                    "${formatNbaSeasonLabel(selectedSeason)} × Current"
                                 } else {
                                     "${formatNbaSeasonLabel(selectedSeason)} Season"
                                 },
@@ -208,7 +208,7 @@ fun TeamSeasonStatsScreen(
                         val arenaInfo = listOfNotNull(
                             historicalSeason?.arena?.takeIf { it.isNotBlank() },
                             historicalSeason?.avgAttendance?.let { "${formatCommaNumber(it.toString())} avg att." }
-                        ).joinToString(" • ")
+                        ).joinToString(" × ")
                         if (arenaInfo.isNotEmpty()) {
                             Text(
                                 text = arenaInfo,

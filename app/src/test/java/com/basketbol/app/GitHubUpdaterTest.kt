@@ -57,7 +57,7 @@ class GitHubUpdaterTest {
             </ul></div>
         """.trimIndent()
         assertEquals(
-            "• Fixed GitHub 403 & rate limit\n• Live -> Upcoming",
+            "× Fixed GitHub 403 & rate limit\n× Live -> Upcoming",
             extractReleaseNotesFromHtml(html)
         )
         assertEquals("", extractReleaseNotesFromHtml("<div>no notes</div>"))

@@ -95,7 +95,7 @@ internal fun extractReleaseNotesFromHtml(html: String): String {
     val bodyRegex = Regex("""<div[^>]*class="[^"]*markdown-body[^"]*"[^>]*>([\s\S]*?)</div>""")
     val raw = bodyRegex.find(html)?.groupValues?.getOrNull(1) ?: return ""
     return raw
-        .replace(Regex("""(?i)<li[^>]*>"""), "• ")
+        .replace(Regex("""(?i)<li[^>]*>"""), "× ")
         .replace(Regex("""(?i)</li>|</p>|<br\s*/?>"""), "\n")
         .replace(Regex("""<[^>]+>"""), "")
         .replace("&amp;", "&")

@@ -570,7 +570,7 @@ class MainActivity : ComponentActivity() {
                                             )
                                             whatsNew.changed.forEach { item ->
                                                 Text(
-                                                    text = "• $item",
+                                                    text = "× $item",
                                                     style = MaterialTheme.typography.bodyMedium,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )

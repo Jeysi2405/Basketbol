@@ -374,7 +374,7 @@ fun ExploreScreen(
                                         if (activeCategory != null) {
                                             item(key = "leader_cat_title") {
                                                 ExploreSectionLabel(
-                                                    "${activeCategory.displayName.uppercase(Locale.US)} • TOP ${activeCategory.leaders.size}"
+                                                    "${activeCategory.displayName.uppercase(Locale.US)} × TOP ${activeCategory.leaders.size}"
                                                 )
                                             }
                                             item(key = "leader_list_${activeCategory.name}") {
@@ -985,7 +985,7 @@ private fun SearchPlayerRow(
                 player.teamName.ifBlank { player.teamAbbr }.takeIf { it.isNotBlank() },
                 player.position.takeIf { it.isNotBlank() },
                 player.jersey.takeIf { it.isNotBlank() }?.let { "#$it" }
-            ).joinToString(" • ")
+            ).joinToString(" × ")
             if (meta.isNotEmpty()) {
                 Text(
                     text = meta,
@@ -1077,7 +1077,7 @@ private fun LeaderRowItem(
                 entry.team?.abbreviation?.takeIf { it.isNotBlank() },
                 ath?.position?.abbreviation?.takeIf { it.isNotBlank() },
                 ath?.jersey?.takeIf { it.isNotBlank() }?.let { "#$it" }
-            ).joinToString(" • ")
+            ).joinToString(" × ")
             if (sub.isNotEmpty()) {
                 Text(
                     text = sub,
@@ -1103,7 +1103,7 @@ private fun NewsArticleCard(
 ) {
     val cardShape = RoundedCornerShape(18.dp)
     val dateFmt = remember(timeZone.id) {
-        SimpleDateFormat("MMM d • h:mm a", Locale.US).apply { this.timeZone = timeZone }
+        SimpleDateFormat("MMM d × h:mm a", Locale.US).apply { this.timeZone = timeZone }
     }
     val publishedLabel = remember(article.published, dateFmt) {
         parseEspnIsoDateMillis(article.published)?.let { dateFmt.format(Date(it)) }.orEmpty()
@@ -1261,7 +1261,7 @@ private fun TeamInjuryReportCard(
                                 inj.details?.detail?.takeIf { it.isNotBlank() }
                             ).joinToString(" ").takeIf { it.isNotBlank() },
                             inj.details?.returnDate?.takeIf { it.isNotBlank() }?.let { "Est. $it" }
-                        ).joinToString(" • ")
+                        ).joinToString(" × ")
                         if (detailParts.isNotEmpty()) {
                             Text(
                                 text = detailParts,
@@ -1414,7 +1414,7 @@ private fun ComparePlayerSlotBox(
                 listOfNotNull(
                     player.teamAbbr.takeIf { it.isNotBlank() },
                     player.positionAbbr.takeIf { it.isNotBlank() }
-                ).joinToString(" • ").ifBlank { "Tap to change" }
+                ).joinToString(" × ").ifBlank { "Tap to change" }
             } else {
                 "Tap to search"
             },
@@ -1775,9 +1775,9 @@ private fun CompareHeadToHeadCard(
                     )
                     Text(
                         text = if (isPre) {
-                            listOf(dateText, formatScheduleTime(ev.date, timeZone)).filter { it.isNotBlank() }.joinToString(" • ")
+                            listOf(dateText, formatScheduleTime(ev.date, timeZone)).filter { it.isNotBlank() }.joinToString(" × ")
                         } else {
-                            listOf(dateText, ev.status?.type?.shortDetail.orEmpty()).filter { it.isNotBlank() }.joinToString(" • ")
+                            listOf(dateText, ev.status?.type?.shortDetail.orEmpty()).filter { it.isNotBlank() }.joinToString(" × ")
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant

@@ -120,8 +120,8 @@ object ShareCardExporter {
         }
         var nextY = 435f
         if (quarterScores.isAvailable) {
-            val awayLine = "$awayAbbr: " + quarterScores.awayPeriods.joinToString("  •  ")
-            val homeLine = "$homeAbbr: " + quarterScores.homePeriods.joinToString("  •  ")
+            val awayLine = "$awayAbbr: " + quarterScores.awayPeriods.joinToString("  ×  ")
+            val homeLine = "$homeAbbr: " + quarterScores.homePeriods.joinToString("  ×  ")
             canvas.drawText(awayLine, width / 2f, nextY, subPaint)
             canvas.drawText(homeLine, width / 2f, nextY + 42f, subPaint)
             nextY += 105f
@@ -148,13 +148,13 @@ object ShareCardExporter {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
-        canvas.drawText("HOOPLIVE • NBA LIVE SCORES & STATS", width / 2f, height - 84f, brandPaint)
+        canvas.drawText("HOOPLIVE × NBA LIVE SCORES & STATS", width / 2f, height - 84f, brandPaint)
 
         shareBitmap(
             context = context,
             bitmap = bitmap,
             fileName = "hooplive_game_${awayAbbr}_${homeAbbr}.png",
-            shareText = "$awayAbbr $awayScore - $homeScore $homeAbbr ($pillText) • Shared via HoopLive"
+            shareText = "$awayAbbr $awayScore - $homeScore $homeAbbr ($pillText) × Shared via HoopLive"
         )
     }
 
@@ -219,7 +219,7 @@ object ShareCardExporter {
             details.teamName.ifBlank { details.teamAbbr }.takeIf { it.isNotBlank() },
             details.jersey.takeIf { it.isNotBlank() }?.let { "#$it" },
             details.positionDisplay.ifBlank { details.positionAbbr }.takeIf { it.isNotBlank() }
-        ).joinToString("  •  ")
+        ).joinToString("  ×  ")
         canvas.drawText(meta, width / 2f, 212f, metaPaint)
 
         val seasonHdr = details.seasonLabel.ifBlank { "2026–27 NBA Season Stats" }
@@ -274,7 +274,7 @@ object ShareCardExporter {
         }
 
         // Career milestones line
-        val milestoneText = details.careerMilestones.take(4).joinToString("  •  ") { "${it.first}: ${it.second}" }
+        val milestoneText = details.careerMilestones.take(4).joinToString("  ×  ") { "${it.first}: ${it.second}" }
         if (milestoneText.isNotBlank()) {
             canvas.drawText(milestoneText, width / 2f, 555f, subPaint)
         }
@@ -285,14 +285,14 @@ object ShareCardExporter {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
-        canvas.drawText("HOOPLIVE • NBA PLAYER STATS & PROFILES", width / 2f, height - 84f, brandPaint)
+        canvas.drawText("HOOPLIVE × NBA PLAYER STATS & PROFILES", width / 2f, height - 84f, brandPaint)
 
-        val summaryStats = tiles.joinToString(" • ") { "${it.value} ${it.label}" }
+        val summaryStats = tiles.joinToString(" × ") { "${it.value} ${it.label}" }
         shareBitmap(
             context = context,
             bitmap = bitmap,
             fileName = "hooplive_player_${details.id.ifBlank { "card" }}.png",
-            shareText = "${details.displayName} ($summaryStats) • Shared via HoopLive"
+            shareText = "${details.displayName} ($summaryStats) × Shared via HoopLive"
         )
     }
 

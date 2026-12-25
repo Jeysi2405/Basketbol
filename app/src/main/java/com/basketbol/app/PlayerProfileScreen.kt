@@ -446,7 +446,7 @@ private fun PlayerHeroCard(
                     details.weight.takeIf { it.isNotBlank() },
                     details.age?.let { "Age $it" },
                     details.experience.takeIf { it.isNotBlank() }
-                ).joinToString(" • ")
+                ).joinToString(" × ")
                 if (quickBio.isNotEmpty()) {
                     Text(
                         text = quickBio,
@@ -584,7 +584,7 @@ private fun PlayerInjuryBanner(
         )
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = "INJURY REPORT • ${status.uppercase(Locale.US)}",
+                text = "INJURY REPORT × ${status.uppercase(Locale.US)}",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = bannerColor
@@ -693,7 +693,7 @@ private fun PlayerShootingSplitsCard(
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "${row.seasonValue}%  •  Career ${row.careerValue}%",
+                        text = "${row.seasonValue}%  ×  Career ${row.careerValue}%",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1090,7 +1090,7 @@ private fun PlayerRecentGamesCard(
                             color = MaterialTheme.colorScheme.onBackground,
                             maxLines = 1
                         )
-                        val sub = listOf(dateText, log.score).filter { it.isNotBlank() }.joinToString(" • ")
+                        val sub = listOf(dateText, log.score).filter { it.isNotBlank() }.joinToString(" × ")
                         if (sub.isNotEmpty()) {
                             Text(
                                 text = sub,
@@ -1123,7 +1123,7 @@ private fun PlayerRecentGamesCard(
                 }
 
                 Text(
-                    text = "FG ${log.fg} (${log.fgPct}%) • 3PT ${log.threePt} • FT ${log.ft} • ${log.stl} STL • ${log.blk} BLK • ${log.tov} TO",
+                    text = "FG ${log.fg} (${log.fgPct}%) × 3PT ${log.threePt} × FT ${log.ft} × ${log.stl} STL × ${log.blk} BLK × ${log.tov} TO",
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

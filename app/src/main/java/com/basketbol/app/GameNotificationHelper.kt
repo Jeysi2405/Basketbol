@@ -127,7 +127,7 @@ object GameNotificationHelper {
                 GameAlertPayload(
                     dedupeKey = "${event.id}_post",
                     title = "FINAL: $awayAbbr ${away?.score ?: "0"} - ${home?.score ?: "0"} $homeAbbr",
-                    body = "$subject game finished • Tap for box score & play-by-play"
+                    body = "$subject game finished × Tap for box score & play-by-play"
                 )
             )
         }

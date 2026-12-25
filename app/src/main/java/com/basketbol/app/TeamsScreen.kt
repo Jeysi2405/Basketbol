@@ -466,7 +466,7 @@ private fun FavoriteTeamCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "Roster • Jerseys • Logo History",
+                    text = "Roster × Jerseys × Logo History",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

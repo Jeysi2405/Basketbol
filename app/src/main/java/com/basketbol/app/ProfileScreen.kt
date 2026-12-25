@@ -278,7 +278,7 @@ private fun CreateProfileForm(
                         }
                     )
                     Text(
-                        text = if (selectedTeam != null) "Tap to change" else "Optional • Pins games to top",
+                        text = if (selectedTeam != null) "Tap to change" else "Optional × Pins games to top",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -328,7 +328,7 @@ private fun CreateProfileForm(
                         }
                     )
                     Text(
-                        text = if (selectedPlayer != null) "Tap to change" else "Optional • Follow game alerts",
+                        text = if (selectedPlayer != null) "Tap to change" else "Optional × Follow game alerts",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -615,7 +615,7 @@ private fun ActiveProfileContent(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = if (idx == 0) "Primary • Pinned on Games & Widget" else "Followed • Pinned & Alerts",
+                            text = if (idx == 0) "Primary × Pinned on Games & Widget" else "Followed × Pinned & Alerts",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -688,7 +688,7 @@ private fun ActiveProfileContent(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = favPlayer.teamAbbr.takeIf { it.isNotBlank() }?.let { "$it • Tap for stats" }
+                            text = favPlayer.teamAbbr.takeIf { it.isNotBlank() }?.let { "$it × Tap for stats" }
                                 ?: "Tap for player stats",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant

@@ -188,7 +188,7 @@ fun PlayerInfoScreen(
             if (pts.isNotBlank()) add("$pts PTS")
             if (reb.isNotBlank()) add("$reb REB")
             if (ast.isNotBlank()) add("$ast AST")
-        }.joinToString(" • ")
+        }.joinToString(" × ")
         return "$abbr Leader: ${best.athlete.displayName} ($statLine)"
     }
 
@@ -934,7 +934,7 @@ private fun PlayerStatRow(
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "#$jersey $pos • ${if (athleteStat.starter) "Starter" else "Bench"}",
+                            text = "#$jersey $pos × ${if (athleteStat.starter) "Starter" else "Bench"}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1784,7 +1784,7 @@ private fun UpcomingGamePreviewContent(
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "$abbr • ${athlete.displayName}",
+                                    text = "$abbr × ${athlete.displayName}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onBackground,
@@ -2042,7 +2042,7 @@ private fun RosterGroupCard(
                         text = listOfNotNull(
                             "#$jersey $pos",
                             player.displayHeight.takeIf { it.isNotBlank() }
-                        ).joinToString(" • "),
+                        ).joinToString(" × "),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

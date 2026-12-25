@@ -306,7 +306,7 @@ fun ScoreboardScreen(
                         if (dayEvents.isNotEmpty()) {
                             val countText = if (dayEvents.size == 1) "1 game" else "${dayEvents.size} games"
                             Text(
-                                text = "• $countText",
+                                text = "× $countText",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
