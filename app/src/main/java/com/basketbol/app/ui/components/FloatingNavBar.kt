@@ -64,6 +64,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.basketbol.app.ui.theme.BasketbolRadii
+import com.basketbol.app.ui.theme.BasketbolSpacing
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -123,35 +125,36 @@ fun <T> FloatingPillNavBar(
         }
     }
 
-    val pillShape = RoundedCornerShape(50)
-    val containerColor = if (isDark) Color(0xFF0A0A0B) else Color(0xFFFFFFFF)
-    val borderColor = if (isDark) Color(0xFF28292E) else Color(0xFFDCDCE0)
-    val activePillColor = if (isDark) Color.White else Color(0xFF111111)
-    val activeContentColor = if (isDark) Color(0xFF0A0A0B) else Color.White
-    val inactiveContentColor = if (isDark) Color(0xFF8E929B) else Color(0xFF6E6E73)
+    val barShape = BasketbolRadii.largeShape
+    val activeIndicatorShape = BasketbolRadii.mediumShape
+    val containerColor = MaterialTheme.colorScheme.surface
+    val borderColor = MaterialTheme.colorScheme.outline
+    val activePillColor = MaterialTheme.colorScheme.primary
+    val activeContentColor = MaterialTheme.colorScheme.onPrimary
+    val inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = BasketbolSpacing.lg, vertical = BasketbolSpacing.md),
         contentAlignment = Alignment.Center
     ) {
         Box(
             modifier = Modifier
                 .widthIn(max = 420.dp)
                 .fillMaxWidth()
-                .height(66.dp)
+                .height(64.dp)
                 .shadow(
-                    elevation = if (isDark) 16.dp else 12.dp,
-                    shape = pillShape,
-                    ambientColor = Color.Black.copy(alpha = if (isDark) 0.55f else 0.14f),
-                    spotColor = Color.Black.copy(alpha = if (isDark) 0.65f else 0.18f)
+                    elevation = if (isDark) 12.dp else 8.dp,
+                    shape = barShape,
+                    ambientColor = Color.Black.copy(alpha = if (isDark) 0.45f else 0.12f),
+                    spotColor = Color.Black.copy(alpha = if (isDark) 0.55f else 0.16f)
                 )
-                .clip(pillShape)
+                .clip(barShape)
                 .background(containerColor)
-                .border(1.dp, borderColor, pillShape)
-                .padding(5.dp)
+                .border(1.dp, borderColor, barShape)
+                .padding(BasketbolSpacing.xs)
                 .onSizeChanged { trackSize = it }
                 .pointerInput(items.size) {
                     val count = items.size
@@ -240,7 +243,7 @@ fun <T> FloatingPillNavBar(
                         .offset { IntOffset(offsetXPx, 0) }
                         .width(pillWidthDp)
                         .height(pillHeightDp)
-                        .clip(CircleShape)
+                        .clip(activeIndicatorShape)
                         .background(activePillColor)
                 )
             }
@@ -305,18 +308,16 @@ fun <T> FloatingPillNavBar(
                         }
                         Text(
                             text = item.label,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 11.sp,
-                                fontWeight = if (activeFraction > 0.5f) {
-                                    FontWeight.SemiBold
-                                } else {
-                                    FontWeight.Medium
-                                }
-                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (activeFraction > 0.5f) {
+                                FontWeight.SemiBold
+                            } else {
+                                FontWeight.Normal
+                            },
                             color = itemColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 2.dp)
+                            modifier = Modifier.padding(top = BasketbolSpacing.xs / 2)
                         )
                     }
                 }

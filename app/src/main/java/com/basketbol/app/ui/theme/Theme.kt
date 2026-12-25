@@ -1,13 +1,11 @@
 package com.basketbol.app.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.unit.dp
 
 private val BasketbolLightColors = lightColorScheme(
     primary = LightInk,
@@ -44,9 +42,11 @@ private val BasketbolDarkColors = darkColorScheme(
 )
 
 private val BasketbolShapes = Shapes(
-    small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp)
+    extraSmall = BasketbolRadii.smallShape,
+    small = BasketbolRadii.smallShape,
+    medium = BasketbolRadii.mediumShape,
+    large = BasketbolRadii.largeShape,
+    extraLarge = BasketbolRadii.largeShape
 )
 
 @Composable

@@ -38,6 +38,20 @@ data class ReleaseChangelog(
 
 val APP_CHANGELOGS = listOf(
     ReleaseChangelog(
+        version = "6.7",
+        date = "Dec 2026",
+        added = listOf(
+            "Standardized design tokens for spacing, typography, border radii, and high-contrast status colors across the entire app"
+        ),
+        changed = listOf(
+            "Established a cleaner, restrained typography scale with balanced weights instead of bold text everywhere",
+            "Removed oversized headings and tiny sub-11sp text so typography scales cleanly across screen sizes",
+            "Aligned numerical columns with tabular monospace digits in standings, box scores, quarter tables, and career stats",
+            "Replaced overly rounded bubbles and arbitrary padding with crisp, consistent corner radii and spacing",
+            "Improved text contrast and line widths for easier reading in both light and dark modes"
+        )
+    ),
+    ReleaseChangelog(
         version = "6.4",
         date = "Dec 2026",
         added = listOf(

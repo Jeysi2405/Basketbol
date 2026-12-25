@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -66,7 +67,10 @@ import coil.compose.AsyncImage
 import com.basketbol.app.ui.components.BasketbolTopBar
 import com.basketbol.app.ui.components.LocalFloatingNavBarBottomPadding
 import com.basketbol.app.ui.components.PhosphorIcons
+import com.basketbol.app.ui.theme.BasketbolLayout
 import com.basketbol.app.ui.theme.BasketbolMotion
+import com.basketbol.app.ui.theme.BasketbolRadii
+import com.basketbol.app.ui.theme.BasketbolSpacing
 import java.io.File
 import java.util.Locale
 
@@ -310,15 +314,15 @@ fun SettingsScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .padding(start = BasketbolSpacing.lg, end = BasketbolSpacing.lg, bottom = BasketbolSpacing.md)
+                                .clip(BasketbolRadii.mediumShape)
                                 .background(MaterialTheme.colorScheme.background)
                                 .border(
                                     1.dp,
                                     MaterialTheme.colorScheme.outlineVariant,
-                                    RoundedCornerShape(14.dp)
+                                    BasketbolRadii.mediumShape
                                 )
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                                .padding(horizontal = BasketbolSpacing.md, vertical = BasketbolSpacing.md),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             DataSourceDetailItem(
@@ -374,18 +378,18 @@ private fun ProfileSummaryCard(
     userProfile: UserProfile?,
     onClick: () -> Unit
 ) {
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .padding(horizontal = BasketbolSpacing.lg, vertical = BasketbolSpacing.sm)
             .clip(cardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = BasketbolSpacing.lg, vertical = BasketbolSpacing.md),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.md)
     ) {
         if (!userProfile?.favoriteTeamLogo.isNullOrEmpty()) {
             AsyncImage(
@@ -416,7 +420,6 @@ private fun ProfileSummaryCard(
             Text(
                 text = userProfile?.displayName?.ifBlank { "My Profile" } ?: "Set up Profile",
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -448,11 +451,11 @@ private fun ProfileSummaryCard(
 private fun SettingsCardGroup(
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = BasketbolSpacing.lg)
             .clip(cardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape),
@@ -511,19 +514,19 @@ private fun <T> SegmentedSelector(
     label: (T) -> String,
     onSelect: (T) -> Unit
 ) {
-    val trackShape = RoundedCornerShape(12.dp)
+    val trackShape = BasketbolRadii.mediumShape
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(trackShape)
             .background(MaterialTheme.colorScheme.background)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, trackShape)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp)
+            .padding(BasketbolSpacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
     ) {
         items.forEach { item ->
             val isSelected = item == selected
-            val itemShape = RoundedCornerShape(9.dp)
+            val itemShape = BasketbolRadii.smallShape
             val pillBg by animateColorAsState(
                 targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
                 animationSpec = tween(
@@ -538,13 +541,13 @@ private fun <T> SegmentedSelector(
                     .clip(itemShape)
                     .background(pillBg)
                     .clickable { onSelect(item) }
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = BasketbolSpacing.sm),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = label(item),
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (isSelected) {
                         MaterialTheme.colorScheme.onPrimary
                     } else {
@@ -645,11 +648,11 @@ private fun UpdateSection(
                 is UpdateState.Error -> {
                     Box(
                         modifier = Modifier
-                            .clip(CircleShape)
+                            .clip(BasketbolRadii.smallShape)
                             .background(MaterialTheme.colorScheme.background)
-                            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                            .border(1.dp, MaterialTheme.colorScheme.outline, BasketbolRadii.smallShape)
                             .clickable(onClick = onCheckForUpdates)
-                            .padding(horizontal = 14.dp, vertical = 7.dp)
+                            .padding(horizontal = BasketbolSpacing.md, vertical = BasketbolSpacing.sm)
                     ) {
                         Text(
                             text = if (updateState is UpdateState.Error) "Retry" else "Check",
@@ -685,7 +688,7 @@ private fun UpdateSection(
                         modifier = Modifier
                             .weight(1f)
                             .height(42.dp),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = BasketbolRadii.mediumShape,
                         contentPadding = PaddingValues(horizontal = 14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
@@ -717,21 +720,21 @@ private fun UpdateSection(
                     AlertDialog(
                         onDismissRequest = { showReleaseNotesDialog = false },
                         containerColor = MaterialTheme.colorScheme.background,
-                        shape = RoundedCornerShape(22.dp),
+                        shape = BasketbolRadii.largeShape,
                         title = {
                             Text(
                                 text = "Update v${updateState.release.versionName}",
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onBackground
                             )
                         },
                         text = {
                             Column(
                                 modifier = Modifier
+                                    .widthIn(max = BasketbolLayout.maxReadingWidth)
                                     .heightIn(max = 280.dp)
                                     .verticalScroll(rememberScrollState()),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
                             ) {
                                 Text(
                                     text = updateState.release.releaseNotes
@@ -770,7 +773,7 @@ private fun UpdateSection(
                     progress = { progress },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(CircleShape),
+                        .clip(BasketbolRadii.smallShape),
                     color = MaterialTheme.colorScheme.primary,
                     trackColor = MaterialTheme.colorScheme.surfaceVariant
                 )
@@ -784,7 +787,7 @@ private fun UpdateSection(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(42.dp),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = BasketbolRadii.mediumShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary
@@ -837,10 +840,13 @@ private fun SettingsSectionHeader(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        letterSpacing = 0.6.sp,
-        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 7.dp)
+        modifier = Modifier.padding(
+            start = BasketbolSpacing.lg,
+            end = BasketbolSpacing.lg,
+            top = BasketbolSpacing.lg,
+            bottom = BasketbolSpacing.sm
+        )
     )
 }
 
@@ -919,61 +925,59 @@ private fun ChangelogDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.background,
-        shape = RoundedCornerShape(22.dp),
+        shape = BasketbolRadii.largeShape,
         title = {
             Text(
                 text = "Changelog & Releases",
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground
             )
         },
         text = {
             Column(
                 modifier = Modifier
+                    .widthIn(max = BasketbolLayout.maxReadingWidth)
                     .heightIn(max = 420.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.md)
             ) {
                 APP_CHANGELOGS.forEachIndexed { index, release ->
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = "v${release.version}",
                                     style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onBackground
                                 )
                                 if (release.version == BuildConfig.VERSION_NAME) {
                                     Text(
                                         text = "Current",
                                         style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                 }
                             }
                             Text(
                                 text = release.date,
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
 
                         if (release.added.isNotEmpty()) {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)) {
                                 Text(
                                     text = "ADDED",
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 release.added.forEach { item ->
@@ -987,11 +991,10 @@ private fun ChangelogDialog(onDismiss: () -> Unit) {
                         }
 
                         if (release.changed.isNotEmpty()) {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)) {
                                 Text(
                                     text = "CHANGED",
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 release.changed.forEach { item ->
@@ -1027,27 +1030,27 @@ private fun AppCreditsDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.background,
-        shape = RoundedCornerShape(22.dp),
+        shape = BasketbolRadii.largeShape,
         title = {
             Text(
                 text = "App Credits",
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground
             )
         },
         text = {
             Column(
                 modifier = Modifier
+                    .widthIn(max = BasketbolLayout.maxReadingWidth)
                     .heightIn(max = 380.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.md)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = "HoopLive v${BuildConfig.VERSION_NAME}",
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
@@ -1057,11 +1060,10 @@ private fun AppCreditsDialog(onDismiss: () -> Unit) {
                     )
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)) {
                     Text(
                         text = "BUILT WITH",
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
                     )
                     Text(
@@ -1070,15 +1072,14 @@ private fun AppCreditsDialog(onDismiss: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)) {
                     Text(
                         text = "SPORTS DATA & MEDIA",
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = "Public NBA schedules, standings, rosters, and historical team logos sourced from ESPN, Basketball-Reference, and TheSportsDB.",
+                        text = "Public NBA schedules, standings, rosters, jerseys, and franchise history sourced from open-source GitHub Basketball-Reference datasets, Basketball Jersey Database, ESPN, NBA Uniform CDN, and TheSportsDB.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1098,21 +1099,21 @@ private fun LegalTermsDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.background,
-        shape = RoundedCornerShape(22.dp),
+        shape = BasketbolRadii.largeShape,
         title = {
             Text(
                 text = "Terms & Legal",
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground
             )
         },
         text = {
             Column(
                 modifier = Modifier
+                    .widthIn(max = BasketbolLayout.maxReadingWidth)
                     .heightIn(max = 400.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.md)
             ) {
                 LegalSection(
                     heading = "UNOFFICIAL FAN APP DISCLAIMER",
@@ -1142,11 +1143,10 @@ private fun LegalTermsDialog(onDismiss: () -> Unit) {
 
 @Composable
 private fun LegalSection(heading: String, body: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)) {
         Text(
             text = heading,
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary
         )
         Text(

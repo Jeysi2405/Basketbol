@@ -61,7 +61,12 @@ import com.basketbol.app.ui.components.StandingsListSkeleton
 import com.basketbol.app.ui.components.StateMessage
 import com.basketbol.app.ui.components.WestConferenceIcon
 import com.basketbol.app.ui.theme.BasketbolMotion
+import com.basketbol.app.ui.theme.BasketbolNumericStyles
+import com.basketbol.app.ui.theme.BasketbolRadii
+import com.basketbol.app.ui.theme.BasketbolSpacing
 import com.basketbol.app.ui.theme.BasketbolTheme
+import com.basketbol.app.ui.theme.statusPositiveColor
+import com.basketbol.app.ui.theme.statusWarningColor
 import java.util.TimeZone
 
 private enum class StandingsMode(val label: String) {
@@ -76,9 +81,6 @@ private enum class NbaCupViewMode(val label: String) {
     EAST_GROUPS("East"),
     WEST_GROUPS("West")
 }
-
-private val PlayoffTierGreen = Color(0xFF22C55E)
-private val PlayInTierAmber = Color(0xFFF59E0B)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -230,20 +232,20 @@ private fun StandingsSegmentedBar(
     selectedMode: StandingsMode,
     onSelect: (StandingsMode) -> Unit
 ) {
-    val trackShape = RoundedCornerShape(16.dp)
+    val trackShape = BasketbolRadii.mediumShape
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .padding(horizontal = BasketbolSpacing.lg, vertical = BasketbolSpacing.sm)
             .clip(trackShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, trackShape)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+            .padding(BasketbolSpacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
     ) {
         modes.forEach { mode ->
             val isSelected = mode == selectedMode
-            val pillShape = RoundedCornerShape(12.dp)
+            val pillShape = BasketbolRadii.smallShape
             val pillBg by animateColorAsState(
                 targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
                 animationSpec = tween(
@@ -258,9 +260,9 @@ private fun StandingsSegmentedBar(
                     .clip(pillShape)
                     .background(pillBg)
                     .clickable { onSelect(mode) }
-                    .padding(horizontal = 4.dp, vertical = 8.dp),
+                    .padding(horizontal = BasketbolSpacing.xs, vertical = BasketbolSpacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)
+                horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs, Alignment.CenterHorizontally)
             ) {
                 when (mode) {
                     StandingsMode.EAST -> EastConferenceIcon(modifier = Modifier.size(16.dp))
@@ -270,8 +272,8 @@ private fun StandingsSegmentedBar(
                 }
                 Text(
                     text = mode.label,
-                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (isSelected) {
                         MaterialTheme.colorScheme.onPrimary
                     } else {
@@ -301,17 +303,19 @@ private fun ConferenceStandingsContent(
     favoriteTeamId: String,
     onTeamClick: (StandingsEntry) -> Unit
 ) {
-    val mutedDot = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-    val tiers = remember(entries, mutedDot) {
+    val playoffColor = statusPositiveColor()
+    val playInColor = statusWarningColor()
+    val mutedDot = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+    val tiers = remember(entries, playoffColor, playInColor, mutedDot) {
         buildList {
             val playoffs = entries.take(6)
             val playIn = entries.drop(6).take(4)
             val outside = entries.drop(10)
             if (playoffs.isNotEmpty()) {
-                add(StandingsTier("playoffs", "PLAYOFFS · TOP 6", PlayoffTierGreen, 1, playoffs))
+                add(StandingsTier("playoffs", "PLAYOFFS × TOP 6", playoffColor, 1, playoffs))
             }
             if (playIn.isNotEmpty()) {
-                add(StandingsTier("play_in", "PLAY-IN · SEEDS 7–10", PlayInTierAmber, 7, playIn))
+                add(StandingsTier("play_in", "PLAY-IN × SEEDS 7–10", playInColor, 7, playIn))
             }
             if (outside.isNotEmpty()) {
                 add(StandingsTier("outside", "OUTSIDE PLAYOFFS", mutedDot, 11, outside))
@@ -325,13 +329,13 @@ private fun ConferenceStandingsContent(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 2.dp),
+                .padding(horizontal = BasketbolSpacing.lg, vertical = BasketbolSpacing.xs),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
             ) {
                 if (mode == StandingsMode.EAST) {
                     EastConferenceIcon(modifier = Modifier.size(18.dp))
@@ -340,14 +344,13 @@ private fun ConferenceStandingsContent(
                 }
                 Text(
                     text = if (mode == StandingsMode.EAST) "Eastern Conference" else "Western Conference",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
             }
             Text(
                 text = "Tap team for stats",
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -359,10 +362,10 @@ private fun ConferenceStandingsContent(
                 .fillMaxSize()
                 .weight(1f),
             contentPadding = PaddingValues(
-                top = 4.dp,
-                bottom = navBottomPadding + 16.dp
+                top = BasketbolSpacing.xs,
+                bottom = navBottomPadding + BasketbolSpacing.lg
             ),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.md)
         ) {
             items(tiers, key = { it.key }) { tier ->
                 StandingsTierCard(
@@ -380,46 +383,43 @@ private fun PinnedStandingsHeader() {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 30.dp, vertical = 6.dp),
+            .padding(horizontal = BasketbolSpacing.lg + BasketbolSpacing.md, vertical = BasketbolSpacing.xs),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = "#",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
+            style = BasketbolNumericStyles.tableHeader,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(24.dp)
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(22.dp)
         )
+        Spacer(modifier = Modifier.width(BasketbolSpacing.sm))
         Text(
             text = "TEAM",
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f)
         )
         Text(
             text = "W-L",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
+            style = BasketbolNumericStyles.tableHeader,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.End,
-            modifier = Modifier.width(48.dp)
+            modifier = Modifier.width(50.dp)
         )
         Text(
             text = "PCT",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
+            style = BasketbolNumericStyles.tableHeader,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.End,
-            modifier = Modifier.width(44.dp)
+            modifier = Modifier.width(46.dp)
         )
         Text(
             text = "GB",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
+            style = BasketbolNumericStyles.tableHeader,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.End,
-            modifier = Modifier.width(38.dp)
+            modifier = Modifier.width(40.dp)
         )
         Spacer(modifier = Modifier.width(18.dp))
     }
@@ -431,11 +431,11 @@ private fun StandingsTierCard(
     favoriteTeamId: String,
     onTeamClick: (StandingsEntry) -> Unit
 ) {
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = BasketbolSpacing.lg)
             .clip(cardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
@@ -443,9 +443,9 @@ private fun StandingsTierCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 9.dp),
+                .padding(horizontal = BasketbolSpacing.md, vertical = BasketbolSpacing.sm),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
+            horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
         ) {
             Box(
                 modifier = Modifier
@@ -455,9 +455,7 @@ private fun StandingsTierCard(
             Text(
                 text = tier.title,
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                letterSpacing = 0.5.sp
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
@@ -486,7 +484,7 @@ private fun StandingsTierCard(
                 HorizontalDivider(
                     thickness = 1.dp,
                     color = MaterialTheme.colorScheme.outlineVariant,
-                    modifier = Modifier.padding(start = 52.dp, end = 14.dp)
+                    modifier = Modifier.padding(start = 52.dp, end = BasketbolSpacing.md)
                 )
             }
         }
@@ -501,8 +499,8 @@ private fun StandingsTeamRow(
     col1: String,
     col2: String,
     col3: String,
-    col2Width: Dp = 44.dp,
-    col3Width: Dp = 38.dp,
+    col2Width: Dp = 46.dp,
+    col3Width: Dp = 40.dp,
     isFavorite: Boolean,
     onClick: () -> Unit
 ) {
@@ -517,36 +515,37 @@ private fun StandingsTeamRow(
                 }
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 11.dp),
+            .padding(horizontal = BasketbolSpacing.md, vertical = BasketbolSpacing.md),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = "$rank",
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (isTopTier || isFavorite) FontWeight.Bold else FontWeight.Medium,
+            style = if (isTopTier || isFavorite) BasketbolNumericStyles.tableCellEmphasis else BasketbolNumericStyles.tableCell,
             color = if (isTopTier || isFavorite) {
                 MaterialTheme.colorScheme.onBackground
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
             },
-            modifier = Modifier.width(24.dp)
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(22.dp)
         )
+        Spacer(modifier = Modifier.width(BasketbolSpacing.sm))
         AsyncImage(
             model = entry.team.logos.firstOrNull()?.href,
             contentDescription = entry.team.displayName,
             contentScale = ContentScale.Fit,
             modifier = Modifier.size(24.dp)
         )
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(BasketbolSpacing.sm))
         Row(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
+            horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
         ) {
             Text(
                 text = entry.team.displayName.ifEmpty { entry.team.abbreviation },
                 style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (isFavorite) FontWeight.Bold else FontWeight.Medium,
+                fontWeight = if (isFavorite) FontWeight.SemiBold else FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -563,22 +562,21 @@ private fun StandingsTeamRow(
         }
         Text(
             text = col1,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold,
+            style = BasketbolNumericStyles.tableCellEmphasis,
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.End,
-            modifier = Modifier.width(48.dp)
+            modifier = Modifier.width(50.dp)
         )
         Text(
             text = col2,
-            style = MaterialTheme.typography.labelSmall,
+            style = BasketbolNumericStyles.tableCell,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.End,
             modifier = Modifier.width(col2Width)
         )
         Text(
             text = col3,
-            style = MaterialTheme.typography.labelSmall,
+            style = BasketbolNumericStyles.tableCell,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.End,
             modifier = Modifier.width(col3Width)
@@ -590,8 +588,8 @@ private fun StandingsTeamRow(
             Icon(
                 imageVector = PhosphorIcons.CaretRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                modifier = Modifier.size(15.dp)
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                modifier = Modifier.size(14.dp)
             )
         }
     }
@@ -622,12 +620,12 @@ private fun NbaCupStandingsContent(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .padding(horizontal = BasketbolSpacing.lg, vertical = BasketbolSpacing.xs)
+                .clip(BasketbolRadii.mediumShape)
                 .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
-                .padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, BasketbolRadii.mediumShape)
+                .padding(BasketbolSpacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
         ) {
             NbaCupViewMode.entries.forEach { mode ->
                 val isSelected = mode == selectedView
@@ -642,16 +640,16 @@ private fun NbaCupStandingsContent(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(11.dp))
+                        .clip(BasketbolRadii.smallShape)
                         .background(pillBg)
                         .clickable { selectedView = mode }
-                        .padding(vertical = 8.dp),
+                        .padding(vertical = BasketbolSpacing.sm),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = mode.label,
                         style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (isSelected) {
                             MaterialTheme.colorScheme.onPrimary
                         } else {
@@ -732,12 +730,12 @@ private fun NbaCupGroupCard(
         conferenceName.contains("West", ignoreCase = true) -> "WEST"
         else -> conferenceName.uppercase()
     }
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = BasketbolSpacing.lg)
             .clip(cardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
@@ -745,40 +743,35 @@ private fun NbaCupGroupCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 9.dp),
+                .padding(horizontal = BasketbolSpacing.md, vertical = BasketbolSpacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "$confShort · ${group.name.uppercase()}",
+                text = "$confShort × ${group.name.uppercase()}",
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,
-                letterSpacing = 0.5.sp,
                 modifier = Modifier.weight(1f)
             )
             Text(
                 text = "W-L",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
+                style = BasketbolNumericStyles.tableHeader,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.End,
-                modifier = Modifier.width(48.dp)
+                modifier = Modifier.width(50.dp)
             )
             Text(
                 text = "DIFF",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
+                style = BasketbolNumericStyles.tableHeader,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.End,
-                modifier = Modifier.width(40.dp)
+                modifier = Modifier.width(42.dp)
             )
             Text(
                 text = "PCT",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
+                style = BasketbolNumericStyles.tableHeader,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.End,
-                modifier = Modifier.width(44.dp)
+                modifier = Modifier.width(46.dp)
             )
             Spacer(modifier = Modifier.width(18.dp))
         }
@@ -799,8 +792,8 @@ private fun NbaCupGroupCard(
                 col1 = "$wins-$losses",
                 col2 = diff,
                 col3 = pct,
-                col2Width = 40.dp,
-                col3Width = 44.dp,
+                col2Width = 42.dp,
+                col3Width = 46.dp,
                 isFavorite = isFavorite,
                 onClick = { onTeamClick(entry) }
             )
@@ -809,7 +802,7 @@ private fun NbaCupGroupCard(
                 HorizontalDivider(
                     thickness = 1.dp,
                     color = MaterialTheme.colorScheme.outlineVariant,
-                    modifier = Modifier.padding(start = 52.dp, end = 14.dp)
+                    modifier = Modifier.padding(start = 52.dp, end = BasketbolSpacing.md)
                 )
             }
         }

@@ -34,6 +34,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
+import com.basketbol.app.ui.theme.BasketbolRadii
+import com.basketbol.app.ui.theme.BasketbolSpacing
 
 @Composable
 fun rememberSkeletonBrush(): Brush {
@@ -60,7 +62,7 @@ fun rememberSkeletonBrush(): Brush {
 fun SkeletonBox(
     brush: Brush,
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(8.dp)
+    shape: Shape = BasketbolRadii.smallShape
 ) {
     Box(
         modifier = modifier
@@ -75,7 +77,7 @@ fun GamesListSkeleton(
     count: Int = 5
 ) {
     val brush = rememberSkeletonBrush()
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
     val navBottomPadding = LocalFloatingNavBarBottomPadding.current
 
     LazyColumn(
@@ -131,7 +133,7 @@ fun StandingsListSkeleton(
     rowCount: Int = 10
 ) {
     val brush = rememberSkeletonBrush()
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
     val navBottomPadding = LocalFloatingNavBarBottomPadding.current
 
     LazyColumn(
@@ -196,7 +198,7 @@ fun TeamsGridSkeleton(
     rows: Int = 5
 ) {
     val brush = rememberSkeletonBrush()
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
     val navBottomPadding = LocalFloatingNavBarBottomPadding.current
 
     LazyColumn(
@@ -239,7 +241,7 @@ fun RosterListSkeleton(
     count: Int = 7
 ) {
     val brush = rememberSkeletonBrush()
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
 
     Column(
         modifier = modifier
@@ -281,7 +283,7 @@ fun RosterListSkeleton(
 @Composable
 fun GameDetailSkeleton(modifier: Modifier = Modifier) {
     val brush = rememberSkeletonBrush()
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
 
     Column(
         modifier = modifier
@@ -350,12 +352,12 @@ fun GameDetailSkeleton(modifier: Modifier = Modifier) {
 @Composable
 fun SeasonStatsSkeleton(modifier: Modifier = Modifier) {
     val brush = rememberSkeletonBrush()
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = BasketbolSpacing.lg, vertical = BasketbolSpacing.md),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         repeat(3) {
@@ -394,7 +396,7 @@ fun SeasonStatsSkeleton(modifier: Modifier = Modifier) {
 @Composable
 fun PlayerProfileSkeleton(modifier: Modifier = Modifier) {
     val brush = rememberSkeletonBrush()
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
 
     Column(
         modifier = modifier
@@ -431,12 +433,12 @@ fun PlayerProfileSkeleton(modifier: Modifier = Modifier) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 repeat(4) {
-                    SkeletonBox(brush, Modifier.weight(1f).height(52.dp), RoundedCornerShape(12.dp))
+                    SkeletonBox(brush, Modifier.weight(1f).height(52.dp), BasketbolRadii.smallShape)
                 }
             }
         }
 
-        SkeletonBox(brush, Modifier.fillMaxWidth().height(42.dp), RoundedCornerShape(14.dp))
+        SkeletonBox(brush, Modifier.fillMaxWidth().height(40.dp), BasketbolRadii.mediumShape)
 
         repeat(2) {
             Column(

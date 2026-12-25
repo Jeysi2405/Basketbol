@@ -67,6 +67,9 @@ import com.basketbol.app.resolveNbaCupBracket
 import com.basketbol.app.resolvePlayoffBracket
 import com.basketbol.app.sortStandingsEntries
 import com.basketbol.app.ui.theme.BasketbolMotion
+import com.basketbol.app.ui.theme.BasketbolNumericStyles
+import com.basketbol.app.ui.theme.BasketbolRadii
+import com.basketbol.app.ui.theme.BasketbolSpacing
 import com.basketbol.app.ui.theme.BasketbolTheme
 import java.util.TimeZone
 
@@ -192,7 +195,6 @@ private fun ConferenceBracketBlock(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground
             )
         }
@@ -260,15 +262,15 @@ fun PlayoffBracketSection(
             .padding(horizontal = 16.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Sub-navigation pill bar: Finals | West | East
+        // Sub-navigation segmented bar: Finals | West | East
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
+                .clip(BasketbolRadii.mediumShape)
                 .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
-                .padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, BasketbolRadii.mediumShape)
+                .padding(BasketbolSpacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
         ) {
             PlayoffViewMode.entries.forEach { mode ->
                 val isSelected = mode == selectedView
@@ -283,16 +285,16 @@ fun PlayoffBracketSection(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(11.dp))
+                        .clip(BasketbolRadii.smallShape)
                         .background(pillBg)
                         .clickable { selectedView = mode }
-                        .padding(vertical = 8.dp),
+                        .padding(vertical = BasketbolSpacing.sm),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = mode.label,
                         style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (isSelected) {
                             MaterialTheme.colorScheme.onPrimary
                         } else {
@@ -445,14 +447,14 @@ private fun ConferenceJumpCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = BasketbolRadii.largeShape
     Row(
         modifier = modifier
             .clip(shape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 11.dp),
+            .padding(horizontal = BasketbolSpacing.md, vertical = BasketbolSpacing.md),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -508,21 +510,19 @@ private fun ConferencePlayoffTree(
                 Text(
                     text = conferenceTitle,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
             }
             if (isProjected) {
                 Text(
                     text = "PROJECTED",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
-                        .clip(CircleShape)
+                        .clip(BasketbolRadii.smallShape)
                         .background(MaterialTheme.colorScheme.surface)
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, BasketbolRadii.smallShape)
+                        .padding(horizontal = BasketbolSpacing.sm, vertical = BasketbolSpacing.xs)
                 )
             }
         }
@@ -662,12 +662,10 @@ private fun BracketRoundHeading(title: String) {
     Text(
         text = title,
         style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        letterSpacing = 0.6.sp,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp)
+            .padding(horizontal = BasketbolSpacing.xs)
     )
 }
 
@@ -678,7 +676,7 @@ private fun BracketMatchupCard(
     onTeamClick: (BracketTeamSlot) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val cardShape = RoundedCornerShape(14.dp)
+    val cardShape = BasketbolRadii.largeShape
     val showStatus = matchup.statusText.isNotEmpty() &&
         (matchup.isLive || matchup.isCompleted || matchup.top?.scoreOrWins != null)
 
@@ -695,8 +693,8 @@ private fun BracketMatchupCard(
                 },
                 shape = cardShape
             )
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp)
+            .padding(horizontal = BasketbolSpacing.md, vertical = BasketbolSpacing.sm),
+        verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
     ) {
         if (roundLabel.isNotEmpty() || matchup.isLive) {
             Row(
@@ -707,8 +705,7 @@ private fun BracketMatchupCard(
                 if (roundLabel.isNotEmpty()) {
                     Text(
                         text = roundLabel,
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -717,17 +714,17 @@ private fun BracketMatchupCard(
                 if (matchup.isLive) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(5.dp)
+                                .size(6.dp)
                                 .background(MaterialTheme.colorScheme.tertiary, CircleShape)
                         )
                         Text(
                             text = "LIVE",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.tertiary
                         )
                     }
@@ -745,8 +742,8 @@ private fun BracketMatchupCard(
         if (showStatus) {
             Text(
                 text = matchup.statusText,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                fontWeight = if (matchup.isLive) FontWeight.Bold else FontWeight.Medium,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (matchup.isLive) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (matchup.isLive) {
                     MaterialTheme.colorScheme.tertiary
                 } else {
@@ -754,7 +751,7 @@ private fun BracketMatchupCard(
                 },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 1.dp)
+                modifier = Modifier.padding(top = BasketbolSpacing.xs / 2)
             )
         }
     }
@@ -770,22 +767,23 @@ private fun BracketTeamRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(BasketbolRadii.smallShape)
             .then(
                 if (tappableSlot != null) Modifier.clickable { onClick(tappableSlot) } else Modifier
             )
             .alpha(contentAlpha)
-            .padding(vertical = 2.dp),
+            .padding(vertical = BasketbolSpacing.xs / 2),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (slot?.seed != null) {
             Text(
                 text = "${slot.seed}",
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                fontWeight = FontWeight.Medium,
+                style = BasketbolNumericStyles.tableHeader,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.width(14.dp)
+                textAlign = TextAlign.End,
+                modifier = Modifier.width(16.dp)
             )
+            Spacer(modifier = Modifier.width(BasketbolSpacing.xs))
         }
         val logo = slot?.logo.orEmpty()
         if (logo.isNotEmpty()) {
@@ -795,12 +793,12 @@ private fun BracketTeamRow(
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.size(18.dp)
             )
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(BasketbolSpacing.sm))
         }
         Text(
             text = slot?.abbreviation?.ifEmpty { "TBD" } ?: "TBD",
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (slot?.isWinner == true) FontWeight.Bold else FontWeight.SemiBold,
+            fontWeight = if (slot?.isWinner == true) FontWeight.SemiBold else FontWeight.Normal,
             color = if (slot == null) {
                 MaterialTheme.colorScheme.onSurfaceVariant
             } else {
@@ -813,8 +811,7 @@ private fun BracketTeamRow(
         if (slot?.scoreOrWins != null) {
             Text(
                 text = slot.scoreOrWins,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (slot.isWinner) FontWeight.Bold else FontWeight.Medium,
+                style = if (slot.isWinner) BasketbolNumericStyles.tableCellEmphasis else BasketbolNumericStyles.tableCell,
                 color = if (slot.isWinner) {
                     MaterialTheme.colorScheme.onBackground
                 } else {
@@ -838,7 +835,7 @@ private fun ChampionshipShowcaseCard(
     onTeamClick: (BracketTeamSlot) -> Unit,
     trophy: @Composable () -> Unit
 ) {
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -849,24 +846,23 @@ private fun ChampionshipShowcaseCard(
                 color = accentColor.copy(alpha = 0.55f),
                 shape = cardShape
             )
-            .padding(horizontal = 14.dp, vertical = 14.dp),
+            .padding(BasketbolSpacing.lg),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
             text = title,
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground,
-            letterSpacing = 0.5.sp
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground
         )
         if (subtitle.isNotEmpty()) {
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(BasketbolSpacing.md))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly,
@@ -885,21 +881,20 @@ private fun ChampionshipShowcaseCard(
             )
         }
         if (champion != null) {
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(BasketbolSpacing.md))
             Text(
                 text = "CHAMPION: ${champion.displayName.uppercase()}",
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = accentColor
             )
         } else if (matchup.statusText.isNotEmpty() &&
             (matchup.isLive || matchup.top?.scoreOrWins != null)
         ) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(BasketbolSpacing.sm))
             Text(
                 text = matchup.statusText,
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
                 color = if (matchup.isLive) {
                     MaterialTheme.colorScheme.tertiary
                 } else {
@@ -919,7 +914,7 @@ private fun ChampionshipFinalistNode(
     if (slot == null) {
         BracketEmptyNode(label = fallbackLabel)
     } else {
-        val nodeShape = RoundedCornerShape(14.dp)
+        val nodeShape = BasketbolRadii.mediumShape
         val canTap = slot.id.isNotBlank() || slot.abbreviation != "TBD"
         Column(
             modifier = Modifier
@@ -939,9 +934,9 @@ private fun ChampionshipFinalistNode(
                 .then(
                     if (canTap) Modifier.clickable { onTeamClick(slot) } else Modifier
                 )
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                .padding(BasketbolSpacing.sm),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(3.dp)
+            verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
         ) {
             if (slot.logo.isNotEmpty()) {
                 AsyncImage(
@@ -954,15 +949,14 @@ private fun ChampionshipFinalistNode(
             Text(
                 text = slot.abbreviation,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (slot.isWinner) FontWeight.Bold else FontWeight.SemiBold,
+                fontWeight = if (slot.isWinner) FontWeight.SemiBold else FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1
             )
             if (slot.scoreOrWins != null) {
                 Text(
                     text = slot.scoreOrWins,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
+                    style = BasketbolNumericStyles.tableCellEmphasis,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -1340,7 +1334,7 @@ fun NbaChampionshipTrophyIcon(modifier: Modifier = Modifier) {
 
 @Composable
 private fun BracketEmptyNode(label: String) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = BasketbolRadii.mediumShape
     Box(
         modifier = Modifier
             .width(74.dp)

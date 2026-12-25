@@ -30,6 +30,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.basketbol.app.ui.theme.BasketbolMotion
+import com.basketbol.app.ui.theme.BasketbolRadii
+import com.basketbol.app.ui.theme.BasketbolSpacing
 
 /**
  * Minimal theme-styled dropdown selection box matching HoopLive's Light/Dark monochrome palette.
@@ -58,20 +60,20 @@ fun <T> BasketbolSelectBox(
         Row(
             modifier = Modifier
                 .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
-                .clip(MaterialTheme.shapes.medium)
+                .clip(BasketbolRadii.mediumShape)
                 .background(MaterialTheme.colorScheme.surface)
                 .border(
                     width = 1.dp,
                     color = MaterialTheme.colorScheme.outline,
-                    shape = MaterialTheme.shapes.medium
+                    shape = BasketbolRadii.mediumShape
                 )
                 .clickable { expanded = true }
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = BasketbolSpacing.md, vertical = BasketbolSpacing.sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = if (fillWidth) {
                 Arrangement.SpaceBetween
             } else {
-                Arrangement.spacedBy(8.dp)
+                Arrangement.spacedBy(BasketbolSpacing.sm)
             }
         ) {
             Text(

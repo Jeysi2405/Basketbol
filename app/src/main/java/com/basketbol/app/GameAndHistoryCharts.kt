@@ -29,7 +29,10 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.basketbol.app.ui.theme.BasketbolNumericStyles
+import com.basketbol.app.ui.theme.BasketbolRadii
+import com.basketbol.app.ui.theme.BasketbolSpacing
+import com.basketbol.app.ui.theme.statusWarningColor
 import kotlin.math.max
 
 /**
@@ -49,7 +52,7 @@ fun GameScoreFlowChartCard(
     val (awayColor, homeColor) = remember(awayAbbr, homeAbbr) {
         resolveMatchupColors(awayAbbr, homeAbbr)
     }
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
     val midlineColor = MaterialTheme.colorScheme.outlineVariant
 
     Column(
@@ -58,8 +61,8 @@ fun GameScoreFlowChartCard(
             .clip(cardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(BasketbolSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -69,14 +72,11 @@ fun GameScoreFlowChartCard(
             Text(
                 text = "GAME FLOW & LEAD CHANGES",
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                letterSpacing = 0.5.sp
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
                 text = "${summary.leadChanges} LC × ${summary.ties} Ties",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
+                style = BasketbolNumericStyles.tableCellEmphasis,
                 color = MaterialTheme.colorScheme.primary
             )
         }
@@ -89,7 +89,7 @@ fun GameScoreFlowChartCard(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
             ) {
                 Box(
                     modifier = Modifier
@@ -99,14 +99,13 @@ fun GameScoreFlowChartCard(
                 )
                 Text(
                     text = "$homeAbbr (max +${summary.maxHomeLead})",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
             ) {
                 Box(
                     modifier = Modifier
@@ -116,8 +115,7 @@ fun GameScoreFlowChartCard(
                 )
                 Text(
                     text = "$awayAbbr (max +${summary.maxAwayLead})",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
             }
@@ -128,9 +126,9 @@ fun GameScoreFlowChartCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(140.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(BasketbolRadii.mediumShape)
                 .background(MaterialTheme.colorScheme.background)
-                .padding(horizontal = 6.dp, vertical = 10.dp)
+                .padding(horizontal = BasketbolSpacing.sm, vertical = BasketbolSpacing.sm)
         ) {
             val w = size.width
             val h = size.height
@@ -200,7 +198,7 @@ fun GameScoreFlowChartCard(
             listOf("Q1", "Q2", "Q3", "Q4").forEach { q ->
                 Text(
                     text = q,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    style = BasketbolNumericStyles.tableHeader,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -223,9 +221,9 @@ fun FranchiseWinTrendChartCard(
     }
     if (chronological.size < 3) return
 
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
     val midlineColor = MaterialTheme.colorScheme.outlineVariant
-    val goldColor = Color(0xFFD97706)
+    val goldColor = statusWarningColor()
     val firstYr = chronological.first().season - 1
     val midYr = chronological[chronological.size / 2].season - 1
     val lastYr = chronological.last().season
@@ -233,12 +231,12 @@ fun FranchiseWinTrendChartCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = BasketbolSpacing.lg)
             .clip(cardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(BasketbolSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -248,25 +246,22 @@ fun FranchiseWinTrendChartCard(
             Text(
                 text = "ALL-TIME WIN % TREND",
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                letterSpacing = 0.5.sp
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (chronological.any { it.isChampion }) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(7.dp)
+                            .size(8.dp)
                             .clip(CircleShape)
                             .background(goldColor)
                     )
                     Text(
                         text = "Championships",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelSmall,
                         color = goldColor
                     )
                 }
@@ -277,9 +272,9 @@ fun FranchiseWinTrendChartCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(126.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(BasketbolRadii.mediumShape)
                 .background(MaterialTheme.colorScheme.background)
-                .padding(horizontal = 8.dp, vertical = 10.dp)
+                .padding(horizontal = BasketbolSpacing.sm, vertical = BasketbolSpacing.sm)
         ) {
             val w = size.width
             val h = size.height
@@ -343,17 +338,17 @@ fun FranchiseWinTrendChartCard(
         ) {
             Text(
                 text = "$firstYr",
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                style = BasketbolNumericStyles.tableHeader,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "$midYr  ×  .500 dashed line",
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                text = "$midYr × .500 dashed line",
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
                 text = "$lastYr",
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                style = BasketbolNumericStyles.tableHeader,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }

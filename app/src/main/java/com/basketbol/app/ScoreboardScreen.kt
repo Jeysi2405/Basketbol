@@ -59,6 +59,9 @@ import com.basketbol.app.ui.components.LocalFloatingNavBarBottomPadding
 import com.basketbol.app.ui.components.PhosphorIcons
 import com.basketbol.app.ui.components.StateMessage
 import com.basketbol.app.ui.theme.BasketbolMotion
+import com.basketbol.app.ui.theme.BasketbolNumericStyles
+import com.basketbol.app.ui.theme.BasketbolRadii
+import com.basketbol.app.ui.theme.BasketbolSpacing
 import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.abs
@@ -219,19 +222,19 @@ fun ScoreboardScreen(
                     if (userProfile != null) {
                         Row(
                             modifier = Modifier
-                                .padding(end = 14.dp)
+                                .padding(end = BasketbolSpacing.md)
                                 .widthIn(max = 156.dp)
-                                .clip(CircleShape)
+                                .clip(BasketbolRadii.mediumShape)
                                 .background(MaterialTheme.colorScheme.surface)
                                 .border(
                                     width = 1.dp,
                                     color = MaterialTheme.colorScheme.outlineVariant,
-                                    shape = CircleShape
+                                    shape = BasketbolRadii.mediumShape
                                 )
                                 .clickable(onClick = onOpenProfile)
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                .padding(horizontal = BasketbolSpacing.sm, vertical = BasketbolSpacing.xs),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
                         ) {
                             if (userProfile.favoriteTeamLogo.isNotEmpty()) {
                                 AsyncImage(
@@ -278,22 +281,21 @@ fun ScoreboardScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 18.dp, end = 16.dp, top = 2.dp, bottom = 6.dp),
+                    .padding(horizontal = BasketbolSpacing.lg, vertical = BasketbolSpacing.xs),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = formatReadableDayTitle(selectedDay?.primaryLabel ?: "Games"),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onBackground,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
                     ) {
                         val dateText = selectedDay?.dateLabel.orEmpty()
                         if (dateText.isNotEmpty()) {
@@ -343,10 +345,10 @@ fun ScoreboardScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .clip(CircleShape)
+                                .clip(BasketbolRadii.smallShape)
                                 .background(MaterialTheme.colorScheme.primary)
                                 .clickable { selectedDayKey = todayKey }
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                                .padding(horizontal = BasketbolSpacing.md, vertical = BasketbolSpacing.xs)
                         ) {
                             Text(
                                 text = "Today",
@@ -383,14 +385,14 @@ fun ScoreboardScreen(
             // Minimal Calendar Day Strip with Game/Live Activity Dots
             LazyRow(
                 state = calendarListState,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                contentPadding = PaddingValues(horizontal = BasketbolSpacing.lg, vertical = BasketbolSpacing.xs),
+                horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
             ) {
                 items(calendarDays, key = { it.dayKey }, contentType = { "day_pill" }) { day ->
                     val isSelected = day.dayKey == selectedDayKey
                     val hasGames = !eventsByDayKey[day.dayKey].isNullOrEmpty()
                     val hasLive = day.dayKey in liveDayKeys
-                    val pillShape = RoundedCornerShape(14.dp)
+                    val pillShape = BasketbolRadii.mediumShape
 
                     val bgColor by animateColorAsState(
                         targetValue = when {
@@ -420,34 +422,34 @@ fun ScoreboardScreen(
                                 shape = pillShape
                             )
                             .clickable { selectedDayKey = day.dayKey }
-                            .padding(vertical = 7.dp),
+                            .padding(vertical = BasketbolSpacing.sm),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs / 2)
                     ) {
                         Text(
                             text = day.weekdayShort,
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                            fontWeight = if (isSelected || day.isToday) FontWeight.Bold else FontWeight.Medium,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (isSelected || day.isToday) FontWeight.SemiBold else FontWeight.Normal,
                             color = when {
                                 isSelected -> MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
                                 day.isToday -> MaterialTheme.colorScheme.onBackground
                                 hasGames -> MaterialTheme.colorScheme.onSurfaceVariant
-                                else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                             },
                             maxLines = 1
                         )
                         Text(
                             text = day.dayNumber,
-                            style = MaterialTheme.typography.titleMedium,
+                            style = BasketbolNumericStyles.statValue,
                             fontWeight = if (isSelected || hasGames || day.isToday) {
-                                FontWeight.Bold
+                                FontWeight.SemiBold
                             } else {
-                                FontWeight.Medium
+                                FontWeight.Normal
                             },
                             color = when {
                                 isSelected -> MaterialTheme.colorScheme.onPrimary
                                 hasGames || day.isToday -> MaterialTheme.colorScheme.onBackground
-                                else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
                             }
                         )
                         Box(
@@ -497,7 +499,7 @@ fun ScoreboardScreen(
                         )
                         Row(
                             modifier = Modifier
-                                .clip(CircleShape)
+                                .clip(BasketbolRadii.smallShape)
                                 .background(chipBg)
                                 .border(
                                     width = 1.dp,
@@ -506,12 +508,12 @@ fun ScoreboardScreen(
                                     } else {
                                         MaterialTheme.colorScheme.outlineVariant
                                     },
-                                    shape = CircleShape
+                                    shape = BasketbolRadii.smallShape
                                 )
                                 .clickable { selectedFilter = filter }
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                                .padding(horizontal = BasketbolSpacing.md, vertical = BasketbolSpacing.xs),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
                         ) {
                             if (filter == GameStatusFilter.LIVE) {
                                 Box(
@@ -696,9 +698,9 @@ private fun DayStepButton(
     Box(
         modifier = Modifier
             .size(32.dp)
-            .clip(CircleShape)
+            .clip(BasketbolRadii.smallShape)
             .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, BasketbolRadii.smallShape)
             .alpha(if (enabled) 1f else 0.35f)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
@@ -707,7 +709,7 @@ private fun DayStepButton(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.size(18.dp)
+            modifier = Modifier.size(16.dp)
         )
     }
 }
@@ -720,9 +722,14 @@ private fun GameSectionLabel(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 2.dp),
+            .padding(
+                start = BasketbolSpacing.lg,
+                end = BasketbolSpacing.lg,
+                top = BasketbolSpacing.sm,
+                bottom = BasketbolSpacing.xs
+            ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
     ) {
         if (isLive) {
             Box(
@@ -734,13 +741,11 @@ private fun GameSectionLabel(
         Text(
             text = title,
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
             color = if (isLive) {
                 MaterialTheme.colorScheme.tertiary
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            letterSpacing = 0.6.sp
+            }
         )
     }
 }
@@ -786,7 +791,7 @@ private fun GameScoreCard(
     val awayPlayer = resolvePlayerToWatch(event, awayTeam, lastGameLeaderIndex)
     val homePlayer = resolvePlayerToWatch(event, homeTeam, lastGameLeaderIndex)
 
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
     val borderColor = when {
         isLive -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.48f)
         hasFavorite -> MaterialTheme.colorScheme.outline
@@ -796,12 +801,12 @@ private fun GameScoreCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = BasketbolSpacing.lg)
             .clip(cardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, borderColor, cardShape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 13.dp)
+            .padding(horizontal = BasketbolSpacing.lg, vertical = BasketbolSpacing.md)
     ) {
         // Clean Status & Venue Meta Header
         Row(
@@ -811,17 +816,17 @@ private fun GameScoreCard(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
             ) {
                 when {
                     isLive -> {
                         Row(
                             modifier = Modifier
-                                .clip(CircleShape)
+                                .clip(BasketbolRadii.smallShape)
                                 .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.14f))
-                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                                .padding(horizontal = BasketbolSpacing.sm, vertical = BasketbolSpacing.xs / 2),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
                         ) {
                             Box(
                                 modifier = Modifier
@@ -830,8 +835,8 @@ private fun GameScoreCard(
                             )
                             Text(
                                 text = "LIVE",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.tertiary
                             )
                         }
@@ -839,8 +844,7 @@ private fun GameScoreCard(
                         if (clockText.isNotEmpty()) {
                             Text(
                                 text = clockText,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
+                                style = BasketbolNumericStyles.tableCellEmphasis,
                                 color = MaterialTheme.colorScheme.onBackground
                             )
                         }
@@ -851,9 +855,7 @@ private fun GameScoreCard(
                         Text(
                             text = finalLabel,
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            letterSpacing = 0.4.sp
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     else -> {
@@ -861,8 +863,7 @@ private fun GameScoreCard(
                             .ifEmpty { event.status?.type?.shortDetail ?: "Scheduled" }
                         Text(
                             text = timeText,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
+                            style = BasketbolNumericStyles.tableCellEmphasis,
                             color = MaterialTheme.colorScheme.onBackground
                         )
                     }
@@ -873,17 +874,18 @@ private fun GameScoreCard(
                 Text(
                     text = venueOrContext,
                     style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Normal,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .weight(1f, fill = false)
-                        .padding(start = 12.dp)
+                        .padding(start = BasketbolSpacing.md)
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(11.dp))
+        Spacer(modifier = Modifier.height(BasketbolSpacing.md))
 
         // Away Team Row
         TeamScoreRow(
@@ -897,7 +899,7 @@ private fun GameScoreCard(
             onTeamLogoClick = { awayTeam?.team?.let(onTeamClick) }
         )
 
-        Spacer(modifier = Modifier.height(9.dp))
+        Spacer(modifier = Modifier.height(BasketbolSpacing.sm))
 
         // Home Team Row
         TeamScoreRow(
@@ -913,16 +915,16 @@ private fun GameScoreCard(
 
         // Compact Top Performers / Players to Watch Strip
         if (awayPlayer != null || homePlayer != null) {
-            Spacer(modifier = Modifier.height(11.dp))
+            Spacer(modifier = Modifier.height(BasketbolSpacing.md))
             HorizontalDivider(
                 thickness = 1.dp,
                 color = MaterialTheme.colorScheme.outlineVariant
             )
-            Spacer(modifier = Modifier.height(9.dp))
+            Spacer(modifier = Modifier.height(BasketbolSpacing.sm))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.md)
             ) {
                 if (awayPlayer != null) {
                     CompactPlayerStripItem(
@@ -998,8 +1000,8 @@ private fun TeamScoreRow(
                     text = competitor?.team?.displayName?.ifEmpty {
                         competitor.team.abbreviation
                     } ?: fallbackName,
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
-                    fontWeight = if (isLeading || !showScore) FontWeight.SemiBold else FontWeight.Medium,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = if (isLeading || !showScore) FontWeight.SemiBold else FontWeight.Normal,
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = contentAlpha),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1018,22 +1020,22 @@ private fun TeamScoreRow(
             if (record.isNotEmpty()) {
                 Text(
                     text = record,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = BasketbolNumericStyles.tableCell,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
 
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(BasketbolSpacing.md))
 
         if (showScore) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(5.dp)
+                        .size(6.dp)
                         .clip(CircleShape)
                         .background(
                             if (isLeading) MaterialTheme.colorScheme.primary else Color.Transparent
@@ -1041,11 +1043,8 @@ private fun TeamScoreRow(
                 )
                 Text(
                     text = competitor?.score ?: "0",
-                    style = MaterialTheme.typography.headlineSmall.copy(
-                        fontSize = 22.sp,
-                        lineHeight = 26.sp
-                    ),
-                    fontWeight = if (isLeading) FontWeight.Bold else FontWeight.Medium,
+                    style = BasketbolNumericStyles.scoreLarge,
+                    fontWeight = if (isLeading) FontWeight.Bold else FontWeight.Normal,
                     color = if (isLeading) {
                         MaterialTheme.colorScheme.onBackground
                     } else {
@@ -1056,10 +1055,8 @@ private fun TeamScoreRow(
         } else {
             Text(
                 text = roleTag,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                letterSpacing = 0.4.sp
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

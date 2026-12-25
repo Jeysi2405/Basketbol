@@ -44,6 +44,10 @@ import com.basketbol.app.ui.components.BasketbolTopBar
 import com.basketbol.app.ui.components.PhosphorIcons
 import com.basketbol.app.ui.components.SeasonStatsSkeleton
 import com.basketbol.app.ui.components.StateMessage
+import com.basketbol.app.ui.theme.BasketbolNumericStyles
+import com.basketbol.app.ui.theme.BasketbolRadii
+import com.basketbol.app.ui.theme.BasketbolSpacing
+import com.basketbol.app.ui.theme.statusWarningColor
 import java.util.Locale
 
 const val CURRENT_NBA_SEASON_YEAR = 2027
@@ -69,7 +73,7 @@ fun TeamSeasonStatsScreen(
     onRetry: () -> Unit,
     onBack: () -> Unit
 ) {
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
     val accentColor = remember(baseTeam.abbreviation) {
         getTeamColorPalette(baseTeam.abbreviation).primary
     }
@@ -149,14 +153,13 @@ fun TeamSeasonStatsScreen(
                         Text(
                             text = displayTeamName,
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
                         ) {
                             Text(
                                 text = if (selectedSeason == CURRENT_NBA_SEASON_YEAR) {
@@ -164,43 +167,42 @@ fun TeamSeasonStatsScreen(
                                 } else {
                                     "${formatNbaSeasonLabel(selectedSeason)} Season"
                                 },
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             if (historicalSeason != null && historicalSeason.league != "NBA") {
                                 Text(
                                     text = historicalSeason.league,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier
-                                        .clip(CircleShape)
+                                        .clip(BasketbolRadii.smallShape)
                                         .background(MaterialTheme.colorScheme.surfaceVariant)
-                                        .padding(horizontal = 6.dp, vertical = 1.dp)
+                                        .padding(horizontal = BasketbolSpacing.xs, vertical = 2.dp)
                                 )
                             }
                             if (historicalSeason?.isChampion == true) {
-                                val gold = Color(0xFFD97706)
+                                val gold = statusWarningColor()
                                 Text(
                                     text = historicalSeason.championshipLabel.uppercase(Locale.US),
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = gold,
                                     modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(gold.copy(alpha = 0.16f))
-                                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                                        .clip(BasketbolRadii.smallShape)
+                                        .background(gold.copy(alpha = 0.14f))
+                                        .padding(horizontal = BasketbolSpacing.sm, vertical = 2.dp)
                                 )
                             } else if (historicalSeason?.madePlayoffs == true) {
                                 Text(
                                     text = "PLAYOFFS",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier
-                                        .clip(CircleShape)
+                                        .clip(BasketbolRadii.smallShape)
                                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-                                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                                        .padding(horizontal = BasketbolSpacing.sm, vertical = 2.dp)
                                 )
                             }
                         }
@@ -223,13 +225,13 @@ fun TeamSeasonStatsScreen(
                     if (onOpenTeamProfile != null) {
                         Row(
                             modifier = Modifier
-                                .clip(CircleShape)
+                                .clip(BasketbolRadii.smallShape)
                                 .background(MaterialTheme.colorScheme.background)
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, BasketbolRadii.smallShape)
                                 .clickable(onClick = onOpenTeamProfile)
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                                .padding(horizontal = BasketbolSpacing.sm, vertical = BasketbolSpacing.xs),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
                         ) {
                             Text(
                                 text = "Profile",
@@ -256,7 +258,6 @@ fun TeamSeasonStatsScreen(
                     Text(
                         text = "SEASON (${earliestSeasonYear - 1}–PRESENT)",
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
@@ -499,18 +500,16 @@ fun TeamSeasonStatsScreen(
                                                         fontWeight = FontWeight.SemiBold,
                                                         color = MaterialTheme.colorScheme.onBackground
                                                     )
-                                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    Row(horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)) {
                                                         Text(
                                                             text = value,
-                                                            style = MaterialTheme.typography.labelLarge,
-                                                            fontWeight = FontWeight.Bold,
+                                                            style = BasketbolNumericStyles.tableCellEmphasis,
                                                             color = MaterialTheme.colorScheme.onBackground
                                                         )
                                                         if (rank.isNotBlank()) {
                                                             Text(
                                                                 text = rank,
-                                                                style = MaterialTheme.typography.labelSmall,
-                                                                fontWeight = FontWeight.Bold,
+                                                                style = BasketbolNumericStyles.tableHeader,
                                                                 color = MaterialTheme.colorScheme.primary
                                                             )
                                                         }
@@ -519,15 +518,15 @@ fun TeamSeasonStatsScreen(
                                                 Box(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
-                                                        .height(7.dp)
-                                                        .clip(CircleShape)
+                                                        .height(6.dp)
+                                                        .clip(BasketbolRadii.smallShape)
                                                         .background(MaterialTheme.colorScheme.surfaceVariant)
                                                 ) {
                                                     Box(
                                                         modifier = Modifier
                                                             .fillMaxWidth((pct / 100f).coerceIn(0.03f, 1f))
                                                             .fillMaxHeight()
-                                                            .clip(CircleShape)
+                                                            .clip(BasketbolRadii.smallShape)
                                                             .background(accentColor)
                                                     )
                                                 }
@@ -608,15 +607,13 @@ private fun SeasonStatCard(
             .clip(cardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(BasketbolSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
     ) {
         Text(
             text = title,
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            letterSpacing = 0.5.sp
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         content()
     }
@@ -633,26 +630,24 @@ private fun SeasonStatTile(
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs / 2)
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
+            style = BasketbolNumericStyles.statValue,
             color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center
         )
         if (subLabel.isNotBlank()) {
             Text(
                 text = subLabel,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                fontWeight = FontWeight.SemiBold,
+                style = BasketbolNumericStyles.tableHeader,
                 color = MaterialTheme.colorScheme.primary,
                 textAlign = TextAlign.Center
             )

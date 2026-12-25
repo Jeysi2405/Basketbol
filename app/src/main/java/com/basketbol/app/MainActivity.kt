@@ -49,6 +49,8 @@ import com.basketbol.app.ui.components.FloatingPillNavBar
 import com.basketbol.app.ui.components.LocalFloatingNavBarBottomPadding
 import com.basketbol.app.ui.components.PhosphorIcons
 import com.basketbol.app.ui.theme.BasketbolMotion
+import com.basketbol.app.ui.theme.BasketbolRadii
+import com.basketbol.app.ui.theme.BasketbolSpacing
 import com.basketbol.app.ui.theme.BasketbolTheme
 
 class MainActivity : ComponentActivity() {
@@ -532,23 +534,22 @@ class MainActivity : ComponentActivity() {
                     if (whatsNew != null) {
                         AlertDialog(
                             onDismissRequest = { viewModel.dismissWhatsNew() },
+                            shape = BasketbolRadii.largeShape,
                             containerColor = MaterialTheme.colorScheme.background,
                             title = {
                                 Text(
                                     text = "What's new in v${whatsNew.version}",
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onBackground
                                 )
                             },
                             text = {
-                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.md)) {
                                     if (whatsNew.added.isNotEmpty()) {
-                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)) {
                                             Text(
                                                 text = "ADDED",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
                                                 color = MaterialTheme.colorScheme.primary
                                             )
                                             whatsNew.added.forEach { item ->
@@ -561,11 +562,10 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                     if (whatsNew.changed.isNotEmpty()) {
-                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)) {
                                             Text(
                                                 text = "CHANGED",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                             whatsNew.changed.forEach { item ->

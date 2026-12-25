@@ -54,6 +54,8 @@ import com.basketbol.app.ui.components.StateMessage
 import com.basketbol.app.ui.components.TeamsGridSkeleton
 import com.basketbol.app.ui.components.WestConferenceIcon
 import com.basketbol.app.ui.theme.BasketbolMotion
+import com.basketbol.app.ui.theme.BasketbolRadii
+import com.basketbol.app.ui.theme.BasketbolSpacing
 
 private enum class TeamConferenceFilter(val label: String) {
     ALL("All"),
@@ -226,10 +228,10 @@ fun TeamsScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(
-                                            start = 18.dp,
-                                            end = 18.dp,
-                                            top = if (showFavoriteSpotlight) 4.dp else 2.dp,
-                                            bottom = 2.dp
+                                            start = BasketbolSpacing.lg,
+                                            end = BasketbolSpacing.lg,
+                                            top = BasketbolSpacing.xs,
+                                            bottom = BasketbolSpacing.xs
                                         ),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
@@ -242,9 +244,7 @@ fun TeamsScreen(
                                             else -> "ALL FRANCHISES"
                                         },
                                         style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        letterSpacing = 0.6.sp
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     val count = filteredTeams.size
                                     Text(
@@ -291,18 +291,18 @@ private fun TeamSearchField(
     query: String,
     onQueryChange: (String) -> Unit
 ) {
-    val fieldShape = RoundedCornerShape(16.dp)
+    val fieldShape = BasketbolRadii.mediumShape
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-            .height(46.dp)
+            .padding(horizontal = BasketbolSpacing.lg, vertical = BasketbolSpacing.xs)
+            .height(44.dp)
             .clip(fieldShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, fieldShape)
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = BasketbolSpacing.md),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
     ) {
         Icon(
             imageVector = PhosphorIcons.MagnifyingGlass,
@@ -357,20 +357,20 @@ private fun ConferenceFilterBar(
     selected: TeamConferenceFilter,
     onSelect: (TeamConferenceFilter) -> Unit
 ) {
-    val trackShape = RoundedCornerShape(14.dp)
+    val trackShape = BasketbolRadii.mediumShape
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .padding(horizontal = BasketbolSpacing.lg, vertical = BasketbolSpacing.sm)
             .clip(trackShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, trackShape)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+            .padding(BasketbolSpacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
     ) {
         TeamConferenceFilter.entries.forEach { filter ->
             val isSelected = filter == selected
-            val pillShape = RoundedCornerShape(10.dp)
+            val pillShape = BasketbolRadii.smallShape
             val pillBg by animateColorAsState(
                 targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
                 animationSpec = tween(
@@ -385,9 +385,9 @@ private fun ConferenceFilterBar(
                     .clip(pillShape)
                     .background(pillBg)
                     .clickable { onSelect(filter) }
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = BasketbolSpacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+                horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs, Alignment.CenterHorizontally)
             ) {
                 when (filter) {
                     TeamConferenceFilter.EAST -> EastConferenceIcon(modifier = Modifier.size(16.dp))
@@ -397,7 +397,7 @@ private fun ConferenceFilterBar(
                 Text(
                     text = filter.label,
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (isSelected) {
                         MaterialTheme.colorScheme.onPrimary
                     } else {
@@ -415,21 +415,21 @@ private fun FavoriteTeamCard(
     team: NbaTeamInfo,
     onClick: () -> Unit
 ) {
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = BasketbolSpacing.lg)
             .clip(cardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outline, cardShape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(horizontal = BasketbolSpacing.lg, vertical = BasketbolSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
+            horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
         ) {
             Icon(
                 imageVector = PhosphorIcons.StarFill,
@@ -440,9 +440,7 @@ private fun FavoriteTeamCard(
             Text(
                 text = "FAVORITE TEAM",
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-                letterSpacing = 0.6.sp
+                color = MaterialTheme.colorScheme.primary
             )
         }
 
@@ -456,12 +454,11 @@ private fun FavoriteTeamCard(
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.size(44.dp)
             )
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(modifier = Modifier.width(BasketbolSpacing.md))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = team.displayName,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -491,7 +488,7 @@ private fun TeamGridCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
     val nickname = remember(team) { teamNickname(team) }
     val subtitle = remember(team) {
         val loc = team.location.trim()
@@ -517,14 +514,13 @@ private fun TeamGridCard(
                 shape = cardShape
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 14.dp)
+            .padding(BasketbolSpacing.md)
     ) {
         if (team.abbreviation.isNotEmpty()) {
             Text(
                 text = team.abbreviation,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.align(Alignment.TopEnd)
             )
         }
@@ -543,9 +539,9 @@ private fun TeamGridCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 6.dp),
+                .padding(top = BasketbolSpacing.sm),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
         ) {
             AsyncImage(
                 model = team.logos.firstOrNull()?.href,
@@ -553,11 +549,11 @@ private fun TeamGridCard(
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.size(44.dp)
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(BasketbolSpacing.xs))
             Text(
                 text = nickname,
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

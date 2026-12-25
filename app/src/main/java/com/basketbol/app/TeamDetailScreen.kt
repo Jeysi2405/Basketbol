@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -57,7 +58,14 @@ import com.basketbol.app.ui.components.BasketbolTopBar
 import com.basketbol.app.ui.components.PhosphorIcons
 import com.basketbol.app.ui.components.RosterListSkeleton
 import com.basketbol.app.ui.components.StateMessage
+import com.basketbol.app.ui.theme.BasketbolLayout
 import com.basketbol.app.ui.theme.BasketbolMotion
+import com.basketbol.app.ui.theme.BasketbolNumericStyles
+import com.basketbol.app.ui.theme.BasketbolRadii
+import com.basketbol.app.ui.theme.BasketbolSpacing
+import com.basketbol.app.ui.theme.statusNegativeColor
+import com.basketbol.app.ui.theme.statusPositiveColor
+import com.basketbol.app.ui.theme.statusWarningColor
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -325,7 +333,7 @@ fun TeamDetailScreen(
                             }
                             else -> {
                                 item(key = "roster_card") {
-                                    val cardShape = RoundedCornerShape(18.dp)
+                                    val cardShape = BasketbolRadii.largeShape
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -469,10 +477,8 @@ fun TeamDetailScreen(
                                         Text(
                                             text = "${filteredHistoricalSeasons.size} SEASONS × TAP ANY SEASON FOR FULL STATS",
                                             style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            letterSpacing = 0.4.sp,
-                                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)
+                                            modifier = Modifier.padding(horizontal = BasketbolSpacing.lg, vertical = BasketbolSpacing.xs)
                                         )
                                     }
 
@@ -684,20 +690,20 @@ private fun TeamSegmentedPillBar(
     selectedIndex: Int,
     onSelect: (Int) -> Unit
 ) {
-    val trackShape = RoundedCornerShape(14.dp)
+    val trackShape = BasketbolRadii.mediumShape
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .padding(horizontal = BasketbolSpacing.lg, vertical = BasketbolSpacing.xs)
             .clip(trackShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, trackShape)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp)
+            .padding(BasketbolSpacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
     ) {
         tabs.forEachIndexed { index, title ->
             val isSelected = selectedIndex == index
-            val pillShape = RoundedCornerShape(10.dp)
+            val pillShape = BasketbolRadii.smallShape
             val pillBg by animateColorAsState(
                 targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
                 animationSpec = tween(
@@ -712,15 +718,13 @@ private fun TeamSegmentedPillBar(
                     .clip(pillShape)
                     .background(pillBg)
                     .clickable { onSelect(index) }
-                    .padding(vertical = 8.dp, horizontal = 3.dp),
+                    .padding(vertical = BasketbolSpacing.sm, horizontal = BasketbolSpacing.xs),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontSize = if (tabs.size >= 5) 11.sp else 12.sp
-                    ),
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    style = if (tabs.size >= 5) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (isSelected) {
                         MaterialTheme.colorScheme.onPrimary
                     } else {
@@ -742,20 +746,20 @@ private fun TeamFilterChip(
 ) {
     Box(
         modifier = Modifier
-            .clip(CircleShape)
+            .clip(BasketbolRadii.smallShape)
             .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
             .border(
                 width = 1.dp,
                 color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                shape = CircleShape
+                shape = BasketbolRadii.smallShape
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = BasketbolSpacing.md, vertical = BasketbolSpacing.xs)
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground
         )
     }
@@ -768,21 +772,21 @@ private fun TeamHeroCard(
     liveExtras: TeamLiveProfileExtras,
     onOpenSeasonStats: () -> Unit
 ) {
-    val cardShape = RoundedCornerShape(20.dp)
+    val cardShape = BasketbolRadii.largeShape
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .padding(horizontal = BasketbolSpacing.lg, vertical = BasketbolSpacing.xs)
             .clip(cardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(BasketbolSpacing.lg),
+        verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.md)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.md)
         ) {
             val logo = team.logos.firstOrNull()?.href.orEmpty()
             if (logo.isNotEmpty()) {
@@ -796,12 +800,11 @@ private fun TeamHeroCard(
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs / 2)
             ) {
                 Text(
                     text = team.displayName,
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -823,7 +826,7 @@ private fun TeamHeroCard(
                 )
                 Text(
                     text = metaParts.joinToString(" × "),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -833,26 +836,25 @@ private fun TeamHeroCard(
             if (liveExtras.overallRecord.isNotBlank()) {
                 Column(
                     horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                    verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
                 ) {
                     Text(
                         text = liveExtras.overallRecord,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        style = BasketbolNumericStyles.scoreMedium,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     if (liveExtras.streak.isNotBlank()) {
                         val isWinStreak = liveExtras.streak.startsWith("W")
-                        val stColor = if (isWinStreak) Color(0xFF22C55E) else MaterialTheme.colorScheme.onSurfaceVariant
+                        val stColor = if (isWinStreak) statusPositiveColor() else MaterialTheme.colorScheme.onSurfaceVariant
                         Text(
                             text = liveExtras.streak,
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                            fontWeight = FontWeight.Bold,
+                            style = BasketbolNumericStyles.tableHeader,
+                            fontWeight = FontWeight.SemiBold,
                             color = stColor,
                             modifier = Modifier
-                                .clip(CircleShape)
+                                .clip(BasketbolRadii.smallShape)
                                 .background(stColor.copy(alpha = 0.14f))
-                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                                .padding(horizontal = BasketbolSpacing.sm, vertical = 2.dp)
                         )
                     }
                 }
@@ -864,10 +866,10 @@ private fun TeamHeroCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(BasketbolRadii.mediumShape)
                     .background(MaterialTheme.colorScheme.background)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
-                    .padding(vertical = 8.dp, horizontal = 6.dp),
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, BasketbolRadii.mediumShape)
+                    .padding(vertical = BasketbolSpacing.sm, horizontal = BasketbolSpacing.xs),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
                 val quickTiles = listOfNotNull(
@@ -881,17 +883,16 @@ private fun TeamHeroCard(
                     Column(
                         modifier = Modifier.weight(1f),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
                             text = label,
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
                             text = value,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
+                            style = BasketbolNumericStyles.tableCellEmphasis,
                             color = MaterialTheme.colorScheme.onBackground,
                             maxLines = 1
                         )
@@ -908,11 +909,11 @@ private fun TeamHeroCard(
             Row(
                 modifier = Modifier
                     .weight(1f, fill = false)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                    .clip(BasketbolRadii.smallShape)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f))
+                    .padding(horizontal = BasketbolSpacing.sm, vertical = BasketbolSpacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
             ) {
                 Icon(
                     imageVector = PhosphorIcons.TrophyFill,
@@ -930,21 +931,21 @@ private fun TeamHeroCard(
                 )
             }
 
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(BasketbolSpacing.sm))
 
             Row(
                 modifier = Modifier
-                    .clip(CircleShape)
+                    .clip(BasketbolRadii.smallShape)
                     .background(MaterialTheme.colorScheme.background)
-                    .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                    .border(1.dp, MaterialTheme.colorScheme.outline, BasketbolRadii.smallShape)
                     .clickable(onClick = onOpenSeasonStats)
-                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                    .padding(horizontal = BasketbolSpacing.md, vertical = BasketbolSpacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
             ) {
                 Text(
                     text = "Season Stats",
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
@@ -964,30 +965,28 @@ private fun TeamCurrentSeasonStatsCard(
     liveExtras: TeamLiveProfileExtras,
     accentColor: Color
 ) {
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = BasketbolSpacing.lg)
             .clip(cardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(BasketbolSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.md)
     ) {
         Text(
             text = "2026–27 TEAM STATS & NBA RANKS",
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            letterSpacing = 0.5.sp
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         if (liveExtras.shootingMetrics.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)) {
                 liveExtras.shootingMetrics.forEach { m ->
                     val pct = m.value.removeSuffix("%").toFloatOrNull()?.coerceIn(0f, 100f) ?: 0f
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1001,19 +1000,17 @@ private fun TeamCurrentSeasonStatsCard(
                             )
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
                             ) {
                                 Text(
                                     text = m.value,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
+                                    style = BasketbolNumericStyles.tableCellEmphasis,
                                     color = MaterialTheme.colorScheme.onBackground
                                 )
                                 if (m.rank.isNotBlank()) {
                                     Text(
                                         text = m.rank,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                        fontWeight = FontWeight.Bold,
+                                        style = BasketbolNumericStyles.tableHeader,
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                 }
@@ -1022,15 +1019,15 @@ private fun TeamCurrentSeasonStatsCard(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(7.dp)
-                                .clip(CircleShape)
+                                .height(6.dp)
+                                .clip(BasketbolRadii.smallShape)
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
                         ) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth((pct / 100f).coerceIn(0.03f, 1f))
                                     .fillMaxHeight()
-                                    .clip(CircleShape)
+                                    .clip(BasketbolRadii.smallShape)
                                     .background(accentColor)
                             )
                         }
@@ -1045,37 +1042,35 @@ private fun TeamCurrentSeasonStatsCard(
             combined.chunked(4).forEach { rowItems ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
                 ) {
                     rowItems.forEach { m ->
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(BasketbolRadii.mediumShape)
                                 .background(MaterialTheme.colorScheme.background)
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
-                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, BasketbolRadii.mediumShape)
+                                .padding(vertical = BasketbolSpacing.sm, horizontal = BasketbolSpacing.xs),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(1.dp)
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text(
                                 text = m.label,
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1
                             )
                             Text(
                                 text = m.value,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold,
+                                style = BasketbolNumericStyles.statValue,
                                 color = MaterialTheme.colorScheme.onBackground,
                                 maxLines = 1
                             )
                             if (m.rank.isNotBlank()) {
                                 Text(
                                     text = m.rank,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                    fontWeight = FontWeight.SemiBold,
+                                    style = BasketbolNumericStyles.tableHeader,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
@@ -1098,21 +1093,18 @@ private fun TeamFranchiseSnapshotCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(horizontal = BasketbolSpacing.lg),
+        verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
     ) {
         Text(
             text = "FRANCHISE LEGACY",
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            letterSpacing = 0.5.sp,
-            modifier = Modifier.padding(horizontal = 2.dp)
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
         ) {
             AchievementStatCard(
                 value = "${achievement.championships}",
@@ -1136,15 +1128,15 @@ private fun TeamFranchiseSnapshotCard(
             )
         }
 
-        val shape = RoundedCornerShape(16.dp)
+        val shape = BasketbolRadii.largeShape
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shape)
                 .background(MaterialTheme.colorScheme.surface)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-                .padding(horizontal = 14.dp, vertical = 11.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .padding(horizontal = BasketbolSpacing.md, vertical = BasketbolSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
         ) {
             if (history != null) {
                 Row(
@@ -1155,13 +1147,11 @@ private fun TeamFranchiseSnapshotCard(
                     Text(
                         text = "ALL-TIME RECORD",
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
                         text = "${formatCommaNumber(history.totalWins.toString())}-${formatCommaNumber(history.totalLosses.toString())} (${history.totalSeasons} seasons)",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
+                        style = BasketbolNumericStyles.tableCellEmphasis,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                 }
@@ -1170,13 +1160,11 @@ private fun TeamFranchiseSnapshotCard(
                 if (history != null) {
                     HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)) {
                     Text(
                         text = "CHAMPIONSHIP YEARS",
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        letterSpacing = 0.4.sp
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
                         text = achievement.championshipYears,
@@ -1194,7 +1182,7 @@ private fun TeamQuickLeadersPreviewCard(
     history: FranchiseHistory,
     onSeeFullHistory: () -> Unit
 ) {
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
     val categories = listOf("PTS" to "Points", "REB" to "Rebounds", "AST" to "Assists", "STL" to "Steals", "BLK" to "Blocks", "3PM" to "3-Pointers")
     val topEntries = categories.mapNotNull { (key, label) ->
         history.leaders[key]?.firstOrNull()?.let { leader -> Triple(key, label, leader) }
@@ -1204,12 +1192,12 @@ private fun TeamQuickLeadersPreviewCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = BasketbolSpacing.lg)
             .clip(cardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(BasketbolSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1219,9 +1207,7 @@ private fun TeamQuickLeadersPreviewCard(
             Text(
                 text = "ALL-TIME FRANCHISE LEADERS",
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                letterSpacing = 0.5.sp
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
                 text = "Full History →",
@@ -1235,35 +1221,34 @@ private fun TeamQuickLeadersPreviewCard(
         topEntries.chunked(2).forEach { pair ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
             ) {
                 pair.forEach { (_, label, leader) ->
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(BasketbolRadii.mediumShape)
                             .background(MaterialTheme.colorScheme.background)
-                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
-                            .padding(horizontal = 10.dp, vertical = 9.dp),
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, BasketbolRadii.mediumShape)
+                            .padding(horizontal = BasketbolSpacing.md, vertical = BasketbolSpacing.sm),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
                             text = label.uppercase(Locale.US),
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
                             text = leader.name,
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onBackground,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = formatCommaNumber(leader.value.toString()),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
+                            style = BasketbolNumericStyles.tableCellEmphasis,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
@@ -1276,24 +1261,22 @@ private fun TeamQuickLeadersPreviewCard(
 
 @Composable
 private fun TeamCoachCard(coachName: String) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = BasketbolRadii.largeShape
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = BasketbolSpacing.lg)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = BasketbolSpacing.md, vertical = BasketbolSpacing.sm),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = "HEAD COACH",
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            letterSpacing = 0.5.sp
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
             text = coachName,
@@ -1306,23 +1289,21 @@ private fun TeamCoachCard(coachName: String) {
 
 @Composable
 private fun FranchiseAllTimeBannerCard(history: FranchiseHistory) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = BasketbolRadii.largeShape
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = BasketbolSpacing.lg)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(BasketbolSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
     ) {
         Text(
             text = "FRANCHISE HISTORY (${history.firstSeason - 1}–2027)",
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            letterSpacing = 0.5.sp
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1350,13 +1331,12 @@ private fun HistoryBannerStat(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
+            style = BasketbolNumericStyles.statValue,
             color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
             maxLines = 1
         )
@@ -1369,20 +1349,20 @@ private fun HistoricalSeasonRowCard(
     currentTeamName: String,
     onClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(16.dp)
-    val goldColor = Color(0xFFD97706)
+    val shape = BasketbolRadii.largeShape
+    val goldColor = statusWarningColor()
     val borderColor = if (season.isChampion) goldColor.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .padding(horizontal = BasketbolSpacing.lg, vertical = BasketbolSpacing.xs)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, borderColor, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 11.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+            .padding(horizontal = BasketbolSpacing.md, vertical = BasketbolSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1391,35 +1371,33 @@ private fun HistoricalSeasonRowCard(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs),
                 modifier = Modifier.weight(1f)
             ) {
                 Text(
                     text = season.seasonLabel,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
+                    style = BasketbolNumericStyles.statValue,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 if (season.league != "NBA") {
                     Text(
                         text = season.league,
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
-                            .clip(CircleShape)
+                            .clip(BasketbolRadii.smallShape)
                             .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                            .padding(horizontal = BasketbolSpacing.xs, vertical = 2.dp)
                     )
                 }
                 if (season.isChampion) {
                     Row(
                         modifier = Modifier
-                            .clip(CircleShape)
-                            .background(goldColor.copy(alpha = 0.16f))
-                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                            .clip(BasketbolRadii.smallShape)
+                            .background(goldColor.copy(alpha = 0.14f))
+                            .padding(horizontal = BasketbolSpacing.sm, vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
                     ) {
                         Icon(
                             imageVector = PhosphorIcons.TrophyFill,
@@ -1429,38 +1407,37 @@ private fun HistoricalSeasonRowCard(
                         )
                         Text(
                             text = season.championshipLabel.uppercase(Locale.US),
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
                             color = goldColor
                         )
                     }
                 } else if (season.madePlayoffs) {
                     Text(
                         text = "PLAYOFFS",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
-                            .clip(CircleShape)
+                            .clip(BasketbolRadii.smallShape)
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                            .padding(horizontal = BasketbolSpacing.sm, vertical = 2.dp)
                     )
                 }
             }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
             ) {
                 Text(
                     text = season.recordText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
+                    style = BasketbolNumericStyles.tableCellEmphasis,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
                     text = season.winPctText,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = BasketbolNumericStyles.tableCell,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Icon(
@@ -1476,7 +1453,6 @@ private fun HistoricalSeasonRowCard(
             Text(
                 text = season.teamName,
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.primary
             )
         }
@@ -1495,7 +1471,7 @@ private fun HistoricalSeasonRowCard(
         if (statChips.isNotEmpty()) {
             Text(
                 text = statChips.joinToString(" × "),
-                style = MaterialTheme.typography.labelSmall,
+                style = BasketbolNumericStyles.tableHeader,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -1506,7 +1482,7 @@ private fun HistoricalSeasonRowCard(
 
 @Composable
 private fun FranchiseRecordsCard(records: FranchiseRecords) {
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
     val itemsList = listOfNotNull(
         records.bestSeason.takeIf { it.isNotBlank() }?.let { "Best Record" to it },
         records.highestPpg.takeIf { it.isNotBlank() }?.let { "Highest Scoring" to it },
@@ -1518,25 +1494,23 @@ private fun FranchiseRecordsCard(records: FranchiseRecords) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = BasketbolSpacing.lg)
             .clip(cardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(BasketbolSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
     ) {
         Text(
             text = "SINGLE-SEASON FRANCHISE RECORDS",
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            letterSpacing = 0.5.sp
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         itemsList.forEachIndexed { idx, (label, value) ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 4.dp),
+                    .padding(vertical = BasketbolSpacing.xs),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1547,8 +1521,7 @@ private fun FranchiseRecordsCard(records: FranchiseRecords) {
                 )
                 Text(
                     text = value,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
+                    style = BasketbolNumericStyles.tableCellEmphasis,
                     color = MaterialTheme.colorScheme.onBackground
                 )
             }
@@ -1565,29 +1538,27 @@ private fun FranchiseLeadersCard(
     selectedCategory: String,
     onSelectCategory: (String) -> Unit
 ) {
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
     val categories = listOf("PTS", "REB", "AST", "STL", "BLK", "3PM", "GP")
     val activeLeaders = leadersMap[selectedCategory].orEmpty()
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = BasketbolSpacing.lg)
             .clip(cardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(BasketbolSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
     ) {
         Text(
             text = "ALL-TIME FRANCHISE LEADERS",
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            letterSpacing = 0.5.sp
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)) {
             items(categories, key = { it }) { cat ->
                 TeamFilterChip(
                     label = cat,
@@ -1608,36 +1579,37 @@ private fun FranchiseLeadersCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 4.dp),
+                        .padding(vertical = BasketbolSpacing.xs),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "${idx + 1}",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
+                        style = BasketbolNumericStyles.tableCellEmphasis,
                         color = if (idx == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.width(24.dp)
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.width(22.dp)
                     )
+                    Spacer(modifier = Modifier.width(BasketbolSpacing.sm))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = leader.name,
                             style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         if (leader.years.isNotBlank()) {
                             Text(
                                 text = leader.years,
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
                     Text(
                         text = formatCommaNumber(leader.value.toString()),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = if (idx == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
+                        style = BasketbolNumericStyles.statValue,
+                        color = if (idx == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
+                        textAlign = TextAlign.End
                     )
                 }
                 if (idx < activeLeaders.lastIndex) {
@@ -1650,20 +1622,20 @@ private fun FranchiseLeadersCard(
 
 @Composable
 private fun FranchiseAwardsCard(awards: List<FranchiseAward>) {
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = BasketbolSpacing.lg)
             .clip(cardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(BasketbolSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
         ) {
             Icon(
                 imageVector = PhosphorIcons.TrophyFill,
@@ -1674,16 +1646,14 @@ private fun FranchiseAwardsCard(awards: List<FranchiseAward>) {
             Text(
                 text = "FRANCHISE AWARD WINNERS",
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                letterSpacing = 0.5.sp
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         awards.forEachIndexed { idx, aw ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 3.dp),
+                    .padding(vertical = BasketbolSpacing.xs),
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -1691,26 +1661,26 @@ private fun FranchiseAwardsCard(awards: List<FranchiseAward>) {
                     Text(
                         text = aw.player,
                         style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
                         text = "${aw.award} × ${aw.years}",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 if (aw.count > 1) {
                     Text(
                         text = "${aw.count}x",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
+                        style = BasketbolNumericStyles.tableHeader,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
-                            .padding(start = 8.dp)
-                            .clip(CircleShape)
+                            .padding(start = BasketbolSpacing.sm)
+                            .clip(BasketbolRadii.smallShape)
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                            .padding(horizontal = BasketbolSpacing.sm, vertical = 2.dp)
                     )
                 }
             }
@@ -1723,20 +1693,20 @@ private fun FranchiseAwardsCard(awards: List<FranchiseAward>) {
 
 @Composable
 private fun FranchiseAllStarsCard(allStars: List<FranchiseAllStar>) {
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = BasketbolSpacing.lg)
             .clip(cardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(BasketbolSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
         ) {
             Icon(
                 imageVector = PhosphorIcons.StarFill,
@@ -1747,16 +1717,14 @@ private fun FranchiseAllStarsCard(allStars: List<FranchiseAllStar>) {
             Text(
                 text = "MOST ALL-STAR SELECTIONS",
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                letterSpacing = 0.5.sp
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         allStars.forEachIndexed { idx, star ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 3.dp),
+                    .padding(vertical = BasketbolSpacing.xs),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1768,8 +1736,7 @@ private fun FranchiseAllStarsCard(allStars: List<FranchiseAllStar>) {
                 )
                 Text(
                     text = "${star.count}x All-Star",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    style = BasketbolNumericStyles.tableCellEmphasis,
                     color = MaterialTheme.colorScheme.primary
                 )
             }
@@ -1782,26 +1749,24 @@ private fun FranchiseAllStarsCard(allStars: List<FranchiseAllStar>) {
 
 @Composable
 private fun FranchiseLineageCard(eras: List<FranchiseEra>) {
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = BasketbolSpacing.lg)
             .clip(cardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(BasketbolSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
     ) {
         Text(
             text = "FRANCHISE TIMELINE & ERAS",
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            letterSpacing = 0.5.sp
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         eras.forEachIndexed { idx, era ->
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1810,21 +1775,20 @@ private fun FranchiseLineageCard(eras: List<FranchiseEra>) {
                     Text(
                         text = era.name,
                         style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.weight(1f)
                     )
                     Text(
                         text = "${era.years} (${era.league})",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
+                        style = BasketbolNumericStyles.tableHeader,
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
                 Text(
                     text = "Record: ${formatCommaNumber(era.wins.toString())}-${formatCommaNumber(era.losses.toString())}" +
                         if (era.arenas.isNotEmpty()) " × ${era.arenas.joinToString(", ")}" else "",
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -1840,23 +1804,22 @@ private fun FranchiseRetiredNumbersCard(
     retired: List<RetiredNumber>,
     accentColor: Color
 ) {
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
+    val hofColor = statusWarningColor()
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = BasketbolSpacing.lg)
             .clip(cardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(BasketbolSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
     ) {
         Text(
             text = "RETIRED JERSEY NUMBERS (${retired.size})",
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            letterSpacing = 0.5.sp
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (retired.isEmpty()) {
             Text(
@@ -1869,22 +1832,21 @@ private fun FranchiseRetiredNumbersCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 3.dp),
+                        .padding(vertical = BasketbolSpacing.xs),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.md)
                 ) {
                     Box(
                         modifier = Modifier
                             .size(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(BasketbolRadii.mediumShape)
                             .background(accentColor.copy(alpha = 0.14f))
-                            .border(1.dp, accentColor.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
+                            .border(1.dp, accentColor.copy(alpha = 0.35f), BasketbolRadii.mediumShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = item.number,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
+                            style = BasketbolNumericStyles.statValue,
                             color = accentColor,
                             maxLines = 1
                         )
@@ -1892,24 +1854,24 @@ private fun FranchiseRetiredNumbersCard(
                     Column(modifier = Modifier.weight(1f)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
                         ) {
                             Text(
                                 text = item.name,
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onBackground
                             )
                             if (item.hof) {
                                 Text(
                                     text = "HOF",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFD97706),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = hofColor,
                                     modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(Color(0xFFD97706).copy(alpha = 0.15f))
-                                        .padding(horizontal = 6.dp, vertical = 1.dp)
+                                        .clip(BasketbolRadii.smallShape)
+                                        .background(hofColor.copy(alpha = 0.14f))
+                                        .padding(horizontal = BasketbolSpacing.xs, vertical = 2.dp)
                                 )
                             }
                         }
@@ -1940,26 +1902,25 @@ private fun AchievementStatCard(
     label: String,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = BasketbolRadii.largeShape
     Column(
         modifier = modifier
             .clip(shape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-            .padding(vertical = 11.dp, horizontal = 6.dp),
+            .padding(vertical = BasketbolSpacing.sm, horizontal = BasketbolSpacing.xs),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(
             text = value,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
+            style = BasketbolNumericStyles.statValue,
             color = MaterialTheme.colorScheme.primary,
             maxLines = 1
         )
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1
         )
@@ -2030,15 +1991,16 @@ private fun RosterPlayerRow(
                     modifier = Modifier.weight(1f, fill = false)
                 )
                 if (injury != null && injury.status.isNotBlank()) {
+                    val injColor = statusNegativeColor()
                     Text(
                         text = injury.status.uppercase(Locale.US),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFFEF4444),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = injColor,
                         modifier = Modifier
-                            .clip(CircleShape)
-                            .background(Color(0xFFEF4444).copy(alpha = 0.14f))
-                            .padding(horizontal = 6.dp, vertical = 1.dp)
+                            .clip(BasketbolRadii.smallShape)
+                            .background(injColor.copy(alpha = 0.14f))
+                            .padding(horizontal = BasketbolSpacing.xs, vertical = 2.dp)
                     )
                 }
             }
@@ -2092,14 +2054,14 @@ private fun TeamScheduleCard(
     timeZone: TimeZone,
     onGameClick: (NbaEvent) -> Unit
 ) {
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
     val dateFormatter = remember(timeZone.id) {
         SimpleDateFormat("MMM d", Locale.US).apply { this.timeZone = timeZone }
     }
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = BasketbolSpacing.lg)
             .clip(cardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
@@ -2172,49 +2134,47 @@ private fun TeamScheduleCard(
 
                 when {
                     isFinal -> {
-                        val badgeColor = if (won) Color(0xFF22C55E) else MaterialTheme.colorScheme.onSurfaceVariant
+                        val badgeColor = if (won) statusPositiveColor() else MaterialTheme.colorScheme.onSurfaceVariant
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
                         ) {
                             Text(
                                 text = "${selfComp?.score ?: "-"}-${oppComp?.score ?: "-"}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold,
+                                style = BasketbolNumericStyles.tableCellEmphasis,
                                 color = MaterialTheme.colorScheme.onBackground
                             )
                             Text(
                                 text = if (won) "W" else "L",
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 color = badgeColor,
                                 modifier = Modifier
-                                    .clip(CircleShape)
+                                    .clip(BasketbolRadii.smallShape)
                                     .background(badgeColor.copy(alpha = 0.14f))
-                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                                    .padding(horizontal = BasketbolSpacing.sm, vertical = 2.dp)
                             )
                         }
                     }
                     isLive -> {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
                         ) {
                             Text(
                                 text = "${selfComp?.score ?: "0"}-${oppComp?.score ?: "0"}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold,
+                                style = BasketbolNumericStyles.tableCellEmphasis,
                                 color = MaterialTheme.colorScheme.onBackground
                             )
                             Text(
                                 text = "LIVE",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.tertiary,
                                 modifier = Modifier
-                                    .clip(CircleShape)
+                                    .clip(BasketbolRadii.smallShape)
                                     .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.14f))
-                                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                                    .padding(horizontal = BasketbolSpacing.sm, vertical = 2.dp)
                             )
                         }
                     }
@@ -2245,14 +2205,12 @@ private fun TeamDetailSectionHeader(title: String) {
     Text(
         text = title,
         style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        letterSpacing = 0.5.sp,
         modifier = Modifier.padding(
-            start = 18.dp,
-            end = 18.dp,
-            top = 14.dp,
-            bottom = 6.dp
+            start = BasketbolSpacing.lg,
+            end = BasketbolSpacing.lg,
+            top = BasketbolSpacing.md,
+            bottom = BasketbolSpacing.xs
         )
     )
 }
@@ -2262,19 +2220,19 @@ private fun TeamLogoEraCard(
     era: TeamLogoEra,
     onClick: () -> Unit
 ) {
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 5.dp)
+            .padding(horizontal = BasketbolSpacing.lg, vertical = BasketbolSpacing.xs)
             .clip(cardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = BasketbolSpacing.md, vertical = BasketbolSpacing.md),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
+        horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.md)
     ) {
         AsyncImage(
             model = era.logoUrl,
@@ -2288,8 +2246,8 @@ private fun TeamLogoEraCard(
         ) {
             Text(
                 text = era.years,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
+                style = BasketbolNumericStyles.tableHeader,
+                fontWeight = FontWeight.SemiBold,
                 color = if (era.years == "Current") {
                     MaterialTheme.colorScheme.primary
                 } else {
@@ -2299,7 +2257,7 @@ private fun TeamLogoEraCard(
             Text(
                 text = era.label,
                 style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onBackground
             )
         }
@@ -2321,12 +2279,12 @@ private fun LogoPreviewDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
+                .clip(BasketbolRadii.largeShape)
                 .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(22.dp))
-                .padding(20.dp),
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, BasketbolRadii.largeShape)
+                .padding(BasketbolSpacing.lg),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.md)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -2336,14 +2294,12 @@ private fun LogoPreviewDialog(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = era.years,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
+                        style = BasketbolNumericStyles.tableHeader,
                         color = MaterialTheme.colorScheme.primary
                     )
                     Text(
                         text = era.label,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                 }
@@ -2362,7 +2318,7 @@ private fun LogoPreviewDialog(
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .size(240.dp)
-                    .padding(8.dp)
+                    .padding(BasketbolSpacing.sm)
             )
         }
     }
@@ -2376,8 +2332,8 @@ private fun TeamJerseyGridRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 5.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(horizontal = BasketbolSpacing.lg, vertical = BasketbolSpacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
     ) {
         jerseys.forEach { jersey ->
             TeamJerseyCard(
@@ -2398,7 +2354,7 @@ private fun TeamJerseyCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
     val isHighlightedEdition = jersey.category == JerseyCategory.CURRENT ||
         jersey.edition.equals("Specter", ignoreCase = true) ||
         jersey.edition.equals("City", ignoreCase = true) ||
@@ -2413,9 +2369,9 @@ private fun TeamJerseyCard(
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
             .clickable(onClick = onClick)
-            .padding(12.dp),
+            .padding(BasketbolSpacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -2425,7 +2381,7 @@ private fun TeamJerseyCard(
             Text(
                 text = jersey.edition,
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = if (isHighlightedEdition) FontWeight.SemiBold else FontWeight.Medium,
                 color = if (isHighlightedEdition) {
                     MaterialTheme.colorScheme.primary
                 } else {
@@ -2436,7 +2392,7 @@ private fun TeamJerseyCard(
             )
             Text(
                 text = jersey.years,
-                style = MaterialTheme.typography.labelSmall,
+                style = BasketbolNumericStyles.tableHeader,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
             )
@@ -2454,7 +2410,7 @@ private fun TeamJerseyCard(
         Text(
             text = jersey.name,
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center,
             maxLines = 2,
@@ -2473,12 +2429,12 @@ private fun JerseyPreviewDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
+                .clip(BasketbolRadii.largeShape)
                 .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(22.dp))
-                .padding(20.dp),
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, BasketbolRadii.largeShape)
+                .padding(BasketbolSpacing.lg),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.md)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -2489,13 +2445,11 @@ private fun JerseyPreviewDialog(
                     Text(
                         text = "${jersey.edition} × ${jersey.years}",
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
                     )
                     Text(
                         text = jersey.name,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                 }
@@ -2514,7 +2468,7 @@ private fun JerseyPreviewDialog(
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .size(260.dp)
-                    .padding(8.dp)
+                    .padding(BasketbolSpacing.sm)
             )
 
             if (jersey.description.isNotBlank()) {
@@ -2523,7 +2477,9 @@ private fun JerseyPreviewDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .widthIn(max = BasketbolLayout.maxReadingWidth)
+                        .fillMaxWidth()
                 )
             }
         }

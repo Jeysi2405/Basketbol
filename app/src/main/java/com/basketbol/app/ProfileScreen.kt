@@ -68,6 +68,8 @@ import com.basketbol.app.ui.components.BasketbolTopBar
 import com.basketbol.app.ui.components.PhosphorIcons
 import com.basketbol.app.ui.components.RosterListSkeleton
 import com.basketbol.app.ui.components.StateMessage
+import com.basketbol.app.ui.theme.BasketbolRadii
+import com.basketbol.app.ui.theme.BasketbolSpacing
 
 @Composable
 fun ProfileScreen(
@@ -236,9 +238,7 @@ private fun CreateProfileForm(
                 Text(
                     text = "DISPLAY NAME",
                     style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    letterSpacing = 0.5.sp
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 CompactProfileInput(
                     value = displayName,
@@ -400,7 +400,7 @@ private fun CreateProfileForm(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
                 .height(48.dp),
-            shape = RoundedCornerShape(14.dp),
+            shape = BasketbolRadii.mediumShape,
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
@@ -515,34 +515,32 @@ private fun ActiveProfileContent(
                         Text(
                             text = initial,
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground
                         )
                     }
                 }
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(BasketbolSpacing.md))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = profile.displayName,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = "Local profile",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 Box(
                     modifier = Modifier
-                        .clip(CircleShape)
+                        .clip(BasketbolRadii.smallShape)
                         .background(MaterialTheme.colorScheme.background)
-                        .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                        .border(1.dp, MaterialTheme.colorScheme.outline, BasketbolRadii.smallShape)
                         .clickable { showEditNameDialog = true }
-                        .padding(horizontal = 14.dp, vertical = 6.dp)
+                        .padding(horizontal = BasketbolSpacing.md, vertical = BasketbolSpacing.xs)
                 ) {
                     Text(
                         text = "Edit",
@@ -559,12 +557,12 @@ private fun ActiveProfileContent(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .padding(horizontal = BasketbolSpacing.lg)
+                    .clip(BasketbolRadii.mediumShape)
                     .background(MaterialTheme.colorScheme.surface)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, BasketbolRadii.mediumShape)
                     .clickable(onClick = onDismissMessage)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = BasketbolSpacing.md, vertical = BasketbolSpacing.sm),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -808,12 +806,11 @@ private fun ActiveProfileContent(
         AlertDialog(
             onDismissRequest = { showEditNameDialog = false },
             containerColor = MaterialTheme.colorScheme.background,
-            shape = RoundedCornerShape(22.dp),
+            shape = BasketbolRadii.largeShape,
             title = {
                 Text(
                     text = "Display name",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    style = MaterialTheme.typography.titleMedium
                 )
             },
             text = {
@@ -846,12 +843,11 @@ private fun ActiveProfileContent(
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
             containerColor = MaterialTheme.colorScheme.background,
-            shape = RoundedCornerShape(22.dp),
+            shape = BasketbolRadii.largeShape,
             title = {
                 Text(
                     text = "Delete local profile?",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    style = MaterialTheme.typography.titleMedium
                 )
             },
             text = {
@@ -967,11 +963,11 @@ private fun ProfileAlertToggleRow(
 private fun ProfileCardGroup(
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = BasketbolSpacing.lg)
             .clip(cardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape),
@@ -984,7 +980,7 @@ private fun ProfileCardDivider() {
     HorizontalDivider(
         thickness = 1.dp,
         color = MaterialTheme.colorScheme.outlineVariant,
-        modifier = Modifier.padding(horizontal = 16.dp)
+        modifier = Modifier.padding(horizontal = BasketbolSpacing.lg)
     )
 }
 
@@ -993,10 +989,13 @@ private fun ProfileSectionHeader(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        letterSpacing = 0.6.sp,
-        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 7.dp)
+        modifier = Modifier.padding(
+            start = BasketbolSpacing.lg,
+            end = BasketbolSpacing.lg,
+            top = BasketbolSpacing.lg,
+            bottom = BasketbolSpacing.sm
+        )
     )
 }
 
@@ -1006,7 +1005,7 @@ private fun CompactProfileInput(
     onValueChange: (String) -> Unit,
     placeholder: String
 ) {
-    val fieldShape = RoundedCornerShape(14.dp)
+    val fieldShape = BasketbolRadii.mediumShape
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -1043,7 +1042,7 @@ private fun SheetSearchBar(
     placeholder: String,
     onQueryChange: (String) -> Unit
 ) {
-    val fieldShape = RoundedCornerShape(14.dp)
+    val fieldShape = BasketbolRadii.mediumShape
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1164,7 +1163,6 @@ private fun PlayerPickerBottomSheet(
                 Text(
                     text = "Favorite Player",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 if (selectedPlayerId.isNotEmpty()) {
@@ -1181,7 +1179,7 @@ private fun PlayerPickerBottomSheet(
                 ) {
                     items(teams, key = { it.id }) { team ->
                         val isSelected = team.id == activeTeamId
-                        val chipShape = CircleShape
+                        val chipShape = BasketbolRadii.smallShape
                         Row(
                             modifier = Modifier
                                 .clip(chipShape)
@@ -1212,7 +1210,7 @@ private fun PlayerPickerBottomSheet(
                             Text(
                                 text = team.abbreviation,
                                 style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                                 color = if (isSelected) {
                                     MaterialTheme.colorScheme.onPrimary
                                 } else {
@@ -1297,7 +1295,7 @@ private fun PlayerPickerBottomSheet(
                                     Text(
                                         text = player.displayName,
                                         style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                                         color = MaterialTheme.colorScheme.onBackground
                                     )
                                     val pos = player.position?.abbreviation.orEmpty()
@@ -1368,7 +1366,6 @@ private fun TeamPickerBottomSheet(
                 Text(
                     text = "Favorite Team",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 if (selectedTeamId.isNotEmpty()) {
@@ -1426,7 +1423,7 @@ private fun TeamPickerBottomSheet(
                                 Text(
                                     text = team.displayName,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                                     color = MaterialTheme.colorScheme.onBackground,
                                     modifier = Modifier.weight(1f)
                                 )

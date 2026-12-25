@@ -65,6 +65,9 @@ import com.basketbol.app.ui.components.GameDetailSkeleton
 import com.basketbol.app.ui.components.PhosphorIcons
 import com.basketbol.app.ui.components.StateMessage
 import com.basketbol.app.ui.theme.BasketbolMotion
+import com.basketbol.app.ui.theme.BasketbolNumericStyles
+import com.basketbol.app.ui.theme.BasketbolRadii
+import com.basketbol.app.ui.theme.BasketbolSpacing
 
 private enum class GameDetailTab(val label: String) {
     BOX_SCORE("Box Score"),
@@ -429,7 +432,7 @@ private fun MatchupHeroCard(
     val awayLeading = hasScores && awayScoreNum > homeScoreNum
     val homeLeading = hasScores && homeScoreNum > awayScoreNum
 
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
     val borderColor = if (isGameLive) {
         MaterialTheme.colorScheme.tertiary.copy(alpha = 0.48f)
     } else {
@@ -439,17 +442,17 @@ private fun MatchupHeroCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .padding(horizontal = BasketbolSpacing.lg, vertical = BasketbolSpacing.xs)
             .clip(cardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, borderColor, cardShape)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = BasketbolSpacing.md, vertical = BasketbolSpacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
     ) {
         Row(
             modifier = Modifier
-                .clip(CircleShape)
+                .clip(BasketbolRadii.smallShape)
                 .background(
                     if (isGameLive) {
                         MaterialTheme.colorScheme.tertiary.copy(alpha = 0.14f)
@@ -460,11 +463,11 @@ private fun MatchupHeroCard(
                 .border(
                     width = 1.dp,
                     color = if (isGameLive) Color.Transparent else MaterialTheme.colorScheme.outlineVariant,
-                    shape = CircleShape
+                    shape = BasketbolRadii.smallShape
                 )
-                .padding(horizontal = 10.dp, vertical = 4.dp),
+                .padding(horizontal = BasketbolSpacing.sm, vertical = BasketbolSpacing.xs),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
         ) {
             if (isGameLive) {
                 Box(
@@ -476,7 +479,7 @@ private fun MatchupHeroCard(
             Text(
                 text = statusLabel.ifBlank { if (isGameLive) "LIVE" else "SCHEDULED" },
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
+                fontWeight = if (isGameLive) FontWeight.SemiBold else FontWeight.Medium,
                 color = if (isGameLive) {
                     MaterialTheme.colorScheme.tertiary
                 } else {
@@ -505,9 +508,8 @@ private fun MatchupHeroCard(
             Text(
                 text = if (hasScores) "–" else "AT",
                 style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 8.dp)
+                modifier = Modifier.padding(horizontal = BasketbolSpacing.sm)
             )
 
             MatchupTeamSlot(
@@ -541,24 +543,24 @@ private fun MatchupTeamSlot(
 ) {
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(BasketbolRadii.mediumShape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 4.dp),
+            .padding(horizontal = BasketbolSpacing.xs, vertical = BasketbolSpacing.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (alignEnd) Arrangement.End else Arrangement.Start
     ) {
         if (alignEnd && hasScores) {
             Text(
                 text = score,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = if (isLeading) FontWeight.Bold else FontWeight.Medium,
+                style = BasketbolNumericStyles.scoreLarge,
+                fontWeight = if (isLeading) FontWeight.Bold else FontWeight.Normal,
                 color = if (isLeading) {
                     MaterialTheme.colorScheme.onBackground
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 }
             )
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(BasketbolSpacing.md))
         }
 
         Column(
@@ -578,7 +580,7 @@ private fun MatchupTeamSlot(
             Text(
                 text = abbr,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (isLeading || !hasScores) FontWeight.Bold else FontWeight.Medium,
+                fontWeight = if (isLeading || !hasScores) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (isTrailing) {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 } else {
@@ -587,17 +589,17 @@ private fun MatchupTeamSlot(
             )
             Text(
                 text = role,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
         if (!alignEnd && hasScores) {
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(BasketbolSpacing.md))
             Text(
                 text = score,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = if (isLeading) FontWeight.Bold else FontWeight.Medium,
+                style = BasketbolNumericStyles.scoreLarge,
+                fontWeight = if (isLeading) FontWeight.Bold else FontWeight.Normal,
                 color = if (isLeading) {
                     MaterialTheme.colorScheme.onBackground
                 } else {
@@ -615,22 +617,22 @@ private fun <T> GameSegmentedBar(
     label: (T) -> String,
     logo: (T) -> String = { "" },
     onSelect: (T) -> Unit,
-    horizontalPadding: Dp = 16.dp
+    horizontalPadding: Dp = BasketbolSpacing.lg
 ) {
-    val trackShape = RoundedCornerShape(14.dp)
+    val trackShape = BasketbolRadii.mediumShape
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = horizontalPadding, vertical = 4.dp)
+            .padding(horizontal = horizontalPadding, vertical = BasketbolSpacing.xs)
             .clip(trackShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, trackShape)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+            .padding(BasketbolSpacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
     ) {
         items.forEach { item ->
             val isSelected = item == selectedItem
-            val pillShape = RoundedCornerShape(10.dp)
+            val pillShape = BasketbolRadii.smallShape
             val pillBg by animateColorAsState(
                 targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
                 animationSpec = tween(
@@ -645,9 +647,9 @@ private fun <T> GameSegmentedBar(
                     .clip(pillShape)
                     .background(pillBg)
                     .clickable { onSelect(item) }
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = BasketbolSpacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+                horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs, Alignment.CenterHorizontally)
             ) {
                 val logoUrl = logo(item)
                 if (logoUrl.isNotEmpty()) {
@@ -661,7 +663,7 @@ private fun <T> GameSegmentedBar(
                 Text(
                     text = label(item),
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (isSelected) {
                         MaterialTheme.colorScheme.onPrimary
                     } else {
@@ -682,13 +684,12 @@ private fun BoxScoreHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 30.dp, vertical = 6.dp),
+            .padding(horizontal = BasketbolSpacing.lg + BasketbolSpacing.md, vertical = BasketbolSpacing.xs),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = "PLAYER",
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f)
         )
@@ -696,8 +697,8 @@ private fun BoxScoreHeader(
             val isSelected = activeSort == col
             Text(
                 text = if (isSelected) "${col.label}↓" else col.label,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                style = BasketbolNumericStyles.tableHeader,
+                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                 color = if (isSelected) {
                     MaterialTheme.colorScheme.primary
                 } else {
@@ -728,11 +729,11 @@ private fun BoxScoreGroupCard(
     onToggleExpand: (String) -> Unit,
     onPlayerClick: (PlayerProfileTarget) -> Unit
 ) {
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = BasketbolSpacing.lg)
             .clip(cardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
@@ -740,10 +741,8 @@ private fun BoxScoreGroupCard(
         Text(
             text = title,
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            letterSpacing = 0.5.sp,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
+            modifier = Modifier.padding(horizontal = BasketbolSpacing.md, vertical = BasketbolSpacing.sm)
         )
         HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
 
@@ -879,8 +878,7 @@ private fun PlayerStatRow(
                 val isFocused = activeSort == col
                 Text(
                     text = getStat(col.statKey),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (isFocused || col == BoxScoreSort.PTS) FontWeight.SemiBold else FontWeight.Normal,
+                    style = if (isFocused || col == BoxScoreSort.PTS) BasketbolNumericStyles.tableCellEmphasis else BasketbolNumericStyles.tableCell,
                     color = if (col == BoxScoreSort.MIN && !isFocused) {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     } else {
@@ -900,21 +898,21 @@ private fun PlayerStatRow(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .padding(start = BasketbolSpacing.md, end = BasketbolSpacing.md, bottom = BasketbolSpacing.md)
+                    .clip(BasketbolRadii.mediumShape)
                     .background(MaterialTheme.colorScheme.background)
                     .border(
                         width = 1.dp,
                         color = MaterialTheme.colorScheme.outlineVariant,
-                        shape = RoundedCornerShape(14.dp)
+                        shape = BasketbolRadii.mediumShape
                     )
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(BasketbolSpacing.md),
+                verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.md)
                 ) {
                     val avatarUrl = athleteStat.athlete.avatarUrl()
                     PreviewAvatar(
@@ -925,34 +923,33 @@ private fun PlayerStatRow(
 
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
                     ) {
                         Text(
                             text = athleteStat.athlete.displayName,
                             style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
                             text = "#$jersey $pos × ${if (athleteStat.starter) "Starter" else "Bench"}",
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         if (highlightBadges.isNotEmpty()) {
                             FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs),
+                                verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
                             ) {
                                 highlightBadges.forEach { badge ->
                                     Text(
                                         text = badge,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier
-                                            .clip(CircleShape)
+                                            .clip(BasketbolRadii.smallShape)
                                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-                                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                                            .padding(horizontal = BasketbolSpacing.sm, vertical = 2.dp)
                                     )
                                 }
                             }
@@ -962,13 +959,13 @@ private fun PlayerStatRow(
                     if (athleteStat.athlete.id.isNotBlank()) {
                         Row(
                             modifier = Modifier
-                                .clip(CircleShape)
+                                .clip(BasketbolRadii.smallShape)
                                 .background(MaterialTheme.colorScheme.surface)
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, BasketbolRadii.smallShape)
                                 .clickable(onClick = onOpenProfile)
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                                .padding(horizontal = BasketbolSpacing.sm, vertical = BasketbolSpacing.xs),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
                         ) {
                             Text(
                                 text = "Profile",
@@ -1030,13 +1027,12 @@ private fun HighlightStatCell(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            style = BasketbolNumericStyles.tableHeader,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold,
+            style = BasketbolNumericStyles.tableCellEmphasis,
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1
         )
@@ -1051,7 +1047,7 @@ private fun QuarterScoresCard(
     homeScore: String,
     quarterScores: TeamQuarterScores
 ) {
-    val cardShape = RoundedCornerShape(16.dp)
+    val cardShape = BasketbolRadii.largeShape
     val periodCount = quarterScores.periodCount
     val awayNum = awayScore.toIntOrNull() ?: 0
     val homeNum = homeScore.toIntOrNull() ?: 0
@@ -1059,12 +1055,12 @@ private fun QuarterScoresCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .padding(horizontal = BasketbolSpacing.lg, vertical = BasketbolSpacing.xs)
             .clip(cardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+            .padding(horizontal = BasketbolSpacing.md, vertical = BasketbolSpacing.sm),
+        verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1072,28 +1068,26 @@ private fun QuarterScoresCard(
         ) {
             Text(
                 text = "TEAM",
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.width(52.dp)
             )
             for (i in 0 until periodCount) {
                 Text(
                     text = periodShortLabel(i),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                    fontWeight = FontWeight.SemiBold,
+                    style = BasketbolNumericStyles.tableHeader,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
+                    textAlign = TextAlign.End,
                     modifier = Modifier.weight(1f)
                 )
             }
             Text(
                 text = "T",
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                fontWeight = FontWeight.Bold,
+                style = BasketbolNumericStyles.tableHeader,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.End,
-                modifier = Modifier.width(34.dp)
+                modifier = Modifier.width(38.dp)
             )
         }
 
@@ -1131,26 +1125,25 @@ private fun QuarterScoreRow(
         Text(
             text = abbr,
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (isLeading) FontWeight.Bold else FontWeight.Medium,
+            fontWeight = if (isLeading) FontWeight.SemiBold else FontWeight.Normal,
             color = if (isLeading) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.width(52.dp)
         )
         for (i in 0 until periodCount) {
             Text(
                 text = periods.getOrNull(i) ?: "-",
-                style = MaterialTheme.typography.bodyMedium,
+                style = BasketbolNumericStyles.tableCell,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
+                textAlign = TextAlign.End,
                 modifier = Modifier.weight(1f)
             )
         }
         Text(
             text = total,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold,
+            style = if (isLeading) BasketbolNumericStyles.tableCellEmphasis else BasketbolNumericStyles.tableCell,
             color = if (isLeading) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.End,
-            modifier = Modifier.width(34.dp)
+            modifier = Modifier.width(38.dp)
         )
     }
 }
@@ -1205,7 +1198,7 @@ private fun TeamComparisonCard(
     homeAbbr: String,
     comparisons: List<TeamStatComparisonRow>
 ) {
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
     val (awayColor, homeColor) = remember(awayAbbr, homeAbbr) {
         resolveMatchupColors(awayAbbr, homeAbbr)
     }
@@ -1215,8 +1208,8 @@ private fun TeamComparisonCard(
             .clip(cardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(BasketbolSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.md)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1225,31 +1218,29 @@ private fun TeamComparisonCard(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
             ) {
                 Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(awayColor))
                 Text(
                     text = awayAbbr,
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
             }
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                letterSpacing = 0.5.sp
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
             ) {
                 Text(
                     text = homeAbbr,
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(homeColor))
@@ -1273,7 +1264,7 @@ private fun TeamComparisonCard(
             val awayWeight = (row.awayNumeric / total).coerceIn(0.06f, 0.94f)
             val homeWeight = (1f - awayWeight).coerceIn(0.06f, 0.94f)
 
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1281,20 +1272,17 @@ private fun TeamComparisonCard(
                 ) {
                     Text(
                         text = row.awayDisplay,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (awayBetter) FontWeight.Bold else FontWeight.Normal,
+                        style = if (awayBetter) BasketbolNumericStyles.tableCellEmphasis else BasketbolNumericStyles.tableCell,
                         color = if (awayBetter) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
                         text = row.label,
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
                         text = row.homeDisplay,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (homeBetter) FontWeight.Bold else FontWeight.Normal,
+                        style = if (homeBetter) BasketbolNumericStyles.tableCellEmphasis else BasketbolNumericStyles.tableCell,
                         color = if (homeBetter) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -1303,7 +1291,7 @@ private fun TeamComparisonCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(6.dp)
-                        .clip(CircleShape),
+                        .clip(BasketbolRadii.smallShape),
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Box(
@@ -1394,7 +1382,7 @@ private fun PlayByPlayTab(
                 )
             }
         } else {
-            val cardShape = RoundedCornerShape(16.dp)
+            val cardShape = BasketbolRadii.largeShape
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp),
@@ -1430,21 +1418,19 @@ private fun PlayByPlayTab(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Column(
-                            modifier = Modifier.width(50.dp),
+                            modifier = Modifier.width(52.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             if (periodLabel.isNotEmpty()) {
                                 Text(
                                     text = periodLabel,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                    fontWeight = FontWeight.Bold,
+                                    style = BasketbolNumericStyles.tableHeader,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             Text(
                                 text = clockLabel.ifBlank { "-" },
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Medium,
+                                style = BasketbolNumericStyles.tableCell,
                                 color = MaterialTheme.colorScheme.onBackground
                             )
                         }
@@ -1453,8 +1439,8 @@ private fun PlayByPlayTab(
                             if (teamTag.isNotEmpty()) {
                                 Text(
                                     text = teamTag,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (play.scoringPlay) FontWeight.SemiBold else FontWeight.Medium,
                                     color = if (play.scoringPlay) {
                                         MaterialTheme.colorScheme.primary
                                     } else {
@@ -1464,7 +1450,7 @@ private fun PlayByPlayTab(
                             }
                             Text(
                                 text = play.text,
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp),
+                                style = MaterialTheme.typography.bodySmall,
                                 fontWeight = if (play.scoringPlay) FontWeight.Medium else FontWeight.Normal,
                                 color = MaterialTheme.colorScheme.onBackground
                             )
@@ -1473,18 +1459,17 @@ private fun PlayByPlayTab(
                         if (play.scoringPlay) {
                             Text(
                                 text = "${play.awayScore}-${play.homeScore}",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
+                                style = BasketbolNumericStyles.tableCellEmphasis,
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier
-                                    .clip(CircleShape)
+                                    .clip(BasketbolRadii.smallShape)
                                     .background(MaterialTheme.colorScheme.primary)
-                                    .padding(horizontal = 9.dp, vertical = 4.dp)
+                                    .padding(horizontal = BasketbolSpacing.sm, vertical = BasketbolSpacing.xs)
                             )
                         } else {
                             Text(
                                 text = "${play.awayScore}-${play.homeScore}",
-                                style = MaterialTheme.typography.labelSmall,
+                                style = BasketbolNumericStyles.tableCell,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -1503,20 +1488,20 @@ private fun PlayFilterChip(
 ) {
     Box(
         modifier = Modifier
-            .clip(CircleShape)
+            .clip(BasketbolRadii.smallShape)
             .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
             .border(
                 width = 1.dp,
                 color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                shape = CircleShape
+                shape = BasketbolRadii.smallShape
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = BasketbolSpacing.md, vertical = BasketbolSpacing.xs)
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground
         )
     }
@@ -1550,14 +1535,14 @@ private fun UpcomingGamePreviewContent(
         partitionStartersAndBench(activeRoster, activeInjuries, activeLeaderIds)
     }
 
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = BasketbolRadii.largeShape
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(horizontal = BasketbolSpacing.lg, vertical = BasketbolSpacing.sm),
+        verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.md)
     ) {
         // 1. Win Probability Card
         val predictor = preview.predictor
@@ -1590,14 +1575,11 @@ private fun UpcomingGamePreviewContent(
                     Text(
                         text = "WIN PROBABILITY",
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        letterSpacing = 0.5.sp
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
                         text = "$favoredTeam favored (${favoredPct}%)",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
+                        style = BasketbolNumericStyles.tableCellEmphasis,
                         color = if (homePct >= awayPct) homeBarColor else awayBarColor
                     )
                 }
@@ -1609,7 +1591,7 @@ private fun UpcomingGamePreviewContent(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
                     ) {
                         Box(
                             modifier = Modifier
@@ -1619,19 +1601,17 @@ private fun UpcomingGamePreviewContent(
                         )
                         Text(
                             text = "$awayTeamAbbr ${awayPct}%",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = if (awayPct > homePct) FontWeight.Bold else FontWeight.Medium,
+                            style = if (awayPct > homePct) BasketbolNumericStyles.statValue else BasketbolNumericStyles.tableCell,
                             color = MaterialTheme.colorScheme.onBackground
                         )
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
                     ) {
                         Text(
                             text = "$homeTeamAbbr ${homePct}%",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = if (homePct >= awayPct) FontWeight.Bold else FontWeight.Medium,
+                            style = if (homePct >= awayPct) BasketbolNumericStyles.statValue else BasketbolNumericStyles.tableCell,
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Box(
@@ -1646,8 +1626,8 @@ private fun UpcomingGamePreviewContent(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(10.dp)
-                        .clip(CircleShape),
+                        .height(8.dp)
+                        .clip(BasketbolRadii.smallShape),
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Box(
@@ -1692,9 +1672,7 @@ private fun UpcomingGamePreviewContent(
                     Text(
                         text = "GAME ODDS",
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        letterSpacing = 0.5.sp
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (!odds.provider?.name.isNullOrBlank()) {
                         Text(
@@ -1748,9 +1726,7 @@ private fun UpcomingGamePreviewContent(
                 Text(
                     text = "PLAYERS TO WATCH",
                     style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    letterSpacing = 0.5.sp
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 watchPlayers.forEachIndexed { idx, (abbr, entry) ->
                     val athlete = entry.athlete
@@ -1759,7 +1735,7 @@ private fun UpcomingGamePreviewContent(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(BasketbolRadii.smallShape)
                                 .clickable(enabled = athlete.id.isNotBlank()) {
                                     onPlayerClick(
                                         PlayerProfileTarget(
@@ -1803,8 +1779,7 @@ private fun UpcomingGamePreviewContent(
                             }
                             Text(
                                 text = "${entry.displayValue} PPG",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
+                                style = BasketbolNumericStyles.statValue,
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
@@ -1851,9 +1826,7 @@ private fun UpcomingGamePreviewContent(
             Text(
                 text = "INJURY REPORT",
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                letterSpacing = 0.5.sp
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (activeInjuries.isEmpty()) {
                 Text(
@@ -1873,7 +1846,7 @@ private fun UpcomingGamePreviewContent(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(BasketbolRadii.smallShape)
                                 .clickable(enabled = athlete.id.isNotBlank()) {
                                     onPlayerClick(
                                         PlayerProfileTarget(
@@ -1915,18 +1888,18 @@ private fun UpcomingGamePreviewContent(
                             }
                             Text(
                                 text = inj.status.uppercase(),
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
                                 color = if (inj.status.equals("Out", ignoreCase = true)) {
                                     MaterialTheme.colorScheme.error
                                 } else {
                                     MaterialTheme.colorScheme.primary
                                 },
                                 modifier = Modifier
-                                    .clip(CircleShape)
+                                    .clip(BasketbolRadii.smallShape)
                                     .background(MaterialTheme.colorScheme.background)
-                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, BasketbolRadii.smallShape)
+                                    .padding(horizontal = BasketbolSpacing.sm, vertical = 2.dp)
                             )
                         }
                         if (idx < activeInjuries.lastIndex) {
@@ -1990,9 +1963,7 @@ private fun RosterGroupCard(
         Text(
             text = title,
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            letterSpacing = 0.5.sp
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         players.forEachIndexed { idx, player ->
             val url = player.resolvedAvatarUrl()
@@ -2001,7 +1972,7 @@ private fun RosterGroupCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(BasketbolRadii.smallShape)
                     .clickable(enabled = player.id.isNotBlank()) {
                         onPlayerClick(
                             PlayerProfileTarget(
