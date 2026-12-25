@@ -37,6 +37,14 @@ data class ReleaseChangelog(
 
 val APP_CHANGELOGS = listOf(
     ReleaseChangelog(
+        version = "3.7",
+        date = "Dec 2026",
+        added = emptyList(),
+        changed = listOf(
+            "Replaced all app icons with Phosphor Regular and Filled icons, with Filled active tab icons in the bottom navigation bar"
+        )
+    ),
+    ReleaseChangelog(
         version = "3.6.4",
         date = "Dec 2026",
         added = emptyList(),

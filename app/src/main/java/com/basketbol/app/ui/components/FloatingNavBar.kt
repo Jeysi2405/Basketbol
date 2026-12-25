@@ -78,6 +78,7 @@ data class FloatingNavItem<T>(
     val id: T,
     val label: String,
     val icon: ImageVector,
+    val selectedIcon: ImageVector = icon,
     val hasBadge: Boolean = false
 )
 
@@ -258,6 +259,8 @@ fun <T> FloatingPillNavBar(
                         activeFraction
                     )
 
+                    val itemIcon = if (activeFraction > 0.5f) item.selectedIcon else item.icon
+
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -286,7 +289,7 @@ fun <T> FloatingPillNavBar(
                                 }
                             ) {
                                 Icon(
-                                    imageVector = item.icon,
+                                    imageVector = itemIcon,
                                     contentDescription = null,
                                     tint = itemColor,
                                     modifier = Modifier.size(22.dp)
@@ -294,7 +297,7 @@ fun <T> FloatingPillNavBar(
                             }
                         } else {
                             Icon(
-                                imageVector = item.icon,
+                                imageVector = itemIcon,
                                 contentDescription = null,
                                 tint = itemColor,
                                 modifier = Modifier.size(22.dp)

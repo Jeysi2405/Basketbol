@@ -28,12 +28,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.SportsBasketball
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -62,6 +56,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.basketbol.app.ui.components.BasketbolTopBar
 import com.basketbol.app.ui.components.LocalFloatingNavBarBottomPadding
+import com.basketbol.app.ui.components.PhosphorIcons
 import com.basketbol.app.ui.components.StateMessage
 import com.basketbol.app.ui.theme.BasketbolMotion
 import java.util.Locale
@@ -227,7 +222,7 @@ fun ScoreboardScreen(
                                 )
                             } else {
                                 Icon(
-                                    imageVector = Icons.Outlined.Person,
+                                    imageVector = PhosphorIcons.User,
                                     contentDescription = "Profile",
                                     tint = MaterialTheme.colorScheme.onBackground,
                                     modifier = Modifier.size(16.dp)
@@ -245,7 +240,7 @@ fun ScoreboardScreen(
                     } else {
                         IconButton(onClick = onOpenProfile) {
                             Icon(
-                                imageVector = Icons.Outlined.Person,
+                                imageVector = PhosphorIcons.User,
                                 contentDescription = "Profile"
                             )
                         }
@@ -343,7 +338,7 @@ fun ScoreboardScreen(
                     }
 
                     DayStepButton(
-                        icon = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
+                        icon = PhosphorIcons.CaretLeft,
                         contentDescription = "Previous day",
                         enabled = selectedDayIndex > 0,
                         onClick = {
@@ -353,7 +348,7 @@ fun ScoreboardScreen(
                         }
                     )
                     DayStepButton(
-                        icon = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        icon = PhosphorIcons.CaretRight,
                         contentDescription = "Next day",
                         enabled = selectedDayIndex < calendarDays.lastIndex,
                         onClick = {
@@ -568,7 +563,7 @@ fun ScoreboardScreen(
 
                             StateMessage(
                                 message = emptyText,
-                                icon = Icons.Outlined.SportsBasketball,
+                                icon = PhosphorIcons.Basketball,
                                 actionLabel = when {
                                     isEmptyAll -> "Retry"
                                     jumpTarget != null -> "Go to ${jumpTarget.dateLabel}"
@@ -979,7 +974,7 @@ private fun TeamScoreRow(
                 )
                 if (isFavorite) {
                     Icon(
-                        imageVector = Icons.Filled.Star,
+                        imageVector = PhosphorIcons.StarFill,
                         contentDescription = "Favorite team",
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(12.dp)

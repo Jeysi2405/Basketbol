@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -32,9 +30,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.basketbol.app.ui.components.BasketbolIcons
 import com.basketbol.app.ui.components.BasketbolSelectBox
 import com.basketbol.app.ui.components.BasketbolTopBar
+import com.basketbol.app.ui.components.PhosphorIcons
 import com.basketbol.app.ui.components.StateMessage
 
 const val CURRENT_NBA_SEASON_YEAR = 2027
@@ -157,7 +155,7 @@ fun TeamSeasonStatsScreen(
                     errorMessage != null -> {
                         StateMessage(
                             message = errorMessage,
-                            icon = Icons.Outlined.ErrorOutline,
+                            icon = PhosphorIcons.WarningCircle,
                             actionLabel = "Retry",
                             onAction = onRetry,
                             modifier = Modifier.align(Alignment.Center)
@@ -166,7 +164,7 @@ fun TeamSeasonStatsScreen(
                     seasonEntry == null -> {
                         StateMessage(
                             message = "No standings stats found for ${formatNbaSeasonLabel(selectedSeason)}",
-                            icon = BasketbolIcons.SocialLeaderboard,
+                            icon = PhosphorIcons.Ranking,
                             modifier = Modifier.align(Alignment.Center)
                         )
                     }

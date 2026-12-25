@@ -20,12 +20,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.EmojiEvents
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -54,6 +48,7 @@ import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import com.basketbol.app.ui.components.BasketbolTopBar
 import com.basketbol.app.ui.components.FilterTabRow
+import com.basketbol.app.ui.components.PhosphorIcons
 import com.basketbol.app.ui.components.StateMessage
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -249,7 +244,7 @@ fun TeamDetailScreen(
                             item(key = "roster_error") {
                                 StateMessage(
                                     message = errorMessage,
-                                    icon = Icons.Outlined.ErrorOutline,
+                                    icon = PhosphorIcons.WarningCircle,
                                     actionLabel = "Retry",
                                     onAction = onRefresh,
                                     modifier = Modifier
@@ -262,7 +257,7 @@ fun TeamDetailScreen(
                             item(key = "roster_empty") {
                                 StateMessage(
                                     message = "No current roster available",
-                                    icon = Icons.Outlined.Person,
+                                    icon = PhosphorIcons.User,
                                     actionLabel = "Refresh",
                                     onAction = onRefresh,
                                     modifier = Modifier
@@ -359,7 +354,7 @@ private fun TeamHeroHeader(
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.EmojiEvents,
+                    imageVector = PhosphorIcons.TrophyFill,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(14.dp)
@@ -513,7 +508,7 @@ private fun RosterPlayerRow(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Person,
+                    imageVector = PhosphorIcons.User,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(22.dp)
@@ -542,7 +537,7 @@ private fun RosterPlayerRow(
             Spacer(modifier = Modifier.width(4.dp))
         }
         Icon(
-            imageVector = Icons.Outlined.ChevronRight,
+            imageVector = PhosphorIcons.CaretRight,
             contentDescription = "View player profile",
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(18.dp)
@@ -641,7 +636,7 @@ private fun LogoPreviewDialog(
                 }
                 IconButton(onClick = onDismiss) {
                     Icon(
-                        imageVector = Icons.Outlined.Close,
+                        imageVector = PhosphorIcons.X,
                         contentDescription = "Close",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -804,7 +799,7 @@ private fun JerseyPreviewDialog(
                 }
                 IconButton(onClick = onDismiss) {
                     Icon(
-                        imageVector = Icons.Outlined.Close,
+                        imageVector = PhosphorIcons.X,
                         contentDescription = "Close",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -880,7 +875,7 @@ private fun PlayerProfileBottomSheet(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Person,
+                        imageVector = PhosphorIcons.User,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(40.dp)

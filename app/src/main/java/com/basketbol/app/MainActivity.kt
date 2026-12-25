@@ -22,10 +22,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.SportsBasketball
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.AlertDialog
@@ -47,10 +43,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.basketbol.app.ui.components.BasketbolIcons
 import com.basketbol.app.ui.components.FloatingNavItem
 import com.basketbol.app.ui.components.FloatingPillNavBar
 import com.basketbol.app.ui.components.LocalFloatingNavBarBottomPadding
+import com.basketbol.app.ui.components.PhosphorIcons
 import com.basketbol.app.ui.theme.BasketbolMotion
 import com.basketbol.app.ui.theme.BasketbolTheme
 
@@ -272,16 +268,17 @@ class MainActivity : ComponentActivity() {
                                 uiState.updateState is UpdateState.Available ||
                                     uiState.updateState is UpdateState.ReadyToInstall
                             val navItems = BasketbolTab.entries.map { tab ->
-                                val tabIcon = when (tab) {
-                                    BasketbolTab.GAMES -> Icons.Outlined.SportsBasketball
-                                    BasketbolTab.STANDINGS -> BasketbolIcons.SocialLeaderboard
-                                    BasketbolTab.TEAMS -> Icons.Outlined.FavoriteBorder
-                                    BasketbolTab.SETTINGS -> Icons.Outlined.Settings
+                                val (regularIcon, filledIcon) = when (tab) {
+                                    BasketbolTab.GAMES -> PhosphorIcons.Basketball to PhosphorIcons.BasketballFill
+                                    BasketbolTab.STANDINGS -> PhosphorIcons.Ranking to PhosphorIcons.RankingFill
+                                    BasketbolTab.TEAMS -> PhosphorIcons.Heart to PhosphorIcons.HeartFill
+                                    BasketbolTab.SETTINGS -> PhosphorIcons.GearSix to PhosphorIcons.GearSixFill
                                 }
                                 FloatingNavItem(
                                     id = tab,
                                     label = tab.label,
-                                    icon = tabIcon,
+                                    icon = regularIcon,
+                                    selectedIcon = filledIcon,
                                     hasBadge = tab == BasketbolTab.SETTINGS && hasAvailableUpdate
                                 )
                             }

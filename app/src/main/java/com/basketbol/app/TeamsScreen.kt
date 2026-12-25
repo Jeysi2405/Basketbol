@@ -23,12 +23,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -56,6 +50,7 @@ import coil.compose.AsyncImage
 import com.basketbol.app.ui.components.BasketbolTopBar
 import com.basketbol.app.ui.components.EastConferenceIcon
 import com.basketbol.app.ui.components.LocalFloatingNavBarBottomPadding
+import com.basketbol.app.ui.components.PhosphorIcons
 import com.basketbol.app.ui.components.StateMessage
 import com.basketbol.app.ui.components.WestConferenceIcon
 import com.basketbol.app.ui.theme.BasketbolMotion
@@ -188,7 +183,7 @@ fun TeamsScreen(
                     teams.isEmpty() -> {
                         StateMessage(
                             message = errorMessage ?: "No teams available",
-                            icon = Icons.Outlined.FavoriteBorder,
+                            icon = PhosphorIcons.Heart,
                             actionLabel = "Retry",
                             onAction = onRefresh,
                             modifier = Modifier.align(Alignment.Center)
@@ -201,7 +196,7 @@ fun TeamsScreen(
                             } else {
                                 "No teams in this conference"
                             },
-                            icon = Icons.Outlined.Search,
+                            icon = PhosphorIcons.MagnifyingGlass,
                             actionLabel = if (isSearching) "Clear search" else "Show all teams",
                             onAction = {
                                 searchQuery = ""
@@ -313,7 +308,7 @@ private fun TeamSearchField(
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Icon(
-            imageVector = Icons.Outlined.Search,
+            imageVector = PhosphorIcons.MagnifyingGlass,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(19.dp)
@@ -350,7 +345,7 @@ private fun TeamSearchField(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Close,
+                    imageVector = PhosphorIcons.X,
                     contentDescription = "Clear search",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(15.dp)
@@ -440,7 +435,7 @@ private fun FavoriteTeamCard(
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Icon(
-                imageVector = Icons.Filled.Star,
+                imageVector = PhosphorIcons.StarFill,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(12.dp)
@@ -483,7 +478,7 @@ private fun FavoriteTeamCard(
                 )
             }
             Icon(
-                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                imageVector = PhosphorIcons.CaretRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp)
@@ -539,7 +534,7 @@ private fun TeamGridCard(
 
         if (isFavorite) {
             Icon(
-                imageVector = Icons.Filled.Star,
+                imageVector = PhosphorIcons.StarFill,
                 contentDescription = "Favorite team",
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier

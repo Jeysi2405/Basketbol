@@ -27,10 +27,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -59,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.basketbol.app.ui.components.BasketbolTopBar
 import com.basketbol.app.ui.components.FilterTabRow
+import com.basketbol.app.ui.components.PhosphorIcons
 import com.basketbol.app.ui.components.StateMessage
 import com.basketbol.app.ui.theme.BasketbolMotion
 
@@ -208,7 +205,7 @@ fun PlayerInfoScreen(
                     errorMessage != null && teamPlayers.isEmpty() && gamePreview == null -> {
                         StateMessage(
                             message = errorMessage,
-                            icon = Icons.Outlined.ErrorOutline,
+                            icon = PhosphorIcons.WarningCircle,
                             actionLabel = "Retry",
                             onAction = onRefresh,
                             modifier = Modifier.align(Alignment.Center)
@@ -528,7 +525,7 @@ private fun PlayerStatRow(
                         label = "player_row_chevron"
                     )
                     Icon(
-                        imageVector = Icons.Outlined.KeyboardArrowDown,
+                        imageVector = PhosphorIcons.CaretDown,
                         contentDescription = if (isExpanded) "Collapse" else "Expand",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
@@ -604,7 +601,7 @@ private fun PlayerStatRow(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.Person,
+                                imageVector = PhosphorIcons.User,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(28.dp)
@@ -1169,7 +1166,7 @@ private fun PreviewAvatar(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Outlined.Person,
+                imageVector = PhosphorIcons.User,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(size * 0.52f)

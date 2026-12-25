@@ -24,9 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -53,12 +50,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import com.basketbol.app.ui.components.BasketbolIcons
 import com.basketbol.app.ui.components.BasketbolTopBar
 import com.basketbol.app.ui.components.EastConferenceIcon
 import com.basketbol.app.ui.components.LocalFloatingNavBarBottomPadding
 import com.basketbol.app.ui.components.NbaCupBracketSection
 import com.basketbol.app.ui.components.NbaCupTrophyIcon
+import com.basketbol.app.ui.components.PhosphorIcons
 import com.basketbol.app.ui.components.PlayoffBracketSection
 import com.basketbol.app.ui.components.PlayoffsBadgeIcon
 import com.basketbol.app.ui.components.StateMessage
@@ -163,7 +160,7 @@ fun StandingsScreen(
                         if (nbaCupConferences.isEmpty()) {
                             StateMessage(
                                 message = "NBA Cup standings not available",
-                                icon = BasketbolIcons.SocialLeaderboard,
+                                icon = PhosphorIcons.Ranking,
                                 actionLabel = "Retry",
                                 onAction = onRefresh,
                                 modifier = Modifier.align(Alignment.Center)
@@ -181,7 +178,7 @@ fun StandingsScreen(
                         if (conferences.isEmpty()) {
                             StateMessage(
                                 message = errorMessage ?: "No standings available",
-                                icon = BasketbolIcons.SocialLeaderboard,
+                                icon = PhosphorIcons.Ranking,
                                 actionLabel = "Retry",
                                 onAction = onRefresh,
                                 modifier = Modifier.align(Alignment.Center)
@@ -204,7 +201,7 @@ fun StandingsScreen(
                     entries.isEmpty() -> {
                         StateMessage(
                             message = errorMessage ?: "No standings available",
-                            icon = BasketbolIcons.SocialLeaderboard,
+                            icon = PhosphorIcons.Ranking,
                             actionLabel = "Retry",
                             onAction = onRefresh,
                             modifier = Modifier.align(Alignment.Center)
@@ -554,7 +551,7 @@ private fun StandingsTeamRow(
             )
             if (isFavorite) {
                 Icon(
-                    imageVector = Icons.Filled.Star,
+                    imageVector = PhosphorIcons.StarFill,
                     contentDescription = "Favorite team",
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(12.dp)
@@ -588,7 +585,7 @@ private fun StandingsTeamRow(
             contentAlignment = Alignment.CenterEnd
         ) {
             Icon(
-                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                imageVector = PhosphorIcons.CaretRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
                 modifier = Modifier.size(15.dp)
@@ -682,7 +679,7 @@ private fun NbaCupStandingsContent(
                     Box(modifier = Modifier.fillMaxSize()) {
                         StateMessage(
                             message = "Group standings not available",
-                            icon = BasketbolIcons.SocialLeaderboard,
+                            icon = PhosphorIcons.Ranking,
                             modifier = Modifier.align(Alignment.Center)
                         )
                     }

@@ -12,9 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -84,7 +81,7 @@ fun <T> BasketbolSelectBox(
                 color = MaterialTheme.colorScheme.onBackground
             )
             Icon(
-                imageVector = Icons.Outlined.KeyboardArrowDown,
+                imageVector = PhosphorIcons.CaretDown,
                 contentDescription = "Select",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
@@ -123,7 +120,7 @@ fun <T> BasketbolSelectBox(
                     trailingIcon = {
                         if (isSelected) {
                             Icon(
-                                imageVector = Icons.Outlined.Check,
+                                imageVector = PhosphorIcons.CheckCircleFill,
                                 contentDescription = "Selected",
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(16.dp)

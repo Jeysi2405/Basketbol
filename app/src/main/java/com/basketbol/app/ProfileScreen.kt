@@ -29,11 +29,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -69,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import com.basketbol.app.ui.components.BasketbolTopBar
+import com.basketbol.app.ui.components.PhosphorIcons
 import com.basketbol.app.ui.components.StateMessage
 
 @Composable
@@ -879,7 +875,7 @@ private fun PlayerPickerBottomSheet(
                 },
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.Outlined.Search,
+                        imageVector = PhosphorIcons.MagnifyingGlass,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -888,7 +884,7 @@ private fun PlayerPickerBottomSheet(
                     if (searchQuery.isNotEmpty()) {
                         IconButton(onClick = { searchQuery = "" }) {
                             Icon(
-                                imageVector = Icons.Outlined.Close,
+                                imageVector = PhosphorIcons.X,
                                 contentDescription = "Clear",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -981,7 +977,7 @@ private fun PlayerPickerBottomSheet(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Outlined.Person,
+                                            imageVector = PhosphorIcons.User,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(18.dp)
@@ -1008,7 +1004,7 @@ private fun PlayerPickerBottomSheet(
                                 }
                                 if (isSelected) {
                                     Icon(
-                                        imageVector = Icons.Outlined.Check,
+                                        imageVector = PhosphorIcons.CheckCircleFill,
                                         contentDescription = "Selected",
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(18.dp)
@@ -1088,7 +1084,7 @@ private fun TeamPickerBottomSheet(
                 },
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.Outlined.Search,
+                        imageVector = PhosphorIcons.MagnifyingGlass,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1097,7 +1093,7 @@ private fun TeamPickerBottomSheet(
                     if (searchQuery.isNotEmpty()) {
                         IconButton(onClick = { searchQuery = "" }) {
                             Icon(
-                                imageVector = Icons.Outlined.Close,
+                                imageVector = PhosphorIcons.X,
                                 contentDescription = "Clear",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1170,7 +1166,7 @@ private fun TeamPickerBottomSheet(
                                 )
                                 if (isSelected) {
                                     Icon(
-                                        imageVector = Icons.Outlined.Check,
+                                        imageVector = PhosphorIcons.CheckCircleFill,
                                         contentDescription = "Selected",
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(18.dp)

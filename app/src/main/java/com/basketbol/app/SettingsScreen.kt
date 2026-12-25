@@ -31,11 +31,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -70,6 +65,7 @@ import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import com.basketbol.app.ui.components.BasketbolTopBar
 import com.basketbol.app.ui.components.LocalFloatingNavBarBottomPadding
+import com.basketbol.app.ui.components.PhosphorIcons
 import com.basketbol.app.ui.theme.BasketbolMotion
 import java.io.File
 import java.util.Locale
@@ -288,7 +284,7 @@ fun SettingsScreen(
                             )
                         }
                         Icon(
-                            imageVector = Icons.Outlined.KeyboardArrowDown,
+                            imageVector = PhosphorIcons.CaretDown,
                             contentDescription = if (isDataSourceExpanded) "Collapse" else "Expand",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier
@@ -394,7 +390,7 @@ private fun ProfileSummaryCard(
                 )
             } else {
                 Icon(
-                    imageVector = Icons.Outlined.Person,
+                    imageVector = PhosphorIcons.User,
                     contentDescription = "Profile",
                     tint = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.size(22.dp)
@@ -426,7 +422,7 @@ private fun ProfileSummaryCard(
         }
 
         Icon(
-            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+            imageVector = PhosphorIcons.CaretRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(20.dp)
@@ -683,7 +679,7 @@ private fun UpdateSection(
                         )
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.SystemUpdate,
+                            imageVector = PhosphorIcons.DownloadSimpleFill,
                             contentDescription = null,
                             modifier = Modifier.size(17.dp)
                         )
@@ -895,7 +891,7 @@ private fun SettingsNavRow(
                 )
             }
             Icon(
-                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                imageVector = PhosphorIcons.CaretRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
                 modifier = Modifier.size(18.dp)
@@ -1055,7 +1051,7 @@ private fun AppCreditsDialog(onDismiss: () -> Unit) {
                         color = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = "Kotlin, Jetpack Compose, Material Design 3, Retrofit, OkHttp, Coil, and the Google Sans typeface.",
+                        text = "Kotlin, Jetpack Compose, Material Design 3, Retrofit, OkHttp, Coil, Phosphor Icons, and the Google Sans typeface.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
