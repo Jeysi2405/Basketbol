@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">HoopLive</string>
+    <string name="widget_name">HoopLive Scores</string>
+    <string name="widget_description">Live NBA scores or your favorite team\'s next tipoff</string>
 </resources>

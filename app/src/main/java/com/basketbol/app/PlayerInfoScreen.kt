@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,6 +64,12 @@ import com.basketbol.app.ui.components.PhosphorIcons
 import com.basketbol.app.ui.components.StateMessage
 import com.basketbol.app.ui.theme.BasketbolMotion
 
+private enum class GameDetailTab(val label: String) {
+    BOX_SCORE("Box Score"),
+    TEAM_STATS("Team Stats"),
+    PLAY_BY_PLAY("Play-by-Play")
+}
+
 private enum class BoxScoreSort(val label: String, val statKey: String, val width: Dp) {
     MIN("MIN", "MIN", 38.dp),
     PTS("PTS", "PTS", 40.dp),
@@ -86,6 +94,7 @@ fun PlayerInfoScreen(
     homeTeamLogo: String = "",
     homeScore: String = "0",
     teamPlayers: List<TeamPlayerStats>,
+    gameDetailExtras: GameDetailExtras = GameDetailExtras(),
     gamePreview: UpcomingGamePreview? = null,
     isLoading: Boolean,
     errorMessage: String? = null,
@@ -93,6 +102,7 @@ fun PlayerInfoScreen(
     onTeamClick: (teamId: String, teamAbbr: String, teamLogo: String) -> Unit = { _, _, _ -> },
     onBack: () -> Unit
 ) {
+    var selectedDetailTab by remember { mutableStateOf(GameDetailTab.BOX_SCORE) }
     val orderedTeams = remember(teamPlayers, awayTeamId, homeTeamId) {
         if (teamPlayers.size <= 1 || (awayTeamId.isEmpty() && homeTeamId.isEmpty())) {
             teamPlayers
@@ -153,6 +163,11 @@ fun PlayerInfoScreen(
     }
 
     val isRefreshing = isLoading && (teamPlayers.isNotEmpty() || gamePreview != null)
+    val showGameTabs = hasScores && (
+        teamPlayers.isNotEmpty() ||
+            gameDetailExtras.teamComparisons.isNotEmpty() ||
+            gameDetailExtras.plays.isNotEmpty()
+        )
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -187,7 +202,29 @@ fun PlayerInfoScreen(
                 )
             }
 
-            if (orderedTeams.size > 1 && !(isUpcoming && teamPlayers.isEmpty())) {
+            if (hasScores && gameDetailExtras.quarterScores.isAvailable) {
+                QuarterScoresCard(
+                    awayAbbr = awayTeamAbbr.ifEmpty { "AWY" },
+                    homeAbbr = homeTeamAbbr.ifEmpty { "HME" },
+                    awayScore = awayScore,
+                    homeScore = homeScore,
+                    quarterScores = gameDetailExtras.quarterScores
+                )
+            }
+
+            if (showGameTabs) {
+                GameSegmentedBar(
+                    items = GameDetailTab.entries,
+                    selectedItem = selectedDetailTab,
+                    label = { it.label },
+                    onSelect = { selectedDetailTab = it }
+                )
+            }
+
+            if (selectedDetailTab == GameDetailTab.BOX_SCORE &&
+                orderedTeams.size > 1 &&
+                !(isUpcoming && teamPlayers.isEmpty())
+            ) {
                 GameSegmentedBar(
                     items = orderedTeams.indices.toList(),
                     selectedItem = safeTeamIndex,
@@ -229,6 +266,22 @@ fun PlayerInfoScreen(
                             modifier = Modifier.align(Alignment.Center)
                         )
                     }
+                    showGameTabs && selectedDetailTab == GameDetailTab.TEAM_STATS -> {
+                        TeamStatsComparisonTab(
+                            awayAbbr = awayTeamAbbr.ifEmpty { "AWY" },
+                            homeAbbr = homeTeamAbbr.ifEmpty { "HME" },
+                            comparisons = gameDetailExtras.teamComparisons
+                        )
+                    }
+                    showGameTabs && selectedDetailTab == GameDetailTab.PLAY_BY_PLAY -> {
+                        PlayByPlayTab(
+                            plays = gameDetailExtras.plays,
+                            awayTeamId = awayTeamId,
+                            awayAbbr = awayTeamAbbr.ifEmpty { "AWY" },
+                            homeTeamId = homeTeamId,
+                            homeAbbr = homeTeamAbbr.ifEmpty { "HME" }
+                        )
+                    }
                     athletes.isEmpty() && isUpcoming && gamePreview != null -> {
                         UpcomingGamePreviewContent(
                             awayTeamId = awayTeamId,
@@ -237,7 +290,8 @@ fun PlayerInfoScreen(
                             homeTeamId = homeTeamId,
                             homeTeamAbbr = homeTeamAbbr.ifEmpty { "HME" },
                             homeTeamLogo = homeTeamLogo,
-                            preview = gamePreview
+                            preview = gamePreview,
+                            seasonComparisons = gameDetailExtras.teamComparisons
                         )
                     }
                     athletes.isEmpty() -> {
@@ -889,6 +943,475 @@ private fun HighlightStatCell(
 }
 
 @Composable
+private fun QuarterScoresCard(
+    awayAbbr: String,
+    homeAbbr: String,
+    awayScore: String,
+    homeScore: String,
+    quarterScores: TeamQuarterScores
+) {
+    val cardShape = RoundedCornerShape(16.dp)
+    val periodCount = quarterScores.periodCount
+    val awayNum = awayScore.toIntOrNull() ?: 0
+    val homeNum = homeScore.toIntOrNull() ?: 0
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .clip(cardShape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "TEAM",
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.width(52.dp)
+            )
+            for (i in 0 until periodCount) {
+                Text(
+                    text = periodShortLabel(i),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Text(
+                text = "T",
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.End,
+                modifier = Modifier.width(34.dp)
+            )
+        }
+
+        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+
+        QuarterScoreRow(
+            abbr = awayAbbr,
+            periods = quarterScores.awayPeriods,
+            periodCount = periodCount,
+            total = awayScore,
+            isLeading = awayNum > homeNum
+        )
+        QuarterScoreRow(
+            abbr = homeAbbr,
+            periods = quarterScores.homePeriods,
+            periodCount = periodCount,
+            total = homeScore,
+            isLeading = homeNum > awayNum
+        )
+    }
+}
+
+@Composable
+private fun QuarterScoreRow(
+    abbr: String,
+    periods: List<String>,
+    periodCount: Int,
+    total: String,
+    isLeading: Boolean
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = abbr,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (isLeading) FontWeight.Bold else FontWeight.Medium,
+            color = if (isLeading) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(52.dp)
+        )
+        for (i in 0 until periodCount) {
+            Text(
+                text = periods.getOrNull(i) ?: "-",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Text(
+            text = total,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+            color = if (isLeading) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(34.dp)
+        )
+    }
+}
+
+@Composable
+private fun TeamStatsComparisonTab(
+    awayAbbr: String,
+    homeAbbr: String,
+    comparisons: List<TeamStatComparisonRow>
+) {
+    if (comparisons.isEmpty()) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            StateMessage(
+                message = "Team stats not available yet",
+                icon = PhosphorIcons.Ranking,
+                modifier = Modifier.align(Alignment.Center)
+            )
+        }
+        return
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        TeamComparisonCard(
+            title = "TEAM COMPARISON",
+            awayAbbr = awayAbbr,
+            homeAbbr = homeAbbr,
+            comparisons = comparisons
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun TeamComparisonCard(
+    title: String,
+    awayAbbr: String,
+    homeAbbr: String,
+    comparisons: List<TeamStatComparisonRow>
+) {
+    val cardShape = RoundedCornerShape(18.dp)
+    val (awayColor, homeColor) = remember(awayAbbr, homeAbbr) {
+        resolveMatchupColors(awayAbbr, homeAbbr)
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(awayColor))
+                Text(
+                    text = awayAbbr,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                letterSpacing = 0.5.sp
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = homeAbbr,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(homeColor))
+            }
+        }
+
+        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+
+        comparisons.forEach { row ->
+            val awayBetter = if (row.lowerIsBetter) {
+                row.awayNumeric < row.homeNumeric
+            } else {
+                row.awayNumeric > row.homeNumeric
+            }
+            val homeBetter = if (row.lowerIsBetter) {
+                row.homeNumeric < row.awayNumeric
+            } else {
+                row.homeNumeric > row.awayNumeric
+            }
+            val total = (row.awayNumeric + row.homeNumeric).coerceAtLeast(0.01f)
+            val awayWeight = (row.awayNumeric / total).coerceIn(0.06f, 0.94f)
+            val homeWeight = (1f - awayWeight).coerceIn(0.06f, 0.94f)
+
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = row.awayDisplay,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (awayBetter) FontWeight.Bold else FontWeight.Normal,
+                        color = if (awayBetter) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = row.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = row.homeDisplay,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (homeBetter) FontWeight.Bold else FontWeight.Normal,
+                        color = if (homeBetter) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(CircleShape),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(awayWeight)
+                            .fillMaxSize()
+                            .background(if (awayBetter) awayColor else awayColor.copy(alpha = 0.35f))
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(homeWeight)
+                            .fillMaxSize()
+                            .background(if (homeBetter) homeColor else homeColor.copy(alpha = 0.35f))
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayByPlayTab(
+    plays: List<GamePlay>,
+    awayTeamId: String,
+    awayAbbr: String,
+    homeTeamId: String,
+    homeAbbr: String
+) {
+    if (plays.isEmpty()) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            StateMessage(
+                message = "Play-by-play not available yet",
+                icon = PhosphorIcons.Basketball,
+                modifier = Modifier.align(Alignment.Center)
+            )
+        }
+        return
+    }
+
+    val periods = remember(plays) {
+        plays.mapNotNull { it.period?.number?.takeIf { n -> n > 0 } }.distinct().sortedDescending()
+    }
+    var selectedPeriod by remember(periods) { mutableStateOf<Int?>(null) }
+    var scoringOnly by remember { mutableStateOf(false) }
+
+    val visiblePlays = remember(plays, selectedPeriod, scoringOnly) {
+        plays.asReversed().filter { play ->
+            (selectedPeriod == null || play.period?.number == selectedPeriod) &&
+                (!scoringOnly || play.scoringPlay) &&
+                play.text.isNotBlank()
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            item(key = "pbp_all") {
+                PlayFilterChip(
+                    label = "All",
+                    selected = selectedPeriod == null,
+                    onClick = { selectedPeriod = null }
+                )
+            }
+            items(periods, key = { "period_$it" }) { p ->
+                PlayFilterChip(
+                    label = periodShortLabel(p - 1),
+                    selected = selectedPeriod == p,
+                    onClick = { selectedPeriod = if (selectedPeriod == p) null else p }
+                )
+            }
+            item(key = "pbp_scoring") {
+                PlayFilterChip(
+                    label = "Scoring",
+                    selected = scoringOnly,
+                    onClick = { scoringOnly = !scoringOnly }
+                )
+            }
+        }
+
+        if (visiblePlays.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                StateMessage(
+                    message = "No matching plays",
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
+        } else {
+            val cardShape = RoundedCornerShape(16.dp)
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(
+                    items = visiblePlays,
+                    key = { it.id.ifEmpty { "${it.period?.number}_${it.clock?.displayValue}_${it.text.hashCode()}" } }
+                ) { play ->
+                    val teamTag = when (play.team?.id) {
+                        awayTeamId -> awayAbbr
+                        homeTeamId -> homeAbbr
+                        else -> ""
+                    }
+                    val periodLabel = play.period?.number?.takeIf { it > 0 }?.let { periodShortLabel(it - 1) }.orEmpty()
+                    val clockLabel = play.clock?.displayValue.orEmpty()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(cardShape)
+                            .background(MaterialTheme.colorScheme.surface)
+                            .border(
+                                width = 1.dp,
+                                color = if (play.scoringPlay) {
+                                    MaterialTheme.colorScheme.outline
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                },
+                                shape = cardShape
+                            )
+                            .padding(horizontal = 13.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.width(50.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            if (periodLabel.isNotEmpty()) {
+                                Text(
+                                    text = periodLabel,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Text(
+                                text = clockLabel.ifBlank { "-" },
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
+
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            if (teamTag.isNotEmpty()) {
+                                Text(
+                                    text = teamTag,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (play.scoringPlay) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
+                            Text(
+                                text = play.text,
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp),
+                                fontWeight = if (play.scoringPlay) FontWeight.Medium else FontWeight.Normal,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
+
+                        if (play.scoringPlay) {
+                            Text(
+                                text = "${play.awayScore}-${play.homeScore}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary)
+                                    .padding(horizontal = 9.dp, vertical = 4.dp)
+                            )
+                        } else {
+                            Text(
+                                text = "${play.awayScore}-${play.homeScore}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayFilterChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
+            .border(
+                width = 1.dp,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                shape = CircleShape
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground
+        )
+    }
+}
+
+@Composable
 private fun UpcomingGamePreviewContent(
     awayTeamId: String,
     awayTeamAbbr: String,
@@ -896,7 +1419,8 @@ private fun UpcomingGamePreviewContent(
     homeTeamId: String,
     homeTeamAbbr: String,
     homeTeamLogo: String,
-    preview: UpcomingGamePreview
+    preview: UpcomingGamePreview,
+    seasonComparisons: List<TeamStatComparisonRow> = emptyList()
 ) {
     var selectedSide by remember { mutableIntStateOf(0) } // 0 = Away, 1 = Home
 
@@ -1164,6 +1688,15 @@ private fun UpcomingGamePreviewContent(
                     }
                 }
             }
+        }
+
+        if (seasonComparisons.isNotEmpty()) {
+            TeamComparisonCard(
+                title = "SEASON AVERAGES",
+                awayAbbr = awayTeamAbbr,
+                homeAbbr = homeTeamAbbr,
+                comparisons = seasonComparisons
+            )
         }
 
         // 4. Away / Home Segmented Switcher for Lineups & Injuries

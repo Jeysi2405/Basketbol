@@ -37,6 +37,18 @@ data class ReleaseChangelog(
 
 val APP_CHANGELOGS = listOf(
     ReleaseChangelog(
+        version = "4.6",
+        date = "Dec 2026",
+        added = listOf(
+            "Quarter-by-quarter scores, team stat comparison bars, live play-by-play feed, and live auto-refresh inside Game Details",
+            "Team Schedule tab showing upcoming games and recent win/loss results inside Team Details",
+            "Background favorite team and player game alerts with WorkManager that deep-link straight to the game when tapped",
+            "Offline cache for games, standings, and teams so HoopLive opens instantly and works without internet",
+            "Compact Home Screen Widget showing live scores or your favorite team's next tipoff"
+        ),
+        changed = emptyList()
+    ),
+    ReleaseChangelog(
         version = "4.0",
         date = "Dec 2026",
         added = listOf(
@@ -248,6 +260,7 @@ data class BasketbolUiState(
     val selectedEvent: NbaEvent? = null,
     val isProfileOpen: Boolean = false,
     val teamPlayers: List<TeamPlayerStats> = emptyList(),
+    val gameDetailExtras: GameDetailExtras = GameDetailExtras(),
     val gamePreview: UpcomingGamePreview? = null,
     val isPlayerLoading: Boolean = false,
     val playerErrorMessage: String? = null,
@@ -281,10 +294,14 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val settingsRepository = SettingsRepository(application)
     private val profileRepository = UserProfileRepository(application)
+    private val offlineCache = OfflineCacheRepository(application)
     val updater = GitHubUpdater(application)
 
     private val initialSettings = settingsRepository.load()
     private val initialProfile = profileRepository.load()
+    private val initialCachedEvents = offlineCache.loadEvents()
+    private val initialCachedStandings = offlineCache.loadStandings()
+    private val initialCachedTeams = offlineCache.loadTeams()
     private val initialWhatsNew: ReleaseChangelog? = run {
         val lastSeen = settingsRepository.getLastSeenVersionCode()
         when {
@@ -303,6 +320,10 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
     private val _uiState = MutableStateFlow(
         BasketbolUiState(
             selectedTab = initialSettings.defaultStartTab.tab,
+            events = initialCachedEvents,
+            conferences = initialCachedStandings.conferences,
+            nbaCupConferences = initialCachedStandings.nbaCupConferences,
+            teams = initialCachedTeams,
             settings = initialSettings,
             userProfile = initialProfile,
             whatsNewChangelog = initialWhatsNew
@@ -311,6 +332,7 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
     val uiState: StateFlow<BasketbolUiState> = _uiState.asStateFlow()
 
     private var pollingJob: Job? = null
+    private var gameDetailPollingJob: Job? = null
     private var isScoreboardFetchInFlight = false
     private var hasLoadedFullWindow = false
     private var isAppInForeground = true
@@ -331,9 +353,12 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
         isAppInForeground = inForeground
         if (inForeground) {
             restartScorePolling(_uiState.value.settings.refreshInterval.millis)
+            restartGameDetailPolling()
         } else {
             pollingJob?.cancel()
             pollingJob = null
+            gameDetailPollingJob?.cancel()
+            gameDetailPollingJob = null
         }
     }
 
@@ -437,6 +462,12 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
                             }
                         )
                     }
+                    if (sortedEvents.isNotEmpty()) {
+                        withContext(Dispatchers.IO) {
+                            offlineCache.saveEvents(sortedEvents)
+                        }
+                        HoopLiveWidgetProvider.updateAllWidgets(getApplication())
+                    }
                 }
                 GameNotificationHelper.checkAndNotify(
                     context = getApplication(),
@@ -486,26 +517,135 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
             it.copy(
                 selectedEvent = event,
                 teamPlayers = emptyList(),
+                gameDetailExtras = GameDetailExtras(),
                 gamePreview = null,
                 playerErrorMessage = null
             )
         }
-        fetchPlayerInfo(event)
+        fetchPlayerInfo(event, silent = false)
+        restartGameDetailPolling()
+    }
+
+    fun openGameFromTeam(event: NbaEvent) {
+        _uiState.update {
+            it.copy(
+                selectedTeam = null,
+                selectedTeamRoster = emptyList(),
+                rosterErrorMessage = null,
+                selectedStandingsTeam = null,
+                selectedSeasonTeamStats = null
+            )
+        }
+        openGame(event)
+    }
+
+    fun openGameById(gameId: String) {
+        if (gameId.isBlank()) return
+        val existing = _uiState.value.events.find { it.id == gameId }
+        if (existing != null) {
+            _uiState.update {
+                it.copy(
+                    selectedTab = BasketbolTab.GAMES,
+                    selectedTeam = null,
+                    selectedStandingsTeam = null,
+                    isProfileOpen = false
+                )
+            }
+            openGame(existing)
+            return
+        }
+
+        viewModelScope.launch {
+            val todayEvents = runCatching {
+                RetrofitClient.withEspnFallback { it.getScoreboard(dates = null).events }
+            }.getOrDefault(emptyList())
+            val found = todayEvents.find { it.id == gameId }
+            if (found != null) {
+                _uiState.update {
+                    it.copy(
+                        selectedTab = BasketbolTab.GAMES,
+                        selectedTeam = null,
+                        selectedStandingsTeam = null,
+                        isProfileOpen = false
+                    )
+                }
+                openGame(found)
+            } else {
+                val summary = runCatching {
+                    RetrofitClient.withEspnFallback { it.getGameSummary(gameId) }
+                }.getOrNull()
+                val headerComp = summary?.header?.competitions?.firstOrNull()
+                val away = headerComp?.competitors?.find { it.homeAway == "away" }
+                val home = headerComp?.competitors?.find { it.homeAway == "home" }
+                if (headerComp != null && away != null && home != null) {
+                    val syntheticEvent = NbaEvent(
+                        id = gameId,
+                        date = headerComp.date,
+                        name = "${away.team.displayName} at ${home.team.displayName}",
+                        shortName = "${away.team.abbreviation} @ ${home.team.abbreviation}",
+                        competitions = listOf(
+                            Competition(
+                                competitors = listOf(
+                                    Competitor(
+                                        homeAway = "away",
+                                        score = away.score,
+                                        winner = away.winner,
+                                        team = away.team
+                                    ),
+                                    Competitor(
+                                        homeAway = "home",
+                                        score = home.score,
+                                        winner = home.winner,
+                                        team = home.team
+                                    )
+                                )
+                            )
+                        ),
+                        status = headerComp.status
+                    )
+                    openGame(syntheticEvent)
+                }
+            }
+        }
     }
 
     fun refreshPlayerInfo() {
         val currentEvent = _uiState.value.selectedEvent ?: return
-        fetchPlayerInfo(currentEvent)
+        fetchPlayerInfo(currentEvent, silent = false)
     }
 
     fun closeGame() {
+        gameDetailPollingJob?.cancel()
+        gameDetailPollingJob = null
         _uiState.update {
             it.copy(
                 selectedEvent = null,
                 teamPlayers = emptyList(),
+                gameDetailExtras = GameDetailExtras(),
                 gamePreview = null,
                 playerErrorMessage = null
             )
+        }
+    }
+
+    private fun restartGameDetailPolling() {
+        gameDetailPollingJob?.cancel()
+        gameDetailPollingJob = null
+        if (!isAppInForeground) return
+        val intervalMillis = _uiState.value.settings.refreshInterval.millis ?: return
+        val selected = _uiState.value.selectedEvent ?: return
+        if (selected.status?.type?.state != "in") return
+
+        val effectiveDelay = intervalMillis.coerceAtLeast(5_000L)
+        gameDetailPollingJob = viewModelScope.launch {
+            while (isActive) {
+                delay(effectiveDelay)
+                val current = _uiState.value.selectedEvent ?: break
+                val effectiveState = _uiState.value.gameDetailExtras.updatedStatus?.type?.state
+                    ?: current.status?.type?.state
+                if (effectiveState != "in") break
+                fetchPlayerInfo(current, silent = true)
+            }
         }
     }
 
@@ -748,12 +888,16 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
                     }
                     val regularResponse = regularDeferred.await()
                     val cupResponse = cupDeferred.await()
+                    val nextCup = cupResponse?.children ?: _uiState.value.nbaCupConferences
                     _uiState.update {
                         it.copy(
                             conferences = regularResponse.children,
-                            nbaCupConferences = cupResponse?.children ?: it.nbaCupConferences,
+                            nbaCupConferences = nextCup,
                             standingsErrorMessage = null
                         )
+                    }
+                    withContext(Dispatchers.IO) {
+                        offlineCache.saveStandings(regularResponse.children, nextCup)
                     }
                 }
             } catch (e: Exception) {
@@ -787,6 +931,9 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
                         teamsErrorMessage = null
                     )
                 }
+                withContext(Dispatchers.IO) {
+                    offlineCache.saveTeams(loadedTeams)
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
                 if (_uiState.value.teams.isEmpty()) {
@@ -800,7 +947,7 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private fun fetchPlayerInfo(event: NbaEvent) {
+    private fun fetchPlayerInfo(event: NbaEvent, silent: Boolean = false) {
         val eventId = event.id
         val isUpcoming = event.status?.type?.state == "pre"
         val competitors = event.competitions.firstOrNull()?.competitors.orEmpty()
@@ -808,14 +955,16 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
         val homeId = competitors.find { it.homeAway == "home" }?.team?.id.orEmpty()
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isPlayerLoading = true, playerErrorMessage = null) }
+            if (!silent) {
+                _uiState.update { it.copy(isPlayerLoading = true, playerErrorMessage = null) }
+            }
             try {
                 coroutineScope {
                     val summaryDeferred = async {
                         RetrofitClient.withEspnFallback { it.getGameSummary(eventId) }
                     }
                     val awayRosterDeferred = async {
-                        if (isUpcoming && awayId.isNotBlank()) {
+                        if (isUpcoming && awayId.isNotBlank() && !silent) {
                             runCatching {
                                 RetrofitClient.withEspnFallback { it.getTeamRoster(awayId) }.athletes
                             }.getOrDefault(emptyList())
@@ -824,7 +973,7 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
                         }
                     }
                     val homeRosterDeferred = async {
-                        if (isUpcoming && homeId.isNotBlank()) {
+                        if (isUpcoming && homeId.isNotBlank() && !silent) {
                             runCatching {
                                 RetrofitClient.withEspnFallback { it.getTeamRoster(homeId) }.athletes
                             }.getOrDefault(emptyList())
@@ -838,34 +987,58 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
                     val homeRoster = homeRosterDeferred.await()
 
                     val preview = if (isUpcoming) {
+                        val existingPreview = _uiState.value.gamePreview
                         UpcomingGamePreview(
                             pickcenter = response.pickcenter,
                             predictor = response.predictor,
                             leaders = response.leaders,
                             injuries = response.injuries,
-                            awayRoster = awayRoster,
-                            homeRoster = homeRoster
+                            awayRoster = awayRoster.ifEmpty { existingPreview?.awayRoster.orEmpty() },
+                            homeRoster = homeRoster.ifEmpty { existingPreview?.homeRoster.orEmpty() }
                         )
                     } else {
                         null
                     }
 
-                    _uiState.update {
-                        it.copy(
-                            teamPlayers = response.boxscore?.players.orEmpty(),
-                            gamePreview = preview
-                        )
+                    val headerComp = response.header?.competitions?.firstOrNull()
+                    val headerAway = headerComp?.competitors?.find { it.homeAway == "away" }
+                    val headerHome = headerComp?.competitors?.find { it.homeAway == "home" }
+
+                    val extras = GameDetailExtras(
+                        quarterScores = extractQuarterScores(response.header),
+                        teamComparisons = buildTeamStatComparisons(
+                            teams = response.boxscore?.teams.orEmpty(),
+                            awayTeamId = awayId,
+                            homeTeamId = homeId
+                        ),
+                        plays = response.plays,
+                        updatedAwayScore = headerAway?.score?.takeIf { it.isNotBlank() },
+                        updatedHomeScore = headerHome?.score?.takeIf { it.isNotBlank() },
+                        updatedStatus = headerComp?.status
+                    )
+
+                    if (_uiState.value.selectedEvent?.id == eventId) {
+                        _uiState.update {
+                            it.copy(
+                                teamPlayers = response.boxscore?.players.orEmpty(),
+                                gameDetailExtras = extras,
+                                gamePreview = preview,
+                                playerErrorMessage = null
+                            )
+                        }
                     }
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
-                if (_uiState.value.teamPlayers.isEmpty() && _uiState.value.gamePreview == null) {
+                if (!silent && _uiState.value.teamPlayers.isEmpty() && _uiState.value.gamePreview == null) {
                     _uiState.update {
                         it.copy(playerErrorMessage = "Unable to load player stats right now")
                     }
                 }
             } finally {
-                _uiState.update { it.copy(isPlayerLoading = false) }
+                if (!silent) {
+                    _uiState.update { it.copy(isPlayerLoading = false) }
+                }
             }
         }
     }
@@ -879,6 +1052,7 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
     fun updateRefreshInterval(interval: RefreshInterval) {
         updateSettings { it.copy(refreshInterval = interval) }
         restartScorePolling(interval.millis)
+        restartGameDetailPolling()
     }
 
     fun updateDefaultStartTab(startTab: StartTabOption) {
@@ -887,6 +1061,7 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun updateTimezone(timezone: TimezonePreference) {
         updateSettings { it.copy(timezone = timezone) }
+        HoopLiveWidgetProvider.updateAllWidgets(getApplication())
     }
 
     fun updateNotifyOnUpdate(enabled: Boolean) {
@@ -972,6 +1147,8 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
         )
         profileRepository.save(profile)
         _uiState.update { it.copy(userProfile = profile, profileMessage = null) }
+        if (notifyOnGame) GameAlertScheduler.ensureScheduled(getApplication())
+        HoopLiveWidgetProvider.updateAllWidgets(getApplication())
         GameNotificationHelper.checkAndNotify(
             getApplication(),
             profile,
@@ -999,6 +1176,7 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
         )
         profileRepository.save(updated)
         _uiState.update { it.copy(userProfile = updated, profileMessage = null) }
+        HoopLiveWidgetProvider.updateAllWidgets(getApplication())
         GameNotificationHelper.checkAndNotify(
             getApplication(),
             updated,
@@ -1036,12 +1214,13 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
         profileRepository.save(updated)
         _uiState.update { it.copy(userProfile = updated, profileMessage = null) }
         if (enabled) {
+            GameAlertScheduler.ensureScheduled(getApplication())
             GameNotificationHelper.checkAndNotify(
-            getApplication(),
-            updated,
-            _uiState.value.events,
-            _uiState.value.settings.timezone.resolveTimeZone()
-        )
+                getApplication(),
+                updated,
+                _uiState.value.events,
+                _uiState.value.settings.timezone.resolveTimeZone()
+            )
         }
     }
 

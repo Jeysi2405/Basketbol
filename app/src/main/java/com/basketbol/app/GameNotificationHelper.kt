@@ -15,6 +15,8 @@ import java.util.TimeZone
 
 object GameNotificationHelper {
 
+    const val EXTRA_OPEN_GAME_ID = "extra_open_game_id"
+
     private const val CHANNEL_ID = "basketbol_game_alerts"
     private const val PREFS_NAME = "basketbol_notified_games"
 
@@ -94,7 +96,8 @@ object GameNotificationHelper {
             }
 
             val intent = Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(EXTRA_OPEN_GAME_ID, event.id)
             }
             val pendingIntent = PendingIntent.getActivity(
                 context,

@@ -35,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -52,22 +53,30 @@ import com.basketbol.app.ui.theme.BasketbolTheme
 
 class MainActivity : ComponentActivity() {
     private val openSettingsTrigger = mutableIntStateOf(0)
+    private val pendingGameIdState = mutableStateOf<String?>(null)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        consumeDeepLinkIntent(intent)
+    }
+
+    private fun consumeDeepLinkIntent(intent: Intent?) {
+        if (intent == null) return
         if (intent.getBooleanExtra(UpdateNotificationHelper.EXTRA_OPEN_SETTINGS, false)) {
             intent.removeExtra(UpdateNotificationHelper.EXTRA_OPEN_SETTINGS)
             openSettingsTrigger.intValue++
+        }
+        val gameId = intent.getStringExtra(GameNotificationHelper.EXTRA_OPEN_GAME_ID)
+        if (!gameId.isNullOrBlank()) {
+            intent.removeExtra(GameNotificationHelper.EXTRA_OPEN_GAME_ID)
+            pendingGameIdState.value = gameId
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (intent?.getBooleanExtra(UpdateNotificationHelper.EXTRA_OPEN_SETTINGS, false) == true) {
-            intent.removeExtra(UpdateNotificationHelper.EXTRA_OPEN_SETTINGS)
-            openSettingsTrigger.intValue++
-        }
+        consumeDeepLinkIntent(intent)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
@@ -77,6 +86,7 @@ class MainActivity : ComponentActivity() {
             val uiState by viewModel.uiState.collectAsState()
             val lifecycleOwner = LocalLifecycleOwner.current
             val openSettingsCount by openSettingsTrigger
+            val pendingGameId by pendingGameIdState
 
             val notificationPermissionLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.RequestPermission()
@@ -89,6 +99,14 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(openSettingsCount) {
                 if (openSettingsCount > 0) {
                     viewModel.openSettingsFromNotification()
+                }
+            }
+
+            LaunchedEffect(pendingGameId) {
+                val targetId = pendingGameId
+                if (!targetId.isNullOrBlank()) {
+                    pendingGameIdState.value = null
+                    viewModel.openGameById(targetId)
                 }
             }
 
@@ -189,6 +207,8 @@ class MainActivity : ComponentActivity() {
                             TeamDetailScreen(
                                 team = team,
                                 roster = uiState.selectedTeamRoster,
+                                events = uiState.events,
+                                timeZone = activeTimeZone,
                                 isLoading = uiState.isRosterLoading,
                                 errorMessage = uiState.rosterErrorMessage,
                                 onRefresh = { viewModel.refreshTeamRoster() },
@@ -200,18 +220,22 @@ class MainActivity : ComponentActivity() {
                                         logoUrl = team.logos.firstOrNull()?.href.orEmpty()
                                     )
                                 },
+                                onGameClick = { clickedEvent ->
+                                    viewModel.openGameFromTeam(clickedEvent)
+                                },
                                 onBack = { viewModel.closeTeam() }
                             )
                         } else if (event != null) {
                             val competitors = event.competitions.firstOrNull()?.competitors.orEmpty()
                             val awayCompetitor = competitors.find { it.homeAway == "away" }
                             val homeCompetitor = competitors.find { it.homeAway == "home" }
-                            val eventState = event.status?.type?.state.orEmpty()
+                            val effectiveStatus = uiState.gameDetailExtras.updatedStatus ?: event.status
+                            val eventState = effectiveStatus?.type?.state.orEmpty()
                             val detailStatus = if (eventState == "pre") {
                                 formatScheduleTime(event.date, activeTimeZone)
-                                    .ifEmpty { event.status?.type?.shortDetail ?: "Scheduled" }
+                                    .ifEmpty { effectiveStatus?.type?.shortDetail ?: "Scheduled" }
                             } else {
-                                event.status?.type?.shortDetail ?: "Scheduled"
+                                effectiveStatus?.type?.shortDetail ?: "Scheduled"
                             }
 
                             PlayerInfoScreen(
@@ -223,12 +247,17 @@ class MainActivity : ComponentActivity() {
                                 awayTeamId = awayCompetitor?.team?.id.orEmpty(),
                                 awayTeamAbbr = awayCompetitor?.team?.abbreviation.orEmpty(),
                                 awayTeamLogo = awayCompetitor?.team?.logo.orEmpty(),
-                                awayScore = awayCompetitor?.score ?: "0",
+                                awayScore = uiState.gameDetailExtras.updatedAwayScore
+                                    ?: awayCompetitor?.score
+                                    ?: "0",
                                 homeTeamId = homeCompetitor?.team?.id.orEmpty(),
                                 homeTeamAbbr = homeCompetitor?.team?.abbreviation.orEmpty(),
                                 homeTeamLogo = homeCompetitor?.team?.logo.orEmpty(),
-                                homeScore = homeCompetitor?.score ?: "0",
+                                homeScore = uiState.gameDetailExtras.updatedHomeScore
+                                    ?: homeCompetitor?.score
+                                    ?: "0",
                                 teamPlayers = uiState.teamPlayers,
+                                gameDetailExtras = uiState.gameDetailExtras,
                                 gamePreview = uiState.gamePreview,
                                 isLoading = uiState.isPlayerLoading,
                                 errorMessage = uiState.playerErrorMessage,

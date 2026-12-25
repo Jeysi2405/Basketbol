@@ -56,20 +56,30 @@ import com.basketbol.app.ui.components.PhosphorIcons
 import com.basketbol.app.ui.components.RosterListSkeleton
 import com.basketbol.app.ui.components.StateMessage
 import com.basketbol.app.ui.theme.BasketbolMotion
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TeamDetailScreen(
     team: NbaTeamInfo,
     roster: List<RosterAthlete>,
+    events: List<NbaEvent> = emptyList(),
+    timeZone: TimeZone = PH_TIME_ZONE,
     isLoading: Boolean,
     errorMessage: String? = null,
     onRefresh: () -> Unit,
     onOpenSeasonStats: (() -> Unit)? = null,
+    onGameClick: (NbaEvent) -> Unit = {},
     onBack: () -> Unit
 ) {
     val achievement = remember(team.abbreviation) {
         getTeamAchievement(team.abbreviation)
+    }
+    val teamSchedule = remember(team.id, team.abbreviation, events) {
+        partitionTeamSchedule(team.id, team.abbreviation, events)
     }
     val logoHistory = remember(team.abbreviation, team.logos) {
         getTeamLogoHistory(
@@ -89,7 +99,7 @@ fun TeamDetailScreen(
     val eraJerseys = remember(jerseys) {
         jerseys.filter { it.category == JerseyCategory.ERA }
     }
-    var selectedSection by remember(team.id) { mutableIntStateOf(0) } // 0 = Players, 1 = Jerseys, 2 = Logos
+    var selectedSection by remember(team.id) { mutableIntStateOf(0) } // 0 = Players, 1 = Schedule, 2 = Jerseys, 3 = Logos
     var expandedLogoEra by remember { mutableStateOf<TeamLogoEra?>(null) }
     var expandedJersey by remember { mutableStateOf<TeamJersey?>(null) }
     var selectedPlayer by remember { mutableStateOf<RosterAthlete?>(null) }
@@ -138,6 +148,47 @@ fun TeamDetailScreen(
                 }
 
                 if (selectedSection == 1) {
+                    if (teamSchedule.upcomingOrLive.isEmpty() && teamSchedule.recentCompleted.isEmpty()) {
+                        item(key = "schedule_empty") {
+                            StateMessage(
+                                message = "No recent or upcoming games available",
+                                icon = PhosphorIcons.Basketball,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 36.dp)
+                            )
+                        }
+                    } else {
+                        if (teamSchedule.upcomingOrLive.isNotEmpty()) {
+                            item(key = "schedule_upcoming_header") {
+                                TeamDetailSectionHeader("UPCOMING & LIVE")
+                            }
+                            item(key = "schedule_upcoming_card") {
+                                TeamScheduleCard(
+                                    teamId = team.id,
+                                    teamAbbr = team.abbreviation,
+                                    games = teamSchedule.upcomingOrLive.take(10),
+                                    timeZone = timeZone,
+                                    onGameClick = onGameClick
+                                )
+                            }
+                        }
+                        if (teamSchedule.recentCompleted.isNotEmpty()) {
+                            item(key = "schedule_recent_header") {
+                                TeamDetailSectionHeader("RECENT RESULTS")
+                            }
+                            item(key = "schedule_recent_card") {
+                                TeamScheduleCard(
+                                    teamId = team.id,
+                                    teamAbbr = team.abbreviation,
+                                    games = teamSchedule.recentCompleted.take(10),
+                                    timeZone = timeZone,
+                                    onGameClick = onGameClick
+                                )
+                            }
+                        }
+                    }
+                } else if (selectedSection == 2) {
                     if (currentJerseys.isNotEmpty()) {
                         item(key = "jerseys_current_header") {
                             TeamDetailSectionHeader("CURRENT & ALTERNATE JERSEYS")
@@ -182,7 +233,7 @@ fun TeamDetailScreen(
                             )
                         }
                     }
-                } else if (selectedSection == 2) {
+                } else if (selectedSection == 3) {
                     item(key = "logo_history_header") {
                         TeamDetailSectionHeader("LOGO EVOLUTION (OLD TO CURRENT)")
                     }
@@ -314,7 +365,7 @@ private fun TeamSectionSegmentedBar(
     selectedSection: Int,
     onSelect: (Int) -> Unit
 ) {
-    val tabs = listOf("Players", "Jerseys", "Logos")
+    val tabs = listOf("Players", "Schedule", "Jerseys", "Logos")
     val trackShape = RoundedCornerShape(14.dp)
     Row(
         modifier = Modifier
@@ -649,6 +700,162 @@ private fun RosterPlayerRow(
             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
             modifier = Modifier.size(16.dp)
         )
+    }
+}
+
+@Composable
+private fun TeamScheduleCard(
+    teamId: String,
+    teamAbbr: String,
+    games: List<NbaEvent>,
+    timeZone: TimeZone,
+    onGameClick: (NbaEvent) -> Unit
+) {
+    val cardShape = RoundedCornerShape(18.dp)
+    val dateFormatter = remember(timeZone.id) {
+        SimpleDateFormat("MMM d", Locale.US).apply { this.timeZone = timeZone }
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(cardShape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
+    ) {
+        games.forEachIndexed { index, event ->
+            val competitors = event.competitions.firstOrNull()?.competitors.orEmpty()
+            val selfComp = competitors.find {
+                (teamId.isNotBlank() && it.team.id == teamId) ||
+                    (teamAbbr.isNotBlank() && it.team.abbreviation.equals(teamAbbr, ignoreCase = true))
+            }
+            val oppComp = competitors.firstOrNull { it != selfComp }
+            val isHome = selfComp?.homeAway == "home"
+            val state = event.status?.type?.state.orEmpty()
+            val isLive = state == "in"
+            val isFinal = state == "post"
+
+            val selfScore = selfComp?.score?.toIntOrNull()
+            val oppScore = oppComp?.score?.toIntOrNull()
+            val won = isFinal && (selfComp?.winner == true || (selfScore != null && oppScore != null && selfScore > oppScore))
+
+            val dateLabel = remember(event.date, dateFormatter) {
+                parseEspnIsoDateMillis(event.date)?.let { dateFormatter.format(Date(it)) }.orEmpty()
+            }
+            val timeLabel = remember(event.date, timeZone.id) {
+                formatScheduleTime(event.date, timeZone)
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onGameClick(event) }
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val oppLogo = oppComp?.team?.logo.orEmpty()
+                if (oppLogo.isNotEmpty()) {
+                    AsyncImage(
+                        model = oppLogo,
+                        contentDescription = oppComp?.team?.displayName,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(28.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
+                    val prefix = if (isHome) "vs" else "@"
+                    val oppName = oppComp?.team?.displayName?.ifBlank { oppComp.team.abbreviation } ?: "Opponent"
+                    Text(
+                        text = "$prefix $oppName",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val meta = when {
+                        isLive -> event.status?.type?.shortDetail?.ifBlank { "Live" } ?: "Live"
+                        isFinal -> dateLabel
+                        else -> listOf(dateLabel, timeLabel).filter { it.isNotBlank() }.joinToString(" • ")
+                    }
+                    if (meta.isNotEmpty()) {
+                        Text(
+                            text = meta,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isLive) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                when {
+                    isFinal -> {
+                        val badgeColor = if (won) Color(0xFF22C55E) else MaterialTheme.colorScheme.onSurfaceVariant
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "${selfComp?.score ?: "-"}-${oppComp?.score ?: "-"}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Text(
+                                text = if (won) "W" else "L",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = badgeColor,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(badgeColor.copy(alpha = 0.14f))
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    isLive -> {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "${selfComp?.score ?: "0"}-${oppComp?.score ?: "0"}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Text(
+                                text = "LIVE",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.14f))
+                                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    else -> {
+                        Icon(
+                            imageVector = PhosphorIcons.CaretRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+
+            if (index < games.lastIndex) {
+                HorizontalDivider(
+                    thickness = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                    modifier = Modifier.padding(start = 52.dp, end = 14.dp)
+                )
+            }
+        }
     }
 }
 
