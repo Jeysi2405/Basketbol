@@ -1055,7 +1055,7 @@ private fun AppCreditsDialog(onDismiss: () -> Unit) {
                         color = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = "Kotlin, Jetpack Compose, Material Design 3, Retrofit, OkHttp, Coil, and the Urbanist typeface.",
+                        text = "Kotlin, Jetpack Compose, Material Design 3, Retrofit, OkHttp, Coil, and the Google Sans typeface.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

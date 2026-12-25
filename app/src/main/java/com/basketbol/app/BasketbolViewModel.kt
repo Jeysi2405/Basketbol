@@ -37,6 +37,14 @@ data class ReleaseChangelog(
 
 val APP_CHANGELOGS = listOf(
     ReleaseChangelog(
+        version = "3.6.4",
+        date = "Dec 2026",
+        added = emptyList(),
+        changed = listOf(
+            "Switched the app font across all screens to Google Sans"
+        )
+    ),
+    ReleaseChangelog(
         version = "3.6",
         date = "Dec 2026",
         added = listOf(
