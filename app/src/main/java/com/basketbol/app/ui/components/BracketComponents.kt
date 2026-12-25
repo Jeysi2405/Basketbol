@@ -1,9 +1,12 @@
 package com.basketbol.app.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,10 +19,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -41,11 +51,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.basketbol.app.BracketMatchup
 import com.basketbol.app.BracketTeamSlot
 import com.basketbol.app.ConferenceStandings
 import com.basketbol.app.NbaEvent
+import com.basketbol.app.PlayInConferenceState
+import com.basketbol.app.PlayoffConferenceState
 import com.basketbol.app.R
 import com.basketbol.app.StandingsEntry
 import com.basketbol.app.StandingsGroup
@@ -54,6 +67,7 @@ import com.basketbol.app.StandingsTeam
 import com.basketbol.app.resolveNbaCupBracket
 import com.basketbol.app.resolvePlayoffBracket
 import com.basketbol.app.sortStandingsEntries
+import com.basketbol.app.ui.theme.BasketbolMotion
 import com.basketbol.app.ui.theme.BasketbolTheme
 
 internal fun computeNbaCupSeeds(conference: ConferenceStandings?): List<StandingsEntry> {
@@ -95,53 +109,470 @@ fun NbaCupBracketSection(
     val bracket = remember(cupConferences, events) {
         resolveNbaCupBracket(cupConferences, events)
     }
-    val lineColor = MaterialTheme.colorScheme.outline
+    val lineColor = MaterialTheme.colorScheme.outlineVariant
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            text = "NBA CUP BRACKET",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // Championship centerpiece
+        ChampionshipShowcaseCard(
+            title = "NBA CUP CHAMPIONSHIP",
+            subtitle = "Single-elimination knockout",
+            accentColor = Color(0xFFC9A46B),
+            matchup = bracket.championship,
+            champion = bracket.champion,
+            leftFallback = "WEST\nCHAMP",
+            rightFallback = "EAST\nCHAMP",
+            trophy = {
+                NbaCupTrophyIcon(
+                    modifier = Modifier.size(width = 46.dp, height = 72.dp)
+                )
+            }
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // West Knockout Path
+        ConferenceBracketBlock(
+            title = "Western Conference",
+            icon = { WestConferenceIcon(modifier = Modifier.size(18.dp)) },
+            qf1 = bracket.westQf1,
+            qf2 = bracket.westQf2,
+            semifinal = bracket.westSemifinal,
+            semiTitle = "WEST SEMIFINAL",
+            lineColor = lineColor
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // East Knockout Path
+        ConferenceBracketBlock(
+            title = "Eastern Conference",
+            icon = { EastConferenceIcon(modifier = Modifier.size(18.dp)) },
+            qf1 = bracket.eastQf1,
+            qf2 = bracket.eastQf2,
+            semifinal = bracket.eastSemifinal,
+            semiTitle = "EAST SEMIFINAL",
+            lineColor = lineColor
+        )
+    }
+}
+
+@Composable
+private fun ConferenceBracketBlock(
+    title: String,
+    icon: @Composable () -> Unit,
+    qf1: BracketMatchup,
+    qf2: BracketMatchup,
+    semifinal: BracketMatchup,
+    semiTitle: String,
+    lineColor: Color
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 4.dp)
-        )
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            icon()
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+        }
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        // Top: WEST Quarterfinals -> West Semifinal
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            WestConferenceIcon(modifier = Modifier.size(18.dp))
-            Text(
-                text = "WEST",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             BracketMatchupCard(
-                matchup = bracket.westQf1,
+                matchup = qf1,
+                roundLabel = "QF 1",
                 modifier = Modifier.weight(1f)
             )
             BracketMatchupCard(
-                matchup = bracket.westQf2,
+                matchup = qf2,
+                roundLabel = "QF 2",
                 modifier = Modifier.weight(1f)
             )
+        }
+
+        VerticalBracketConnector(
+            pointDown = true,
+            lineColor = lineColor,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(20.dp)
+        )
+
+        BracketMatchupCard(
+            matchup = semifinal,
+            roundLabel = semiTitle,
+            modifier = Modifier.fillMaxWidth(0.76f)
+        )
+    }
+}
+
+private enum class PlayoffViewMode(val label: String) {
+    FINALS("Finals"),
+    WEST("West"),
+    EAST("East")
+}
+
+@Composable
+fun PlayoffBracketSection(
+    conferences: List<ConferenceStandings>,
+    events: List<NbaEvent> = emptyList(),
+    modifier: Modifier = Modifier
+) {
+    val bracket = remember(conferences, events) {
+        resolvePlayoffBracket(conferences, events)
+    }
+    var selectedView by remember { mutableStateOf(PlayoffViewMode.FINALS) }
+    val lineColor = MaterialTheme.colorScheme.outlineVariant
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // Sub-navigation pill bar: Finals | West | East
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            PlayoffViewMode.entries.forEach { mode ->
+                val isSelected = mode == selectedView
+                val pillBg by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    animationSpec = tween(
+                        durationMillis = BasketbolMotion.DURATION_MICRO,
+                        easing = BasketbolMotion.StandardEmphasized
+                    ),
+                    label = "playoff_subtab_bg"
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(pillBg)
+                        .clickable { selectedView = mode }
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = mode.label,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        when (selectedView) {
+            PlayoffViewMode.FINALS -> {
+                ChampionshipShowcaseCard(
+                    title = "NBA FINALS",
+                    subtitle = if (bracket.isProjected) "Projected from current standings" else "Best of 7",
+                    accentColor = Color(0xFFD5A843),
+                    matchup = bracket.finals,
+                    champion = bracket.champion,
+                    leftFallback = "WEST\nCHAMP",
+                    rightFallback = "EAST\nCHAMP",
+                    trophy = {
+                        NbaChampionshipTrophyIcon(
+                            modifier = Modifier.size(width = 48.dp, height = 74.dp)
+                        )
+                    }
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                BracketRoundHeading(title = "CONFERENCE FINALS")
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    BracketMatchupCard(
+                        matchup = bracket.west.confFinals,
+                        roundLabel = "WEST FINALS",
+                        modifier = Modifier.weight(1f)
+                    )
+                    BracketMatchupCard(
+                        matchup = bracket.east.confFinals,
+                        roundLabel = "EAST FINALS",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                BracketRoundHeading(title = "CONFERENCE SEMIFINALS")
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        BracketMatchupCard(
+                            matchup = bracket.west.semi1,
+                            roundLabel = "WCSF 1",
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        BracketMatchupCard(
+                            matchup = bracket.west.semi2,
+                            roundLabel = "WCSF 2",
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        BracketMatchupCard(
+                            matchup = bracket.east.semi1,
+                            roundLabel = "ECSF 1",
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        BracketMatchupCard(
+                            matchup = bracket.east.semi2,
+                            roundLabel = "ECSF 2",
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    ConferenceJumpCard(
+                        label = "West Bracket",
+                        icon = { WestConferenceIcon(modifier = Modifier.size(18.dp)) },
+                        onClick = { selectedView = PlayoffViewMode.WEST },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ConferenceJumpCard(
+                        label = "East Bracket",
+                        icon = { EastConferenceIcon(modifier = Modifier.size(18.dp)) },
+                        onClick = { selectedView = PlayoffViewMode.EAST },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            PlayoffViewMode.WEST -> {
+                ConferencePlayoffTree(
+                    conferenceTitle = "Western Conference",
+                    conferenceShort = "WEST",
+                    icon = { WestConferenceIcon(modifier = Modifier.size(20.dp)) },
+                    state = bracket.west,
+                    isProjected = bracket.isProjected,
+                    lineColor = lineColor
+                )
+            }
+
+            PlayoffViewMode.EAST -> {
+                ConferencePlayoffTree(
+                    conferenceTitle = "Eastern Conference",
+                    conferenceShort = "EAST",
+                    icon = { EastConferenceIcon(modifier = Modifier.size(20.dp)) },
+                    state = bracket.east,
+                    isProjected = bracket.isProjected,
+                    lineColor = lineColor
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConferenceJumpCard(
+    label: String,
+    icon: @Composable () -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = modifier
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            icon()
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp)
+        )
+    }
+}
+
+@Composable
+private fun ConferencePlayoffTree(
+    conferenceTitle: String,
+    conferenceShort: String,
+    icon: @Composable () -> Unit,
+    state: PlayoffConferenceState,
+    isProjected: Boolean,
+    lineColor: Color
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                icon()
+                Text(
+                    text = conferenceTitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            }
+            if (isProjected) {
+                Text(
+                    text = "PROJECTED",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Play-In Tournament
+        BracketRoundHeading(title = "PLAY-IN TOURNAMENT")
+        Spacer(modifier = Modifier.height(8.dp))
+        PlayInSection(playIn = state.playIn)
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // First Round (Top-down natural progression)
+        BracketRoundHeading(title = "FIRST ROUND")
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                BracketMatchupCard(
+                    matchup = state.r1_1v8,
+                    roundLabel = "1 vs 8",
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                BracketMatchupCard(
+                    matchup = state.r1_4v5,
+                    roundLabel = "4 vs 5",
+                    modifier = Modifier.fillMaxWidth()
+                )
+                VerticalStemConnector(
+                    lineColor = lineColor,
+                    modifier = Modifier.height(14.dp)
+                )
+                BracketMatchupCard(
+                    matchup = state.semi1,
+                    roundLabel = "${conferenceShort.first()}CSF 1",
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                BracketMatchupCard(
+                    matchup = state.r1_3v6,
+                    roundLabel = "3 vs 6",
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                BracketMatchupCard(
+                    matchup = state.r1_2v7,
+                    roundLabel = "2 vs 7",
+                    modifier = Modifier.fillMaxWidth()
+                )
+                VerticalStemConnector(
+                    lineColor = lineColor,
+                    modifier = Modifier.height(14.dp)
+                )
+                BracketMatchupCard(
+                    matchup = state.semi2,
+                    roundLabel = "${conferenceShort.first()}CSF 2",
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
 
         VerticalBracketConnector(
@@ -152,330 +583,212 @@ fun NbaCupBracketSection(
                 .height(22.dp)
         )
 
-        BracketStageMatchupNode(
-            title = "WEST SEMIFINAL",
-            matchup = bracket.westSemifinal,
-            modifier = Modifier.width(204.dp)
+        BracketMatchupCard(
+            matchup = state.confFinals,
+            roundLabel = "$conferenceShort FINALS",
+            modifier = Modifier.fillMaxWidth(0.76f)
         )
+    }
+}
 
-        VerticalStemConnector(
-            lineColor = lineColor,
-            modifier = Modifier.height(16.dp)
-        )
-
-        // Center: Championship + Custom NBA Cup Trophy
-        ChampionshipShowcaseCard(
-            title = "NBA CUP CHAMPIONSHIP",
-            accentColor = Color(0xFFC9A46B),
-            matchup = bracket.championship,
-            champion = bracket.champion,
-            leftFallback = "WEST\nCHAMP",
-            rightFallback = "EAST\nCHAMP",
-            trophy = {
-                NbaCupTrophyIcon(
-                    modifier = Modifier.size(width = 50.dp, height = 78.dp)
-                )
-            }
-        )
-
-        VerticalStemConnector(
-            lineColor = lineColor,
-            modifier = Modifier.height(16.dp)
-        )
-
-        // Bottom: East Semifinal <- EAST Quarterfinals (mirrored upward)
-        BracketStageMatchupNode(
-            title = "EAST SEMIFINAL",
-            matchup = bracket.eastSemifinal,
-            modifier = Modifier.width(204.dp)
-        )
-
-        VerticalBracketConnector(
-            pointDown = false,
-            lineColor = lineColor,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(22.dp)
-        )
-
+@Composable
+private fun PlayInSection(
+    playIn: PlayInConferenceState
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             BracketMatchupCard(
-                matchup = bracket.eastQf1,
+                matchup = playIn.game78,
+                roundLabel = "7 vs 8 · #7 Seed",
                 modifier = Modifier.weight(1f)
             )
             BracketMatchupCard(
-                matchup = bracket.eastQf2,
+                matchup = playIn.game910,
+                roundLabel = "9 vs 10 · Elimination",
                 modifier = Modifier.weight(1f)
             )
         }
-
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            EastConferenceIcon(modifier = Modifier.size(18.dp))
-            Text(
-                text = "EAST",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+        if (playIn.game8thSeed.top != null || playIn.game8thSeed.bottom != null) {
+            BracketMatchupCard(
+                matchup = playIn.game8thSeed,
+                roundLabel = "8th Seed Game",
+                modifier = Modifier.fillMaxWidth(0.76f)
             )
         }
     }
+}
+
+@Composable
+private fun BracketRoundHeading(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        letterSpacing = 0.6.sp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp)
+    )
 }
 
 @Composable
 private fun BracketMatchupCard(
     matchup: BracketMatchup,
+    roundLabel: String = "",
     modifier: Modifier = Modifier
 ) {
+    val cardShape = RoundedCornerShape(14.dp)
+    val showStatus = matchup.statusText.isNotEmpty() &&
+        (matchup.isLive || matchup.isCompleted || matchup.top?.scoreOrWins != null)
+
     Column(
         modifier = modifier
-            .clip(MaterialTheme.shapes.small)
+            .clip(cardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(
                 width = 1.dp,
                 color = if (matchup.isLive) {
-                    MaterialTheme.colorScheme.tertiary
+                    MaterialTheme.colorScheme.tertiary.copy(alpha = 0.6f)
                 } else {
-                    MaterialTheme.colorScheme.outline
+                    MaterialTheme.colorScheme.outlineVariant
                 },
-                shape = MaterialTheme.shapes.small
+                shape = cardShape
             )
-            .padding(horizontal = 6.dp, vertical = 7.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            BracketTeamColumn(
-                slot = matchup.top,
-                modifier = Modifier.weight(1f)
-            )
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .height(38.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant)
-            )
-            BracketTeamColumn(
-                slot = matchup.bottom,
-                modifier = Modifier.weight(1f)
-            )
-        }
-
-        if (matchup.statusText.isNotEmpty() &&
-            (matchup.isLive || matchup.isCompleted || matchup.top?.scoreOrWins != null)
-        ) {
+        if (roundLabel.isNotEmpty() || matchup.isLive) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                if (matchup.isLive) {
-                    Box(
-                        modifier = Modifier
-                            .size(5.dp)
-                            .background(MaterialTheme.colorScheme.tertiary, CircleShape)
+                if (roundLabel.isNotEmpty()) {
+                    Text(
+                        text = roundLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
-                Text(
-                    text = matchup.statusText,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = if (matchup.isLive) FontWeight.Bold else FontWeight.Medium,
-                    color = if (matchup.isLive) {
-                        MaterialTheme.colorScheme.tertiary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                if (matchup.isLive) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(5.dp)
+                                .background(MaterialTheme.colorScheme.tertiary, CircleShape)
+                        )
+                        Text(
+                            text = "LIVE",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.tertiary
+                        )
+                    }
+                }
             }
+        }
+
+        BracketTeamRow(slot = matchup.top)
+        HorizontalDivider(
+            thickness = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant
+        )
+        BracketTeamRow(slot = matchup.bottom)
+
+        if (showStatus) {
+            Text(
+                text = matchup.statusText,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                fontWeight = if (matchup.isLive) FontWeight.Bold else FontWeight.Medium,
+                color = if (matchup.isLive) {
+                    MaterialTheme.colorScheme.tertiary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 1.dp)
+            )
         }
     }
 }
 
 @Composable
-private fun BracketTeamColumn(
-    slot: BracketTeamSlot?,
-    modifier: Modifier = Modifier
-) {
+private fun BracketTeamRow(slot: BracketTeamSlot?) {
     val contentAlpha = if (slot?.isEliminated == true) 0.45f else 1f
-    Column(
-        modifier = modifier
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
             .alpha(contentAlpha)
-            .padding(horizontal = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+            .padding(vertical = 1.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        if (slot?.seed != null) {
+            Text(
+                text = "${slot.seed}",
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.width(14.dp)
+            )
+        }
         val logo = slot?.logo.orEmpty()
         if (logo.isNotEmpty()) {
             AsyncImage(
                 model = logo,
                 contentDescription = slot?.displayName,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(18.dp)
             )
+            Spacer(modifier = Modifier.width(6.dp))
         }
         Text(
             text = slot?.abbreviation?.ifEmpty { "TBD" } ?: "TBD",
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelLarge,
             fontWeight = if (slot?.isWinner == true) FontWeight.Bold else FontWeight.SemiBold,
-            color = if (slot?.isWinner == true) {
-                MaterialTheme.colorScheme.primary
+            color = if (slot == null) {
+                MaterialTheme.colorScheme.onSurfaceVariant
             } else {
                 MaterialTheme.colorScheme.onBackground
             },
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center
+            modifier = Modifier.weight(1f)
         )
-        val subText = when {
-            slot?.scoreOrWins != null && slot.seed != null -> "#${slot.seed} (${slot.scoreOrWins})"
-            slot?.scoreOrWins != null -> slot.scoreOrWins
-            slot?.seed != null -> "#${slot.seed}"
-            else -> ""
-        }
-        if (subText.isNotEmpty()) {
+        if (slot?.scoreOrWins != null) {
             Text(
-                text = subText,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = if (slot?.isWinner == true) FontWeight.Bold else FontWeight.Normal,
-                color = if (slot?.isWinner == true) {
-                    MaterialTheme.colorScheme.primary
+                text = slot.scoreOrWins,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (slot.isWinner) FontWeight.Bold else FontWeight.Medium,
+                color = if (slot.isWinner) {
+                    MaterialTheme.colorScheme.onBackground
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
-                maxLines = 1
+                textAlign = TextAlign.End
             )
         }
-    }
-}
-
-@Composable
-private fun BracketStageMatchupNode(
-    title: String,
-    matchup: BracketMatchup,
-    modifier: Modifier = Modifier.width(176.dp)
-) {
-    val hasTeams = matchup.top != null || matchup.bottom != null
-    Column(
-        modifier = modifier
-            .clip(MaterialTheme.shapes.small)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(
-                width = 1.dp,
-                color = if (matchup.isLive) {
-                    MaterialTheme.colorScheme.tertiary
-                } else {
-                    MaterialTheme.colorScheme.outline
-                },
-                shape = MaterialTheme.shapes.small
-            )
-            .padding(horizontal = 10.dp, vertical = 7.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-        if (!hasTeams) {
-            Text(
-                text = matchup.statusText,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                BracketCompactSlot(slot = matchup.top, modifier = Modifier.weight(1f))
-                Text(
-                    text = "vs",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
-                BracketCompactSlot(slot = matchup.bottom, modifier = Modifier.weight(1f))
-            }
-            if (matchup.statusText.isNotEmpty() &&
-                (matchup.isLive || matchup.isCompleted || matchup.top?.scoreOrWins != null)
-            ) {
-                Text(
-                    text = matchup.statusText,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = if (matchup.isLive) FontWeight.Bold else FontWeight.Medium,
-                    color = if (matchup.isLive) {
-                        MaterialTheme.colorScheme.tertiary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun BracketCompactSlot(
-    slot: BracketTeamSlot?,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier.alpha(if (slot?.isEliminated == true) 0.45f else 1f),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        val logo = slot?.logo.orEmpty()
-        if (logo.isNotEmpty()) {
-            AsyncImage(
-                model = logo,
-                contentDescription = slot?.displayName,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.size(16.dp)
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-        }
-        val label = buildString {
-            append(slot?.abbreviation ?: "TBD")
-            if (slot?.scoreOrWins != null) {
-                append(" ")
-                append(slot.scoreOrWins)
-            }
-        }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (slot?.isWinner == true) FontWeight.Bold else FontWeight.SemiBold,
-            color = if (slot?.isWinner == true) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onBackground
-            },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }
 
 @Composable
 private fun ChampionshipShowcaseCard(
     title: String,
+    subtitle: String,
     accentColor: Color,
     matchup: BracketMatchup,
     champion: BracketTeamSlot?,
@@ -483,26 +796,35 @@ private fun ChampionshipShowcaseCard(
     rightFallback: String,
     trophy: @Composable () -> Unit
 ) {
+    val cardShape = RoundedCornerShape(18.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
+            .clip(cardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(
                 width = 1.dp,
-                color = accentColor.copy(alpha = 0.65f),
-                shape = MaterialTheme.shapes.medium
+                color = accentColor.copy(alpha = 0.55f),
+                shape = cardShape
             )
-            .padding(horizontal = 12.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground
+            color = MaterialTheme.colorScheme.onBackground,
+            letterSpacing = 0.5.sp
         )
-        Spacer(modifier = Modifier.height(10.dp))
+        if (subtitle.isNotEmpty()) {
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(modifier = Modifier.height(12.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly,
@@ -513,7 +835,7 @@ private fun ChampionshipShowcaseCard(
             ChampionshipFinalistNode(slot = matchup.bottom, fallbackLabel = rightFallback)
         }
         if (champion != null) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = "CHAMPION: ${champion.displayName.uppercase()}",
                 style = MaterialTheme.typography.labelSmall,
@@ -523,7 +845,7 @@ private fun ChampionshipShowcaseCard(
         } else if (matchup.statusText.isNotEmpty() &&
             (matchup.isLive || matchup.top?.scoreOrWins != null)
         ) {
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = matchup.statusText,
                 style = MaterialTheme.typography.labelSmall,
@@ -546,42 +868,39 @@ private fun ChampionshipFinalistNode(
     if (slot == null) {
         BracketEmptyNode(label = fallbackLabel)
     } else {
+        val nodeShape = RoundedCornerShape(14.dp)
         Column(
             modifier = Modifier
-                .width(72.dp)
+                .width(78.dp)
                 .alpha(if (slot.isEliminated) 0.45f else 1f)
-                .clip(MaterialTheme.shapes.small)
+                .clip(nodeShape)
                 .background(MaterialTheme.colorScheme.background)
                 .border(
                     width = 1.dp,
                     color = if (slot.isWinner) {
                         MaterialTheme.colorScheme.primary
                     } else {
-                        MaterialTheme.colorScheme.outline
+                        MaterialTheme.colorScheme.outlineVariant
                     },
-                    shape = MaterialTheme.shapes.small
+                    shape = nodeShape
                 )
-                .padding(horizontal = 6.dp, vertical = 6.dp),
+                .padding(horizontal = 8.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             if (slot.logo.isNotEmpty()) {
                 AsyncImage(
                     model = slot.logo,
                     contentDescription = slot.displayName,
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(26.dp)
                 )
             }
             Text(
                 text = slot.abbreviation,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelLarge,
                 fontWeight = if (slot.isWinner) FontWeight.Bold else FontWeight.SemiBold,
-                color = if (slot.isWinner) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onBackground
-                },
+                color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1
             )
             if (slot.scoreOrWins != null) {
@@ -652,7 +971,6 @@ fun NbaCupTrophyIcon(modifier: Modifier = Modifier) {
         val goldDark = Color(0xFFAD874E)
         val cupBlack = Color(0xFF0D0D0D)
 
-        // 1. Black hemispherical cup bowl at the top
         val bowlLeft = w * 0.14f
         val bowlRight = w * 0.86f
         val bowlTop = h * 0.03f
@@ -666,7 +984,6 @@ fun NbaCupTrophyIcon(modifier: Modifier = Modifier) {
             size = Size(bowlRight - bowlLeft, bowlHeight * 1.48f)
         )
 
-        // Subtle curved gold top rim of the cup
         drawArc(
             color = goldMid,
             startAngle = 180f,
@@ -677,7 +994,6 @@ fun NbaCupTrophyIcon(modifier: Modifier = Modifier) {
             style = Stroke(width = w * 0.045f, cap = StrokeCap.Round)
         )
 
-        // 2. Left outer/inner gold prong assembly
         val leftWing = Path().apply {
             moveTo(w * 0.11f, h * 0.06f)
             lineTo(w * 0.23f, h * 0.04f)
@@ -696,7 +1012,6 @@ fun NbaCupTrophyIcon(modifier: Modifier = Modifier) {
         }
         drawPath(leftWingShadow, color = goldDark)
 
-        // 3. Right outer/inner gold prong assembly
         val rightWing = Path().apply {
             moveTo(w * 0.89f, h * 0.06f)
             lineTo(w * 0.77f, h * 0.04f)
@@ -715,7 +1030,6 @@ fun NbaCupTrophyIcon(modifier: Modifier = Modifier) {
         }
         drawPath(rightWingHighlight, color = goldLight)
 
-        // 4. Center vertical tapered gold spine
         val centerSpineLeft = Path().apply {
             moveTo(w * 0.475f, h * 0.03f)
             lineTo(w * 0.50f, h * 0.03f)
@@ -734,7 +1048,6 @@ fun NbaCupTrophyIcon(modifier: Modifier = Modifier) {
         }
         drawPath(centerSpineRight, color = goldDark)
 
-        // 5. Tiered black & gold base
         drawRoundRect(
             color = goldMid,
             topLeft = Offset(w * 0.24f, h * 0.745f),
@@ -818,7 +1131,6 @@ fun NbaChampionshipTrophyIcon(modifier: Modifier = Modifier) {
             endX = w * 0.95f
         )
 
-        // 1. Tiered circular gold base (bottom)
         drawOval(
             brush = baseBrush,
             topLeft = Offset(w * 0.04f, h * 0.875f),
@@ -845,7 +1157,6 @@ fun NbaChampionshipTrophyIcon(modifier: Modifier = Modifier) {
             style = Stroke(width = w * 0.015f)
         )
 
-        // 2. Slightly slanted tapered gold net column
         val colPath = Path().apply {
             moveTo(w * 0.28f, h * 0.36f)
             lineTo(w * 0.74f, h * 0.36f)
@@ -862,7 +1173,6 @@ fun NbaChampionshipTrophyIcon(modifier: Modifier = Modifier) {
             )
         )
 
-        // Silver diamond net-mesh lines clipped inside the column
         clipPath(colPath) {
             val meshBrush = Brush.linearGradient(
                 colors = listOf(silverDark, silverLight, silverDark)
@@ -888,7 +1198,6 @@ fun NbaChampionshipTrophyIcon(modifier: Modifier = Modifier) {
             }
         }
 
-        // Top elliptical gold rim of the net hoop
         drawOval(
             brush = Brush.horizontalGradient(
                 colors = listOf(goldDark, goldBright, goldMid, goldDark),
@@ -905,7 +1214,6 @@ fun NbaChampionshipTrophyIcon(modifier: Modifier = Modifier) {
             style = Stroke(width = w * 0.012f)
         )
 
-        // Short neck connecting column rim to basketball
         drawRoundRect(
             brush = baseBrush,
             topLeft = Offset(w * 0.52f, h * 0.315f),
@@ -913,7 +1221,6 @@ fun NbaChampionshipTrophyIcon(modifier: Modifier = Modifier) {
             cornerRadius = CornerRadius(w * 0.02f, w * 0.02f)
         )
 
-        // 3. Golden basketball perched on top-right
         val ballRadius = w * 0.26f
         val ballCenter = Offset(w * 0.62f, h * 0.185f)
         val ballRect = Rect(
@@ -934,10 +1241,8 @@ fun NbaChampionshipTrophyIcon(modifier: Modifier = Modifier) {
             center = ballCenter
         )
 
-        // Crisp silver basketball seams clipped inside the ball
         clipPath(ballClip) {
             val seamStroke = w * 0.024f
-            // Horizontal-ish equator arc
             drawArc(
                 color = silverLight,
                 startAngle = 160f,
@@ -947,7 +1252,6 @@ fun NbaChampionshipTrophyIcon(modifier: Modifier = Modifier) {
                 size = Size(ballRadius * 2.2f, ballRadius * 0.92f),
                 style = Stroke(width = seamStroke, cap = StrokeCap.Round)
             )
-            // Vertical-ish meridian arc
             drawArc(
                 color = silverLight,
                 startAngle = -65f,
@@ -957,7 +1261,6 @@ fun NbaChampionshipTrophyIcon(modifier: Modifier = Modifier) {
                 size = Size(ballRadius * 1.15f, ballRadius * 2.15f),
                 style = Stroke(width = seamStroke, cap = StrokeCap.Round)
             )
-            // Left curved panel seam
             drawArc(
                 color = silverDark,
                 startAngle = -55f,
@@ -967,7 +1270,6 @@ fun NbaChampionshipTrophyIcon(modifier: Modifier = Modifier) {
                 size = Size(ballRadius * 1.15f, ballRadius * 1.56f),
                 style = Stroke(width = seamStroke, cap = StrokeCap.Round)
             )
-            // Right curved panel seam
             drawArc(
                 color = silverLight,
                 startAngle = 115f,
@@ -982,287 +1284,15 @@ fun NbaChampionshipTrophyIcon(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun PlayoffBracketSection(
-    conferences: List<ConferenceStandings>,
-    events: List<NbaEvent> = emptyList(),
-    modifier: Modifier = Modifier
-) {
-    val bracket = remember(conferences, events) {
-        resolvePlayoffBracket(conferences, events)
-    }
-    val lineColor = MaterialTheme.colorScheme.outline
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = if (bracket.isProjected) {
-                "PROJECTED PLAYOFF & PLAY-IN BRACKET"
-            } else {
-                "NBA PLAYOFFS BRACKET"
-            },
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 4.dp)
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        // Top: WEST Play-In -> 1st Round -> Conf Semis -> West Finals
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            WestConferenceIcon(modifier = Modifier.size(18.dp))
-            Text(
-                text = "WEST",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-
-        PlayInCompactRow(
-            label = "WEST PLAY-IN",
-            playIn = bracket.west.playIn
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                BracketMatchupCard(
-                    matchup = bracket.west.r1_1v8,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                BracketMatchupCard(
-                    matchup = bracket.west.r1_4v5,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                VerticalStemConnector(
-                    lineColor = lineColor,
-                    modifier = Modifier.height(14.dp)
-                )
-                BracketStageMatchupNode(
-                    title = "WCSF 1",
-                    matchup = bracket.west.semi1,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                BracketMatchupCard(
-                    matchup = bracket.west.r1_3v6,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                BracketMatchupCard(
-                    matchup = bracket.west.r1_2v7,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                VerticalStemConnector(
-                    lineColor = lineColor,
-                    modifier = Modifier.height(14.dp)
-                )
-                BracketStageMatchupNode(
-                    title = "WCSF 2",
-                    matchup = bracket.west.semi2,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
-
-        VerticalBracketConnector(
-            pointDown = true,
-            lineColor = lineColor,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(22.dp)
-        )
-
-        BracketStageMatchupNode(
-            title = "WEST FINALS",
-            matchup = bracket.west.confFinals,
-            modifier = Modifier.width(204.dp)
-        )
-
-        VerticalStemConnector(
-            lineColor = lineColor,
-            modifier = Modifier.height(16.dp)
-        )
-
-        // Center: NBA Finals + Custom Larry O'Brien Championship Trophy
-        ChampionshipShowcaseCard(
-            title = "NBA FINALS",
-            accentColor = Color(0xFFD5A843),
-            matchup = bracket.finals,
-            champion = bracket.champion,
-            leftFallback = "WEST\nCHAMP",
-            rightFallback = "EAST\nCHAMP",
-            trophy = {
-                NbaChampionshipTrophyIcon(
-                    modifier = Modifier.size(width = 52.dp, height = 80.dp)
-                )
-            }
-        )
-
-        VerticalStemConnector(
-            lineColor = lineColor,
-            modifier = Modifier.height(16.dp)
-        )
-
-        // Bottom: East Finals <- Conf Semis <- EAST 1st Round <- East Play-In (mirrored upward)
-        BracketStageMatchupNode(
-            title = "EAST FINALS",
-            matchup = bracket.east.confFinals,
-            modifier = Modifier.width(204.dp)
-        )
-
-        VerticalBracketConnector(
-            pointDown = false,
-            lineColor = lineColor,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(22.dp)
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                BracketStageMatchupNode(
-                    title = "ECSF 1",
-                    matchup = bracket.east.semi1,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                VerticalStemConnector(
-                    lineColor = lineColor,
-                    modifier = Modifier.height(14.dp)
-                )
-                BracketMatchupCard(
-                    matchup = bracket.east.r1_1v8,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                BracketMatchupCard(
-                    matchup = bracket.east.r1_4v5,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                BracketStageMatchupNode(
-                    title = "ECSF 2",
-                    matchup = bracket.east.semi2,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                VerticalStemConnector(
-                    lineColor = lineColor,
-                    modifier = Modifier.height(14.dp)
-                )
-                BracketMatchupCard(
-                    matchup = bracket.east.r1_3v6,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                BracketMatchupCard(
-                    matchup = bracket.east.r1_2v7,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-        PlayInCompactRow(
-            label = "EAST PLAY-IN",
-            playIn = bracket.east.playIn
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            EastConferenceIcon(modifier = Modifier.size(18.dp))
-            Text(
-                text = "EAST",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun PlayInCompactRow(
-    label: String,
-    playIn: com.basketbol.app.PlayInConferenceState
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 4.dp)
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            BracketStageMatchupNode(
-                title = "7 vs 8 → #7",
-                matchup = playIn.game78,
-                modifier = Modifier.weight(1f)
-            )
-            BracketStageMatchupNode(
-                title = "9 vs 10 → 8th",
-                matchup = playIn.game910,
-                modifier = Modifier.weight(1f)
-            )
-        }
-    }
-}
-
-@Composable
 private fun BracketEmptyNode(label: String) {
+    val shape = RoundedCornerShape(14.dp)
     Box(
         modifier = Modifier
-            .width(60.dp)
-            .height(48.dp)
-            .clip(MaterialTheme.shapes.small)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outline,
-                shape = MaterialTheme.shapes.small
-            ),
+            .width(74.dp)
+            .height(52.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.background)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape),
         contentAlignment = Alignment.Center
     ) {
         Text(

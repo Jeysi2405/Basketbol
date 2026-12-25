@@ -37,6 +37,19 @@ data class ReleaseChangelog(
 
 val APP_CHANGELOGS = listOf(
     ReleaseChangelog(
+        version = "3.2",
+        date = "Dec 2026",
+        added = listOf(
+            "Day step arrows, activity dots on the calendar strip, and quick status filters (All, Live, Upcoming, Final) in Games",
+            "Separate Bracket, East, and West sub-tabs for NBA Cup and Playoffs so every round is easier to browse"
+        ),
+        changed = listOf(
+            "Redesigned game cards with clean stacked team rows, aligned scores, and compact top-player highlights",
+            "Grouped Standings into clear Playoff, Play-In, and Outside cards with a pinned table header and full-width tab switcher",
+            "Switched release builds to a permanent signing key for smooth future in-app updates"
+        )
+    ),
+    ReleaseChangelog(
         version = "2.8",
         date = "Dec 2026",
         added = emptyList(),
