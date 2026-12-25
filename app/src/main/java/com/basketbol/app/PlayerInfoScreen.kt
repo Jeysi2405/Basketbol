@@ -100,6 +100,7 @@ fun PlayerInfoScreen(
     errorMessage: String? = null,
     onRefresh: () -> Unit = {},
     onTeamClick: (teamId: String, teamAbbr: String, teamLogo: String) -> Unit = { _, _, _ -> },
+    onPlayerClick: (PlayerProfileTarget) -> Unit = {},
     onBack: () -> Unit
 ) {
     var selectedDetailTab by remember { mutableStateOf(GameDetailTab.BOX_SCORE) }
@@ -291,7 +292,8 @@ fun PlayerInfoScreen(
                             homeTeamAbbr = homeTeamAbbr.ifEmpty { "HME" },
                             homeTeamLogo = homeTeamLogo,
                             preview = gamePreview,
-                            seasonComparisons = gameDetailExtras.teamComparisons
+                            seasonComparisons = gameDetailExtras.teamComparisons,
+                            onPlayerClick = onPlayerClick
                         )
                     }
                     athletes.isEmpty() -> {
@@ -321,12 +323,14 @@ fun PlayerInfoScreen(
                                         title = if (benchAthletes.isNotEmpty()) "STARTERS" else "BOX SCORE",
                                         athletes = starterAthletes,
                                         teamKey = selectedTeam?.team?.id ?: safeTeamIndex.toString(),
+                                        teamInfo = selectedTeam?.team,
                                         statNames = statNames,
                                         activeSort = activeSort,
                                         expandedPlayerKey = expandedPlayerKey,
                                         onToggleExpand = { key ->
                                             expandedPlayerKey = if (expandedPlayerKey == key) null else key
-                                        }
+                                        },
+                                        onPlayerClick = onPlayerClick
                                     )
                                 }
 
@@ -336,12 +340,14 @@ fun PlayerInfoScreen(
                                             title = "BENCH",
                                             athletes = benchAthletes,
                                             teamKey = "${selectedTeam?.team?.id ?: safeTeamIndex}_bench",
+                                            teamInfo = selectedTeam?.team,
                                             statNames = statNames,
                                             activeSort = activeSort,
                                             expandedPlayerKey = expandedPlayerKey,
                                             onToggleExpand = { key ->
                                                 expandedPlayerKey = if (expandedPlayerKey == key) null else key
-                                            }
+                                            },
+                                            onPlayerClick = onPlayerClick
                                         )
                                     }
                                 }
@@ -666,10 +672,12 @@ private fun BoxScoreGroupCard(
     title: String,
     athletes: List<AthleteStat>,
     teamKey: String,
+    teamInfo: TeamInfo?,
     statNames: List<String>,
     activeSort: BoxScoreSort?,
     expandedPlayerKey: String?,
-    onToggleExpand: (String) -> Unit
+    onToggleExpand: (String) -> Unit,
+    onPlayerClick: (PlayerProfileTarget) -> Unit
 ) {
     val cardShape = RoundedCornerShape(18.dp)
     Column(
@@ -697,7 +705,24 @@ private fun BoxScoreGroupCard(
                 statNames = statNames,
                 activeSort = activeSort,
                 isExpanded = expandedPlayerKey == playerKey,
-                onToggleExpand = { onToggleExpand(playerKey) }
+                onToggleExpand = { onToggleExpand(playerKey) },
+                onOpenProfile = {
+                    if (athleteStat.athlete.id.isNotBlank()) {
+                        onPlayerClick(
+                            PlayerProfileTarget(
+                                id = athleteStat.athlete.id,
+                                displayName = athleteStat.athlete.displayName,
+                                jersey = athleteStat.athlete.jersey,
+                                position = athleteStat.athlete.position?.abbreviation.orEmpty(),
+                                headshotUrl = athleteStat.athlete.avatarUrl(),
+                                teamId = teamInfo?.id.orEmpty(),
+                                teamName = teamInfo?.displayName.orEmpty(),
+                                teamAbbr = teamInfo?.abbreviation.orEmpty(),
+                                teamLogo = teamInfo?.logo.orEmpty()
+                            )
+                        )
+                    }
+                }
             )
             if (index < athletes.lastIndex) {
                 HorizontalDivider(
@@ -717,7 +742,8 @@ private fun PlayerStatRow(
     statNames: List<String>,
     activeSort: BoxScoreSort?,
     isExpanded: Boolean,
-    onToggleExpand: () -> Unit
+    onToggleExpand: () -> Unit,
+    onOpenProfile: () -> Unit
 ) {
     fun getStat(label: String): String {
         val index = statNames.indexOf(label)
@@ -881,6 +907,32 @@ private fun PlayerStatRow(
                                     )
                                 }
                             }
+                        }
+                    }
+
+                    if (athleteStat.athlete.id.isNotBlank()) {
+                        Row(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surface)
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                                .clickable(onClick = onOpenProfile)
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                text = "Profile",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Icon(
+                                imageVector = PhosphorIcons.CaretRight,
+                                contentDescription = "Open player profile",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(12.dp)
+                            )
                         }
                     }
                 }
@@ -1420,7 +1472,8 @@ private fun UpcomingGamePreviewContent(
     homeTeamAbbr: String,
     homeTeamLogo: String,
     preview: UpcomingGamePreview,
-    seasonComparisons: List<TeamStatComparisonRow> = emptyList()
+    seasonComparisons: List<TeamStatComparisonRow> = emptyList(),
+    onPlayerClick: (PlayerProfileTarget) -> Unit = {}
 ) {
     var selectedSide by remember { mutableIntStateOf(0) } // 0 = Away, 1 = Home
 
@@ -1643,8 +1696,25 @@ private fun UpcomingGamePreviewContent(
                 watchPlayers.forEachIndexed { idx, (abbr, entry) ->
                     val athlete = entry.athlete
                     if (athlete != null) {
+                        val isAway = abbr == awayTeamAbbr
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(enabled = athlete.id.isNotBlank()) {
+                                    onPlayerClick(
+                                        PlayerProfileTarget(
+                                            id = athlete.id,
+                                            displayName = athlete.displayName,
+                                            jersey = athlete.jersey,
+                                            position = athlete.position?.abbreviation.orEmpty(),
+                                            headshotUrl = athlete.avatarUrl(),
+                                            teamId = if (isAway) awayTeamId else homeTeamId,
+                                            teamAbbr = abbr,
+                                            teamLogo = if (isAway) awayTeamLogo else homeTeamLogo
+                                        )
+                                    )
+                                },
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
@@ -1742,7 +1812,23 @@ private fun UpcomingGamePreviewContent(
                             inj.details?.detail?.takeIf { it.isNotBlank() }
                         ).joinToString(" ")
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(enabled = athlete.id.isNotBlank()) {
+                                    onPlayerClick(
+                                        PlayerProfileTarget(
+                                            id = athlete.id,
+                                            displayName = athlete.displayName,
+                                            jersey = athlete.jersey,
+                                            position = athlete.position?.abbreviation.orEmpty(),
+                                            headshotUrl = athlete.avatarUrl(),
+                                            teamId = activeTeamId,
+                                            teamAbbr = if (selectedSide == 0) awayTeamAbbr else homeTeamAbbr,
+                                            teamLogo = if (selectedSide == 0) awayTeamLogo else homeTeamLogo
+                                        )
+                                    )
+                                },
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
@@ -1799,7 +1885,11 @@ private fun UpcomingGamePreviewContent(
             RosterGroupCard(
                 title = "PROJECTED STARTERS",
                 players = starters,
-                cardShape = cardShape
+                teamId = activeTeamId,
+                teamAbbr = if (selectedSide == 0) awayTeamAbbr else homeTeamAbbr,
+                teamLogo = if (selectedSide == 0) awayTeamLogo else homeTeamLogo,
+                cardShape = cardShape,
+                onPlayerClick = onPlayerClick
             )
         }
 
@@ -1807,7 +1897,11 @@ private fun UpcomingGamePreviewContent(
             RosterGroupCard(
                 title = "BENCH",
                 players = bench,
-                cardShape = cardShape
+                teamId = activeTeamId,
+                teamAbbr = if (selectedSide == 0) awayTeamAbbr else homeTeamAbbr,
+                teamLogo = if (selectedSide == 0) awayTeamLogo else homeTeamLogo,
+                cardShape = cardShape,
+                onPlayerClick = onPlayerClick
             )
         }
 
@@ -1819,7 +1913,11 @@ private fun UpcomingGamePreviewContent(
 private fun RosterGroupCard(
     title: String,
     players: List<RosterAthlete>,
-    cardShape: RoundedCornerShape
+    teamId: String,
+    teamAbbr: String,
+    teamLogo: String,
+    cardShape: RoundedCornerShape,
+    onPlayerClick: (PlayerProfileTarget) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -1847,7 +1945,23 @@ private fun RosterGroupCard(
             val pos = player.position?.abbreviation?.ifBlank { "-" } ?: "-"
             val jersey = player.jersey.ifBlank { "-" }
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(enabled = player.id.isNotBlank()) {
+                        onPlayerClick(
+                            PlayerProfileTarget(
+                                id = player.id,
+                                displayName = player.displayName,
+                                jersey = player.jersey,
+                                position = player.position?.abbreviation.orEmpty(),
+                                headshotUrl = url,
+                                teamId = teamId,
+                                teamAbbr = teamAbbr,
+                                teamLogo = teamLogo
+                            )
+                        )
+                    },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -1874,6 +1988,12 @@ private fun RosterGroupCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                Icon(
+                    imageVector = PhosphorIcons.CaretRight,
+                    contentDescription = "Open player profile",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                    modifier = Modifier.size(14.dp)
+                )
             }
             if (idx < players.lastIndex) {
                 HorizontalDivider(

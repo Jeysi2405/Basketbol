@@ -31,8 +31,57 @@ interface EspnApiService {
     @GET("apis/site/v2/sports/basketball/nba/teams")
     suspend fun getTeams(): TeamsResponse
 
+    @GET("apis/site/v2/sports/basketball/nba/teams/{teamId}")
+    suspend fun getTeamDetail(
+        @Path("teamId") teamId: String
+    ): TeamDetailResponse
+
+    @GET("apis/site/v2/sports/basketball/nba/teams/{teamId}/statistics")
+    suspend fun getTeamStatistics(
+        @Path("teamId") teamId: String,
+        @Query("season") season: Int? = null
+    ): TeamStatisticsResponse
+
+    @GET("apis/site/v2/sports/basketball/nba/teams/{teamId}/schedule")
+    suspend fun getTeamSchedule(
+        @Path("teamId") teamId: String
+    ): TeamScheduleResponse
+
     @GET("apis/site/v2/sports/basketball/nba/teams/{teamId}/roster")
     suspend fun getTeamRoster(
         @Path("teamId") teamId: String
     ): TeamRosterResponse
+}
+
+interface EspnWebApiService {
+
+    @GET("apis/common/v3/sports/basketball/nba/athletes/{athleteId}")
+    suspend fun getAthleteBio(
+        @Path("athleteId") athleteId: String
+    ): AthleteBioResponse
+
+    @GET("apis/common/v3/sports/basketball/nba/athletes/{athleteId}/overview")
+    suspend fun getAthleteOverview(
+        @Path("athleteId") athleteId: String
+    ): AthleteOverviewResponse
+
+    @GET("apis/common/v3/sports/basketball/nba/athletes/{athleteId}/stats")
+    suspend fun getAthleteStats(
+        @Path("athleteId") athleteId: String,
+        @Query("seasontype") seasonType: Int? = null
+    ): AthleteCareerStatsResponse
+
+    @GET("apis/common/v3/sports/basketball/nba/athletes/{athleteId}/gamelog")
+    suspend fun getAthleteGameLog(
+        @Path("athleteId") athleteId: String
+    ): AthleteGameLogResponse
+}
+
+interface EspnCoreApiService {
+
+    @GET("v2/sports/basketball/leagues/nba/seasons/{season}/types/2/teams/{teamId}/statistics")
+    suspend fun getCoreTeamStatistics(
+        @Path("season") season: Int,
+        @Path("teamId") teamId: String
+    ): CoreTeamStatisticsResponse
 }

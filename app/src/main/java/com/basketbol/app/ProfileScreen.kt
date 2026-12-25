@@ -86,6 +86,8 @@ fun ProfileScreen(
     onRetryTeams: () -> Unit = {},
     onProfileMessage: (String?) -> Unit,
     onDeleteProfile: () -> Unit,
+    onViewFavoriteTeam: (() -> Unit)? = null,
+    onViewFavoritePlayer: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
@@ -172,7 +174,9 @@ fun ProfileScreen(
                     },
                     onLoadTeamRoster = onLoadTeamRoster,
                     onRetryTeams = onRetryTeams,
-                    onDeleteProfile = onDeleteProfile
+                    onDeleteProfile = onDeleteProfile,
+                    onViewFavoriteTeam = onViewFavoriteTeam,
+                    onViewFavoritePlayer = onViewFavoritePlayer
                 )
             }
         }
@@ -452,7 +456,9 @@ private fun ActiveProfileContent(
     onToggleNotifyOnGame: (Boolean) -> Unit,
     onLoadTeamRoster: (String) -> Unit,
     onRetryTeams: () -> Unit,
-    onDeleteProfile: () -> Unit
+    onDeleteProfile: () -> Unit,
+    onViewFavoriteTeam: (() -> Unit)? = null,
+    onViewFavoritePlayer: (() -> Unit)? = null
 ) {
     var showEditNameDialog by remember { mutableStateOf(false) }
     var showTeamPicker by remember { mutableStateOf(false) }
@@ -597,6 +603,20 @@ private fun ActiveProfileContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                if (profile.favoriteTeamId.isNotBlank() && onViewFavoriteTeam != null) {
+                    Text(
+                        text = "View",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                            .clickable(onClick = onViewFavoriteTeam)
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
                 Icon(
                     imageVector = PhosphorIcons.CaretRight,
                     contentDescription = null,
@@ -650,6 +670,20 @@ private fun ActiveProfileContent(
                         text = "Track your favorite player's games",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (profile.favoritePlayerId.isNotBlank() && onViewFavoritePlayer != null) {
+                    Text(
+                        text = "Stats",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                            .clickable(onClick = onViewFavoritePlayer)
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
                 Icon(

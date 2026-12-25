@@ -8,6 +8,7 @@ import java.util.concurrent.TimeUnit
 object RetrofitClient {
     private const val ESPN_PRIMARY_URL = "https://site.api.espn.com/"
     private const val ESPN_MIRROR_URL = "https://site.web.api.espn.com/"
+    private const val ESPN_CORE_URL = "https://sports.core.api.espn.com/"
     private const val THESPORTSDB_URL = "https://www.thesportsdb.com/api/v1/json/123/"
 
     private val httpClient: OkHttpClient by lazy {
@@ -33,6 +34,24 @@ object RetrofitClient {
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(EspnApiService::class.java)
+    }
+
+    val espnWebApi: EspnWebApiService by lazy {
+        Retrofit.Builder()
+            .baseUrl(ESPN_MIRROR_URL)
+            .client(httpClient)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(EspnWebApiService::class.java)
+    }
+
+    val espnCoreApi: EspnCoreApiService by lazy {
+        Retrofit.Builder()
+            .baseUrl(ESPN_CORE_URL)
+            .client(httpClient)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(EspnCoreApiService::class.java)
     }
 
     val theSportsDbApi: TheSportsDbApiService by lazy {

@@ -3,7 +3,8 @@ package com.basketbol.app
 import com.google.gson.annotations.SerializedName
 
 data class StandingsResponse(
-    @SerializedName("children") val children: List<ConferenceStandings> = emptyList()
+    @SerializedName("children") val children: List<ConferenceStandings> = emptyList(),
+    @SerializedName("standings") val standings: StandingsGroup? = null
 )
 
 data class ConferenceStandings(

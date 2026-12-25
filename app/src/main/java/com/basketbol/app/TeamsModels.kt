@@ -27,7 +27,15 @@ data class NbaTeamInfo(
 )
 
 data class TeamRosterResponse(
-    @SerializedName("athletes") val athletes: List<RosterAthlete> = emptyList()
+    @SerializedName("athletes") val athletes: List<RosterAthlete> = emptyList(),
+    @SerializedName("coach") val coach: TeamCoach? = null
+)
+
+data class TeamCoach(
+    @SerializedName("id") val id: String = "",
+    @SerializedName("firstName") val firstName: String = "",
+    @SerializedName("lastName") val lastName: String = "",
+    @SerializedName("experience") val experience: Int? = null
 )
 
 data class RosterAthlete(
@@ -43,7 +51,8 @@ data class RosterAthlete(
     @SerializedName("experience") val experience: RosterExperience? = null,
     @SerializedName("birthPlace") val birthPlace: RosterBirthPlace? = null,
     @SerializedName("college") val college: RosterCollege? = null,
-    @SerializedName("status") val status: RosterStatus? = null
+    @SerializedName("status") val status: RosterStatus? = null,
+    @SerializedName("injuries") val injuries: List<AthleteBioInjury> = emptyList()
 )
 
 data class RosterBirthPlace(

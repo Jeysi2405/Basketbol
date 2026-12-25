@@ -390,3 +390,76 @@ fun SeasonStatsSkeleton(modifier: Modifier = Modifier) {
         }
     }
 }
+
+@Composable
+fun PlayerProfileSkeleton(modifier: Modifier = Modifier) {
+    val brush = rememberSkeletonBrush()
+    val cardShape = RoundedCornerShape(18.dp)
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(cardShape)
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                SkeletonBox(brush, Modifier.size(72.dp), CircleShape)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    SkeletonBox(brush, Modifier.fillMaxWidth(0.7f).height(18.dp))
+                    SkeletonBox(brush, Modifier.fillMaxWidth(0.5f).height(13.dp))
+                    SkeletonBox(brush, Modifier.fillMaxWidth(0.6f).height(11.dp))
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                repeat(4) {
+                    SkeletonBox(brush, Modifier.weight(1f).height(52.dp), RoundedCornerShape(12.dp))
+                }
+            }
+        }
+
+        SkeletonBox(brush, Modifier.fillMaxWidth().height(42.dp), RoundedCornerShape(14.dp))
+
+        repeat(2) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(cardShape)
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                SkeletonBox(brush, Modifier.width(130.dp).height(12.dp), CircleShape)
+                repeat(4) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        SkeletonBox(brush, Modifier.width(86.dp).height(13.dp))
+                        SkeletonBox(brush, Modifier.width(48.dp).height(13.dp))
+                        SkeletonBox(brush, Modifier.width(48.dp).height(13.dp))
+                    }
+                }
+            }
+        }
+    }
+}

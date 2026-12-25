@@ -141,6 +141,7 @@ private val utcParsers = object : ThreadLocal<List<SimpleDateFormat>>() {
     override fun initialValue(): List<SimpleDateFormat> = listOf(
         SimpleDateFormat("yyyy-MM-dd'T'HH:mm'Z'", Locale.US).apply { timeZone = UTC_TIME_ZONE },
         SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply { timeZone = UTC_TIME_ZONE },
+        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply { timeZone = UTC_TIME_ZONE },
         SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).apply { timeZone = UTC_TIME_ZONE }
     )
 }
@@ -158,9 +159,12 @@ private val phDayKeyFormatter = object : ThreadLocal<SimpleDateFormat>() {
 internal fun parseEspnIsoDateMillis(isoDate: String): Long? {
     if (isoDate.isBlank()) return null
     isoDateCache[isoDate]?.let { return it }
+    val normalized = isoDate.trim()
+        .replace("+00:00", "Z")
+        .replace("+0000", "Z")
     val parsers = utcParsers.get().orEmpty()
     for (formatter in parsers) {
-        val parsed = runCatching { formatter.parse(isoDate)?.time }.getOrNull()
+        val parsed = runCatching { formatter.parse(normalized)?.time }.getOrNull()
         if (parsed != null) {
             if (isoDateCache.size > 2000) isoDateCache.clear()
             isoDateCache[isoDate] = parsed

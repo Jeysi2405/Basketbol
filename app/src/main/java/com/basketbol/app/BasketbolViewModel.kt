@@ -37,6 +37,19 @@ data class ReleaseChangelog(
 
 val APP_CHANGELOGS = listOf(
     ReleaseChangelog(
+        version = "5.0",
+        date = "Dec 2026",
+        added = listOf(
+            "Full Player Profile and Stats screen with live season stats and NBA ranks, shooting splits, career regular season and playoff tables, full game log, bio, and awards",
+            "Complete NBA franchise history from 1946 to present for all 30 teams, including every season's record and stats, all-time stat leaders, award winners, All-Stars, relocation eras, and retired jersey numbers",
+            "Live team stats with NBA league ranks, head coach, arena info, and full season schedule on every Team Profile"
+        ),
+        changed = listOf(
+            "Redesigned Team Profile, Player Profile, and Team Season Stats screens to support browsing any historical season back to a franchise's first year",
+            "Tapping any player in a team roster, game box score, game preview, or your favorites now opens their full stats profile"
+        )
+    ),
+    ReleaseChangelog(
         version = "4.6",
         date = "Dec 2026",
         added = listOf(
@@ -271,6 +284,8 @@ data class BasketbolUiState(
     val selectedStandingsTeam: StandingsTeam? = null,
     val selectedStandingsSeason: Int = CURRENT_NBA_SEASON_YEAR,
     val selectedSeasonTeamStats: StandingsEntry? = null,
+    val selectedSeasonLiveStats: Map<String, TeamStatItem> = emptyMap(),
+    val selectedStandingsTeamHistory: FranchiseHistory? = null,
     val isSeasonStatsLoading: Boolean = false,
     val seasonStatsError: String? = null,
     val teams: List<NbaTeamInfo> = emptyList(),
@@ -278,8 +293,14 @@ data class BasketbolUiState(
     val teamsErrorMessage: String? = null,
     val selectedTeam: NbaTeamInfo? = null,
     val selectedTeamRoster: List<RosterAthlete> = emptyList(),
+    val selectedTeamLiveExtras: TeamLiveProfileExtras = TeamLiveProfileExtras(),
+    val selectedTeamHistory: FranchiseHistory? = null,
     val isRosterLoading: Boolean = false,
     val rosterErrorMessage: String? = null,
+    val selectedPlayerTarget: PlayerProfileTarget? = null,
+    val selectedPlayerDetails: PlayerProfileDetails? = null,
+    val isPlayerProfileLoading: Boolean = false,
+    val playerProfileError: String? = null,
     val profilePickerRoster: List<RosterAthlete> = emptyList(),
     val isProfileRosterLoading: Boolean = false,
     val settings: AppSettings = AppSettings(),
@@ -337,6 +358,9 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
     private var hasLoadedFullWindow = false
     private var isAppInForeground = true
     private val historicalStandingsCache = mutableMapOf<Int, List<ConferenceStandings>>()
+    private val playerProfileCache = mutableMapOf<String, PlayerProfileDetails>()
+    private val teamLiveExtrasCache = mutableMapOf<String, TeamLiveProfileExtras>()
+    private val teamSeasonLiveStatsCache = mutableMapOf<Pair<String, Int>, Map<String, TeamStatItem>>()
 
     init {
         restartScorePolling(initialSettings.refreshInterval.millis)
@@ -546,6 +570,7 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
             _uiState.update {
                 it.copy(
                     selectedTab = BasketbolTab.GAMES,
+                    selectedPlayerTarget = null,
                     selectedTeam = null,
                     selectedStandingsTeam = null,
                     isProfileOpen = false
@@ -564,6 +589,7 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
                 _uiState.update {
                     it.copy(
                         selectedTab = BasketbolTab.GAMES,
+                        selectedPlayerTarget = null,
                         selectedTeam = null,
                         selectedStandingsTeam = null,
                         isProfileOpen = false
@@ -661,14 +687,25 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun openTeam(team: NbaTeamInfo) {
+        val cachedExtras = teamLiveExtrasCache[team.id] ?: TeamLiveProfileExtras()
         _uiState.update {
             it.copy(
                 selectedTeam = team,
                 selectedTeamRoster = emptyList(),
+                selectedTeamLiveExtras = cachedExtras,
+                selectedTeamHistory = null,
                 rosterErrorMessage = null
             )
         }
-        fetchTeamRoster(team.id)
+        viewModelScope.launch {
+            val history = withContext(Dispatchers.IO) {
+                TeamHistoryRepository.getForTeam(getApplication(), team.abbreviation)
+            }
+            if (_uiState.value.selectedTeam?.id == team.id) {
+                _uiState.update { it.copy(selectedTeamHistory = history) }
+            }
+        }
+        fetchTeamDetailsAndRoster(team.id)
     }
 
     fun openTeamByReference(
@@ -691,11 +728,138 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
         openTeam(resolved)
     }
 
+    fun openPlayerProfile(target: PlayerProfileTarget) {
+        if (target.id.isBlank()) return
+        val cached = playerProfileCache[target.id]
+        _uiState.update {
+            it.copy(
+                selectedPlayerTarget = target,
+                selectedPlayerDetails = cached,
+                isPlayerProfileLoading = cached == null,
+                playerProfileError = null
+            )
+        }
+        fetchPlayerProfileDetails(target, silent = cached != null)
+    }
+
+    fun refreshPlayerProfile() {
+        val target = _uiState.value.selectedPlayerTarget ?: return
+        fetchPlayerProfileDetails(target, silent = false)
+    }
+
+    fun closePlayerProfile() {
+        _uiState.update {
+            it.copy(
+                selectedPlayerTarget = null,
+                selectedPlayerDetails = null,
+                isPlayerProfileLoading = false,
+                playerProfileError = null
+            )
+        }
+    }
+
+    fun openTeamFromPlayerProfile(
+        teamId: String,
+        teamName: String,
+        teamAbbr: String,
+        teamLogo: String
+    ) {
+        closePlayerProfile()
+        openTeamByReference(teamId, teamName, teamAbbr, teamLogo)
+    }
+
+    fun openGameFromPlayerProfile(eventId: String) {
+        if (eventId.isBlank()) return
+        closePlayerProfile()
+        openGameById(eventId)
+    }
+
+    private fun fetchPlayerProfileDetails(target: PlayerProfileTarget, silent: Boolean = false) {
+        val athleteId = target.id
+        if (athleteId.isBlank()) return
+        viewModelScope.launch {
+            if (!silent) {
+                _uiState.update { it.copy(isPlayerProfileLoading = true, playerProfileError = null) }
+            }
+            try {
+                val details = withContext(Dispatchers.IO) {
+                    coroutineScope {
+                        val bioDef = async {
+                            runCatching { RetrofitClient.espnWebApi.getAthleteBio(athleteId).athlete }.getOrNull()
+                        }
+                        val overviewDef = async {
+                            runCatching { RetrofitClient.espnWebApi.getAthleteOverview(athleteId) }.getOrNull()
+                        }
+                        val regStatsDef = async {
+                            runCatching { RetrofitClient.espnWebApi.getAthleteStats(athleteId) }.getOrNull()
+                        }
+                        val playoffStatsDef = async {
+                            runCatching { RetrofitClient.espnWebApi.getAthleteStats(athleteId, seasonType = 3) }.getOrNull()
+                        }
+                        val gameLogDef = async {
+                            runCatching { RetrofitClient.espnWebApi.getAthleteGameLog(athleteId) }.getOrNull()
+                        }
+
+                        val bio = bioDef.await()
+                        val overview = overviewDef.await()
+                        val regStats = regStatsDef.await()
+                        val poStats = playoffStatsDef.await()
+                        val gameLog = gameLogDef.await()
+
+                        if (bio == null && overview == null && regStats == null && gameLog == null) {
+                            null
+                        } else {
+                            buildPlayerProfileDetails(
+                                target = target,
+                                bio = bio,
+                                overview = overview,
+                                regularStats = regStats,
+                                playoffStats = poStats,
+                                gameLog = gameLog
+                            )
+                        }
+                    }
+                }
+                if (details != null) {
+                    playerProfileCache[athleteId] = details
+                    if (_uiState.value.selectedPlayerTarget?.id == athleteId) {
+                        _uiState.update {
+                            it.copy(
+                                selectedPlayerDetails = details,
+                                playerProfileError = null
+                            )
+                        }
+                    }
+                } else if (_uiState.value.selectedPlayerTarget?.id == athleteId &&
+                    _uiState.value.selectedPlayerDetails == null
+                ) {
+                    _uiState.update {
+                        it.copy(playerProfileError = "Unable to load player stats right now")
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                if (_uiState.value.selectedPlayerTarget?.id == athleteId &&
+                    _uiState.value.selectedPlayerDetails == null
+                ) {
+                    _uiState.update {
+                        it.copy(playerProfileError = "Unable to load player stats right now")
+                    }
+                }
+            } finally {
+                if (_uiState.value.selectedPlayerTarget?.id == athleteId) {
+                    _uiState.update { it.copy(isPlayerProfileLoading = false) }
+                }
+            }
+        }
+    }
+
     fun openStandingsTeamByReference(
         teamId: String,
         displayName: String,
         abbreviation: String,
-        logoUrl: String
+        logoUrl: String,
+        initialSeason: Int? = null
     ) {
         if (teamId.isBlank() && abbreviation.isBlank()) return
         val baseTeam = StandingsTeam(
@@ -704,26 +868,30 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
             abbreviation = abbreviation,
             logos = if (logoUrl.isNotBlank()) listOf(TeamLogo(logoUrl)) else emptyList()
         )
-        val currentMatch = findTeamInConferences(_uiState.value.conferences, baseTeam)
-        if (currentMatch != null) {
-            openStandingsTeam(currentMatch)
+        val targetSeason = initialSeason ?: CURRENT_NBA_SEASON_YEAR
+        val currentMatch = if (targetSeason == CURRENT_NBA_SEASON_YEAR) {
+            findTeamInConferences(_uiState.value.conferences, baseTeam)
         } else {
-            _uiState.update {
-                it.copy(
-                    selectedStandingsTeam = baseTeam,
-                    selectedStandingsSeason = CURRENT_NBA_SEASON_YEAR,
-                    selectedSeasonTeamStats = null,
-                    isSeasonStatsLoading = true,
-                    seasonStatsError = null
-                )
-            }
-            selectStandingsSeason(CURRENT_NBA_SEASON_YEAR)
+            null
         }
+        _uiState.update {
+            it.copy(
+                selectedStandingsTeam = currentMatch?.team ?: baseTeam,
+                selectedStandingsSeason = targetSeason,
+                selectedSeasonTeamStats = currentMatch,
+                selectedSeasonLiveStats = teamSeasonLiveStatsCache[teamId to targetSeason].orEmpty(),
+                selectedStandingsTeamHistory = null,
+                isSeasonStatsLoading = currentMatch == null && targetSeason >= 2000,
+                seasonStatsError = null
+            )
+        }
+        loadStandingsTeamHistory(abbreviation)
+        selectStandingsSeason(targetSeason)
     }
 
     fun refreshTeamRoster() {
         val teamId = _uiState.value.selectedTeam?.id ?: return
-        fetchTeamRoster(teamId)
+        fetchTeamDetailsAndRoster(teamId)
     }
 
     fun closeTeam() {
@@ -731,6 +899,8 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
             it.copy(
                 selectedTeam = null,
                 selectedTeamRoster = emptyList(),
+                selectedTeamLiveExtras = TeamLiveProfileExtras(),
+                selectedTeamHistory = null,
                 rosterErrorMessage = null
             )
         }
@@ -738,14 +908,41 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun openStandingsTeam(entry: StandingsEntry) {
         val currentSeasonEntry = findTeamInConferences(_uiState.value.conferences, entry.team) ?: entry
+        val teamId = currentSeasonEntry.team.id
         _uiState.update {
             it.copy(
-                selectedStandingsTeam = entry.team,
+                selectedStandingsTeam = currentSeasonEntry.team,
                 selectedStandingsSeason = CURRENT_NBA_SEASON_YEAR,
                 selectedSeasonTeamStats = currentSeasonEntry,
+                selectedSeasonLiveStats = teamSeasonLiveStatsCache[teamId to CURRENT_NBA_SEASON_YEAR].orEmpty(),
+                selectedStandingsTeamHistory = null,
                 isSeasonStatsLoading = false,
                 seasonStatsError = null
             )
+        }
+        loadStandingsTeamHistory(currentSeasonEntry.team.abbreviation)
+        selectStandingsSeason(CURRENT_NBA_SEASON_YEAR)
+    }
+
+    fun openTeamFromSeasonStats() {
+        val st = _uiState.value.selectedStandingsTeam ?: return
+        closeStandingsTeam()
+        openTeamByReference(
+            teamId = st.id,
+            displayName = st.displayName,
+            abbreviation = st.abbreviation,
+            logoUrl = st.logos.firstOrNull()?.href.orEmpty()
+        )
+    }
+
+    private fun loadStandingsTeamHistory(abbreviation: String) {
+        viewModelScope.launch {
+            val history = withContext(Dispatchers.IO) {
+                TeamHistoryRepository.getForTeam(getApplication(), abbreviation)
+            }
+            if (_uiState.value.selectedStandingsTeam?.abbreviation.equals(abbreviation, ignoreCase = true)) {
+                _uiState.update { it.copy(selectedStandingsTeamHistory = history) }
+            }
         }
     }
 
@@ -754,6 +951,8 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
             it.copy(
                 selectedStandingsTeam = null,
                 selectedSeasonTeamStats = null,
+                selectedSeasonLiveStats = emptyMap(),
+                selectedStandingsTeamHistory = null,
                 isSeasonStatsLoading = false,
                 seasonStatsError = null
             )
@@ -762,56 +961,80 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun selectStandingsSeason(seasonYear: Int) {
         val team = _uiState.value.selectedStandingsTeam ?: return
+        val cachedLiveStats = teamSeasonLiveStatsCache[team.id to seasonYear].orEmpty()
+        val cachedStandingsMatch = when {
+            seasonYear == CURRENT_NBA_SEASON_YEAR -> findTeamInConferences(_uiState.value.conferences, team)
+            else -> historicalStandingsCache[seasonYear]?.let { findTeamInConferences(it, team) }
+        }
+
         _uiState.update {
             it.copy(
                 selectedStandingsSeason = seasonYear,
-                seasonStatsError = null
+                selectedSeasonTeamStats = cachedStandingsMatch,
+                selectedSeasonLiveStats = cachedLiveStats,
+                seasonStatsError = null,
+                isSeasonStatsLoading = cachedStandingsMatch == null &&
+                    seasonYear >= 2000 &&
+                    it.selectedStandingsTeamHistory?.seasons?.none { s -> s.season == seasonYear } == true
             )
         }
 
-        if (seasonYear == CURRENT_NBA_SEASON_YEAR) {
-            val currentMatch = findTeamInConferences(_uiState.value.conferences, team)
-            if (currentMatch != null) {
-                _uiState.update {
-                    it.copy(
-                        selectedSeasonTeamStats = currentMatch,
-                        isSeasonStatsLoading = false
-                    )
-                }
-                return
-            }
-        }
-
-        historicalStandingsCache[seasonYear]?.let { cachedConfs ->
-            val match = findTeamInConferences(cachedConfs, team)
-            _uiState.update {
-                it.copy(
-                    selectedSeasonTeamStats = match,
-                    isSeasonStatsLoading = false,
-                    seasonStatsError = null
-                )
-            }
-            return
-        }
-
         viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    isSeasonStatsLoading = true,
-                    selectedSeasonTeamStats = null,
-                    seasonStatsError = null
-                )
-            }
             try {
-                val response = RetrofitClient.withEspnFallback { it.getStandings(season = seasonYear) }
-                historicalStandingsCache[seasonYear] = response.children
-                val match = findTeamInConferences(response.children, team)
-                if (_uiState.value.selectedStandingsSeason == seasonYear) {
-                    _uiState.update {
-                        it.copy(
-                            selectedSeasonTeamStats = match,
-                            isSeasonStatsLoading = false
-                        )
+                coroutineScope {
+                    val standingsDef = async {
+                        if (cachedStandingsMatch != null) {
+                            cachedStandingsMatch
+                        } else if (seasonYear >= 2000) {
+                            runCatching {
+                                val resp = RetrofitClient.withEspnFallback { it.getStandings(season = seasonYear) }
+                                if (resp.children.isNotEmpty()) {
+                                    historicalStandingsCache[seasonYear] = resp.children
+                                    findTeamInConferences(resp.children, team)
+                                } else {
+                                    resp.standings?.entries?.find {
+                                        (it.team.id.isNotBlank() && it.team.id == team.id) ||
+                                            it.team.abbreviation.equals(team.abbreviation, ignoreCase = true)
+                                    }
+                                }
+                            }.getOrNull()
+                        } else {
+                            null
+                        }
+                    }
+
+                    val liveStatsDef = async {
+                        if (cachedLiveStats.isNotEmpty() || team.id.isBlank() || seasonYear < 1995) {
+                            cachedLiveStats
+                        } else {
+                            val site = runCatching {
+                                RetrofitClient.withEspnFallback { it.getTeamStatistics(team.id, season = seasonYear) }
+                            }.getOrNull()
+                            val core = if (seasonYear == CURRENT_NBA_SEASON_YEAR) {
+                                runCatching {
+                                    RetrofitClient.espnCoreApi.getCoreTeamStatistics(seasonYear, team.id)
+                                }.getOrNull()
+                            } else {
+                                null
+                            }
+                            buildTeamLiveMetricsMap(site, core).also { map ->
+                                if (map.isNotEmpty()) teamSeasonLiveStatsCache[team.id to seasonYear] = map
+                            }
+                        }
+                    }
+
+                    val match = standingsDef.await()
+                    val liveStats = liveStatsDef.await()
+                    if (_uiState.value.selectedStandingsSeason == seasonYear &&
+                        _uiState.value.selectedStandingsTeam?.id == team.id
+                    ) {
+                        _uiState.update {
+                            it.copy(
+                                selectedSeasonTeamStats = match ?: it.selectedSeasonTeamStats,
+                                selectedSeasonLiveStats = liveStats.ifEmpty { it.selectedSeasonLiveStats },
+                                isSeasonStatsLoading = false
+                            )
+                        }
                     }
                 }
             } catch (e: Exception) {
@@ -820,7 +1043,11 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
                     _uiState.update {
                         it.copy(
                             isSeasonStatsLoading = false,
-                            seasonStatsError = "Unable to load ${formatNbaSeasonLabel(seasonYear)} season stats"
+                            seasonStatsError = if (it.selectedStandingsTeamHistory?.seasons?.any { s -> s.season == seasonYear } == true) {
+                                null
+                            } else {
+                                "Unable to load ${formatNbaSeasonLabel(seasonYear)} season stats"
+                            }
                         )
                     }
                 }
@@ -839,27 +1066,85 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
             }
     }
 
-    private fun fetchTeamRoster(teamId: String) {
+    private fun fetchTeamDetailsAndRoster(teamId: String) {
         if (teamId.isBlank()) return
         viewModelScope.launch {
             _uiState.update { it.copy(isRosterLoading = true, rosterErrorMessage = null) }
             try {
-                val response = RetrofitClient.withEspnFallback { it.getTeamRoster(teamId) }
-                _uiState.update {
-                    it.copy(
-                        selectedTeamRoster = response.athletes,
-                        rosterErrorMessage = null
+                coroutineScope {
+                    val rosterDef = async {
+                        runCatching {
+                            RetrofitClient.withEspnFallback { it.getTeamRoster(teamId) }
+                        }.getOrNull()
+                    }
+                    val detailDef = async {
+                        runCatching {
+                            RetrofitClient.withEspnFallback { it.getTeamDetail(teamId) }.team
+                        }.getOrNull()
+                    }
+                    val siteStatsDef = async {
+                        runCatching {
+                            RetrofitClient.withEspnFallback { it.getTeamStatistics(teamId) }
+                        }.getOrNull()
+                    }
+                    val coreStatsDef = async {
+                        runCatching {
+                            RetrofitClient.espnCoreApi.getCoreTeamStatistics(CURRENT_NBA_SEASON_YEAR, teamId)
+                        }.getOrNull()
+                    }
+                    val scheduleDef = async {
+                        runCatching {
+                            RetrofitClient.withEspnFallback { it.getTeamSchedule(teamId) }
+                                .events
+                                .map { it.toNbaEvent() }
+                        }.getOrDefault(emptyList())
+                    }
+
+                    val rosterResp = rosterDef.await()
+                    val detail = detailDef.await()
+                    val siteStats = siteStatsDef.await()
+                    val coreStats = coreStatsDef.await()
+                    val scheduleEvents = scheduleDef.await()
+
+                    val extras = buildTeamLiveProfileExtras(
+                        detail = detail,
+                        coach = rosterResp?.coach,
+                        siteStats = siteStats,
+                        coreStats = coreStats,
+                        scheduleEvents = scheduleEvents
                     )
+                    teamLiveExtrasCache[teamId] = extras
+
+                    val liveMap = buildTeamLiveMetricsMap(siteStats, coreStats)
+                    if (liveMap.isNotEmpty()) {
+                        teamSeasonLiveStatsCache[teamId to CURRENT_NBA_SEASON_YEAR] = liveMap
+                    }
+
+                    if (_uiState.value.selectedTeam?.id == teamId) {
+                        _uiState.update { current ->
+                            current.copy(
+                                selectedTeamRoster = rosterResp?.athletes ?: current.selectedTeamRoster,
+                                selectedTeamLiveExtras = extras,
+                                rosterErrorMessage = if (rosterResp == null && current.selectedTeamRoster.isEmpty()) {
+                                    "Unable to load team roster right now"
+                                } else {
+                                    null
+                                }
+                            )
+                        }
+                    }
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
-                if (_uiState.value.selectedTeamRoster.isEmpty()) {
+                if (_uiState.value.selectedTeam?.id == teamId && _uiState.value.selectedTeamRoster.isEmpty()) {
                     _uiState.update {
                         it.copy(rosterErrorMessage = "Unable to load team roster right now")
                     }
                 }
             } finally {
-                _uiState.update { it.copy(isRosterLoading = false) }
+                if (_uiState.value.selectedTeam?.id == teamId) {
+                    _uiState.update { it.copy(isRosterLoading = false) }
+                }
             }
         }
     }
@@ -1103,6 +1388,7 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update {
             it.copy(
                 selectedTab = BasketbolTab.SETTINGS,
+                selectedPlayerTarget = null,
                 selectedEvent = null,
                 selectedTeam = null,
                 selectedStandingsTeam = null,

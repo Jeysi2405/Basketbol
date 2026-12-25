@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,11 +30,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -66,20 +66,29 @@ import java.util.TimeZone
 fun TeamDetailScreen(
     team: NbaTeamInfo,
     roster: List<RosterAthlete>,
+    liveExtras: TeamLiveProfileExtras = TeamLiveProfileExtras(),
+    franchiseHistory: FranchiseHistory? = null,
     events: List<NbaEvent> = emptyList(),
     timeZone: TimeZone = PH_TIME_ZONE,
     isLoading: Boolean,
     errorMessage: String? = null,
     onRefresh: () -> Unit,
-    onOpenSeasonStats: (() -> Unit)? = null,
+    onOpenSeasonStats: (seasonYear: Int?) -> Unit = {},
+    onPlayerClick: (PlayerProfileTarget) -> Unit = {},
     onGameClick: (NbaEvent) -> Unit = {},
     onBack: () -> Unit
 ) {
     val achievement = remember(team.abbreviation) {
         getTeamAchievement(team.abbreviation)
     }
-    val teamSchedule = remember(team.id, team.abbreviation, events) {
-        partitionTeamSchedule(team.id, team.abbreviation, events)
+    val teamAccent = remember(team.abbreviation) {
+        getTeamColorPalette(team.abbreviation).primary
+    }
+    val scheduleSource = remember(liveExtras.scheduleEvents, events) {
+        liveExtras.scheduleEvents.ifEmpty { events }
+    }
+    val teamSchedule = remember(team.id, team.abbreviation, scheduleSource) {
+        partitionTeamSchedule(team.id, team.abbreviation, scheduleSource)
     }
     val logoHistory = remember(team.abbreviation, team.logos) {
         getTeamLogoHistory(
@@ -99,11 +108,72 @@ fun TeamDetailScreen(
     val eraJerseys = remember(jerseys) {
         jerseys.filter { it.category == JerseyCategory.ERA }
     }
-    var selectedSection by remember(team.id) { mutableIntStateOf(0) } // 0 = Players, 1 = Schedule, 2 = Jerseys, 3 = Logos
+
+    var selectedSection by remember(team.id) { mutableIntStateOf(0) } // 0=Overview, 1=Roster, 2=Schedule, 3=History, 4=Media
+    var historySubTab by remember(team.id) { mutableIntStateOf(0) } // 0=Seasons, 1=Leaders & Awards, 2=Lineage & #s
+    var mediaSubTab by remember(team.id) { mutableIntStateOf(0) } // 0=Jerseys, 1=Logos
+    var selectedPositionFilter by remember(team.id) { mutableStateOf("All") }
+    var selectedHistoryFilter by remember(team.id) { mutableStateOf("All") }
+    var selectedLeaderCategory by remember(team.id) { mutableStateOf("PTS") }
     var expandedLogoEra by remember { mutableStateOf<TeamLogoEra?>(null) }
     var expandedJersey by remember { mutableStateOf<TeamJersey?>(null) }
-    var selectedPlayer by remember { mutableStateOf<RosterAthlete?>(null) }
-    val isRefreshing = isLoading && roster.isNotEmpty()
+
+    val filteredRoster = remember(roster, selectedPositionFilter) {
+        if (selectedPositionFilter == "All") {
+            roster
+        } else {
+            roster.filter { player ->
+                val pos = player.position?.abbreviation.orEmpty().uppercase(Locale.US)
+                when (selectedPositionFilter) {
+                    "G" -> pos.contains("G")
+                    "F" -> pos.contains("F")
+                    "C" -> pos.contains("C")
+                    else -> true
+                }
+            }
+        }
+    }
+
+    val historyFilters = remember(franchiseHistory) {
+        val seasons = franchiseHistory?.seasons.orEmpty()
+        buildList {
+            add("All")
+            if (seasons.any { it.isChampion }) add("Titles")
+            if (seasons.any { it.madePlayoffs }) add("Playoffs")
+            val decades = listOf(
+                "2020s" to (2020..2029),
+                "2010s" to (2010..2019),
+                "2000s" to (2000..2009),
+                "1990s" to (1990..1999),
+                "1980s" to (1980..1989),
+                "1970s" to (1970..1979),
+                "1960s" to (1960..1969),
+                "1946-59" to (1947..1959)
+            )
+            decades.forEach { (label, range) ->
+                if (seasons.any { it.season in range }) add(label)
+            }
+        }
+    }
+
+    val filteredHistoricalSeasons = remember(franchiseHistory, selectedHistoryFilter) {
+        val all = franchiseHistory?.seasons.orEmpty()
+        when (selectedHistoryFilter) {
+            "Titles" -> all.filter { it.isChampion }
+            "Playoffs" -> all.filter { it.madePlayoffs }
+            "2020s" -> all.filter { it.season in 2020..2029 }
+            "2010s" -> all.filter { it.season in 2010..2019 }
+            "2000s" -> all.filter { it.season in 2000..2009 }
+            "1990s" -> all.filter { it.season in 1990..1999 }
+            "1980s" -> all.filter { it.season in 1980..1989 }
+            "1970s" -> all.filter { it.season in 1970..1979 }
+            "1960s" -> all.filter { it.season in 1960..1969 }
+            "1946-59" -> all.filter { it.season in 1947..1959 }
+            else -> all
+        }
+    }
+
+    val isRefreshing = isLoading && (roster.isNotEmpty() || liveExtras.overallRecord.isNotBlank())
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -125,207 +195,404 @@ fun TeamDetailScreen(
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp)
+                contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp)
             ) {
                 item(key = "team_hero") {
                     TeamHeroCard(
                         team = team,
                         achievement = achievement,
-                        onOpenSeasonStats = onOpenSeasonStats
+                        liveExtras = liveExtras,
+                        accentColor = teamAccent,
+                        onOpenSeasonStats = { onOpenSeasonStats(null) }
                     )
                 }
 
-                item(key = "team_achievements") {
-                    TeamAchievementsSection(achievement = achievement)
-                }
-
                 item(key = "team_section_tabs") {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    TeamSectionSegmentedBar(
-                        selectedSection = selectedSection,
+                    Spacer(modifier = Modifier.height(6.dp))
+                    TeamSegmentedPillBar(
+                        tabs = listOf("Overview", "Roster", "Schedule", "History", "Media"),
+                        selectedIndex = selectedSection,
                         onSelect = { selectedSection = it }
                     )
                 }
 
-                if (selectedSection == 1) {
-                    if (teamSchedule.upcomingOrLive.isEmpty() && teamSchedule.recentCompleted.isEmpty()) {
-                        item(key = "schedule_empty") {
-                            StateMessage(
-                                message = "No recent or upcoming games available",
-                                icon = PhosphorIcons.Basketball,
+                when (selectedSection) {
+                    // 0 = OVERVIEW
+                    0 -> {
+                        if (liveExtras.shootingMetrics.isNotEmpty() || liveExtras.offenseMetrics.isNotEmpty()) {
+                            item(key = "team_live_stats_card") {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                TeamCurrentSeasonStatsCard(
+                                    liveExtras = liveExtras,
+                                    accentColor = teamAccent
+                                )
+                            }
+                        }
+
+                        item(key = "team_achievements") {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            TeamFranchiseSnapshotCard(
+                                achievement = achievement,
+                                history = franchiseHistory
+                            )
+                        }
+
+                        if (franchiseHistory != null && franchiseHistory.leaders.isNotEmpty()) {
+                            item(key = "team_leaders_preview") {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                TeamQuickLeadersPreviewCard(
+                                    history = franchiseHistory,
+                                    onSeeFullHistory = {
+                                        selectedSection = 3
+                                        historySubTab = 1
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    // 1 = ROSTER
+                    1 -> {
+                        if (liveExtras.headCoach.isNotBlank()) {
+                            item(key = "team_coach_card") {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                TeamCoachCard(coachName = liveExtras.headCoach)
+                            }
+                        }
+
+                        item(key = "roster_filters") {
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 36.dp)
-                            )
-                        }
-                    } else {
-                        if (teamSchedule.upcomingOrLive.isNotEmpty()) {
-                            item(key = "schedule_upcoming_header") {
-                                TeamDetailSectionHeader("UPCOMING & LIVE")
-                            }
-                            item(key = "schedule_upcoming_card") {
-                                TeamScheduleCard(
-                                    teamId = team.id,
-                                    teamAbbr = team.abbreviation,
-                                    games = teamSchedule.upcomingOrLive.take(10),
-                                    timeZone = timeZone,
-                                    onGameClick = onGameClick
-                                )
-                            }
-                        }
-                        if (teamSchedule.recentCompleted.isNotEmpty()) {
-                            item(key = "schedule_recent_header") {
-                                TeamDetailSectionHeader("RECENT RESULTS")
-                            }
-                            item(key = "schedule_recent_card") {
-                                TeamScheduleCard(
-                                    teamId = team.id,
-                                    teamAbbr = team.abbreviation,
-                                    games = teamSchedule.recentCompleted.take(10),
-                                    timeZone = timeZone,
-                                    onGameClick = onGameClick
-                                )
-                            }
-                        }
-                    }
-                } else if (selectedSection == 2) {
-                    if (currentJerseys.isNotEmpty()) {
-                        item(key = "jerseys_current_header") {
-                            TeamDetailSectionHeader("CURRENT & ALTERNATE JERSEYS")
-                        }
-                        items(
-                            currentJerseys.chunked(2),
-                            key = { pair -> "cur_${pair.first().name}_${pair.first().years}" }
-                        ) { pair ->
-                            TeamJerseyGridRow(
-                                jerseys = pair,
-                                onSelect = { expandedJersey = it }
-                            )
-                        }
-                    }
-
-                    if (classicAlternateJerseys.isNotEmpty()) {
-                        item(key = "jerseys_alt_header") {
-                            TeamDetailSectionHeader("CLASSIC ALTERNATES")
-                        }
-                        items(
-                            classicAlternateJerseys.chunked(2),
-                            key = { pair -> "alt_${pair.first().name}_${pair.first().years}_${pair.first().imageUrl.hashCode()}" }
-                        ) { pair ->
-                            TeamJerseyGridRow(
-                                jerseys = pair,
-                                onSelect = { expandedJersey = it }
-                            )
-                        }
-                    }
-
-                    if (eraJerseys.isNotEmpty()) {
-                        item(key = "jerseys_era_header") {
-                            TeamDetailSectionHeader("ERA JERSEYS (OLD TO MODERN)")
-                        }
-                        items(
-                            eraJerseys.chunked(2),
-                            key = { pair -> "era_${pair.first().name}_${pair.first().years}_${pair.first().imageUrl.hashCode()}" }
-                        ) { pair ->
-                            TeamJerseyGridRow(
-                                jerseys = pair,
-                                onSelect = { expandedJersey = it }
-                            )
-                        }
-                    }
-                } else if (selectedSection == 3) {
-                    item(key = "logo_history_header") {
-                        TeamDetailSectionHeader("LOGO EVOLUTION (OLD TO CURRENT)")
-                    }
-                    items(logoHistory, key = { "${it.years}_${it.label}" }) { era ->
-                        TeamLogoEraCard(
-                            era = era,
-                            onClick = { expandedLogoEra = era }
-                        )
-                    }
-                } else {
-                    item(key = "roster_header") {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 6.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "CURRENT ROSTER",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                letterSpacing = 0.5.sp
-                            )
-                            if (roster.isNotEmpty()) {
-                                Text(
-                                    text = "${roster.size} players",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-
-                    when {
-                        isLoading && roster.isEmpty() -> {
-                            item(key = "roster_loading") {
-                                RosterListSkeleton()
-                            }
-                        }
-                        errorMessage != null && roster.isEmpty() -> {
-                            item(key = "roster_error") {
-                                StateMessage(
-                                    message = errorMessage,
-                                    icon = PhosphorIcons.WarningCircle,
-                                    actionLabel = "Retry",
-                                    onAction = onRefresh,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 32.dp)
-                                )
-                            }
-                        }
-                        roster.isEmpty() -> {
-                            item(key = "roster_empty") {
-                                StateMessage(
-                                    message = "No roster available right now",
-                                    icon = PhosphorIcons.User,
-                                    actionLabel = "Refresh",
-                                    onAction = onRefresh,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 32.dp)
-                                )
-                            }
-                        }
-                        else -> {
-                            item(key = "roster_card") {
-                                val cardShape = RoundedCornerShape(18.dp)
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp)
-                                        .clip(cardShape)
-                                        .background(MaterialTheme.colorScheme.surface)
-                                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
-                                ) {
-                                    roster.forEachIndexed { index, player ->
-                                        RosterPlayerRow(
-                                            player = player,
-                                            onClick = { selectedPlayer = player }
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf("All", "G", "F", "C").forEach { pos ->
+                                        TeamFilterChip(
+                                            label = pos,
+                                            selected = selectedPositionFilter == pos,
+                                            onClick = { selectedPositionFilter = pos }
                                         )
-                                        if (index < roster.lastIndex) {
-                                            HorizontalDivider(
-                                                thickness = 1.dp,
-                                                color = MaterialTheme.colorScheme.outlineVariant,
-                                                modifier = Modifier.padding(start = 66.dp, end = 14.dp)
+                                    }
+                                }
+                                if (roster.isNotEmpty()) {
+                                    Text(
+                                        text = "${filteredRoster.size} players",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+
+                        when {
+                            isLoading && roster.isEmpty() -> {
+                                item(key = "roster_loading") {
+                                    RosterListSkeleton()
+                                }
+                            }
+                            errorMessage != null && roster.isEmpty() -> {
+                                item(key = "roster_error") {
+                                    StateMessage(
+                                        message = errorMessage,
+                                        icon = PhosphorIcons.WarningCircle,
+                                        actionLabel = "Retry",
+                                        onAction = onRefresh,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 32.dp)
+                                    )
+                                }
+                            }
+                            filteredRoster.isEmpty() -> {
+                                item(key = "roster_empty") {
+                                    StateMessage(
+                                        message = "No players match this filter",
+                                        icon = PhosphorIcons.User,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 32.dp)
+                                    )
+                                }
+                            }
+                            else -> {
+                                item(key = "roster_card") {
+                                    val cardShape = RoundedCornerShape(18.dp)
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp)
+                                            .clip(cardShape)
+                                            .background(MaterialTheme.colorScheme.surface)
+                                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
+                                    ) {
+                                        filteredRoster.forEachIndexed { index, player ->
+                                            RosterPlayerRow(
+                                                player = player,
+                                                onClick = {
+                                                    val headshot = player.headshot?.href?.ifBlank { null }
+                                                        ?: if (player.id.isNotBlank()) {
+                                                            "https://a.espncdn.com/i/headshots/nba/players/full/${player.id}.png"
+                                                        } else {
+                                                            ""
+                                                        }
+                                                    onPlayerClick(
+                                                        PlayerProfileTarget(
+                                                            id = player.id,
+                                                            displayName = player.displayName,
+                                                            jersey = player.jersey,
+                                                            position = player.position?.abbreviation.orEmpty(),
+                                                            headshotUrl = headshot,
+                                                            teamId = team.id,
+                                                            teamName = team.displayName,
+                                                            teamAbbr = team.abbreviation,
+                                                            teamLogo = team.logos.firstOrNull()?.href.orEmpty()
+                                                        )
+                                                    )
+                                                }
                                             )
+                                            if (index < filteredRoster.lastIndex) {
+                                                HorizontalDivider(
+                                                    thickness = 1.dp,
+                                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                                    modifier = Modifier.padding(start = 66.dp, end = 14.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }
+                            }
+                        }
+                    }
+
+                    // 2 = SCHEDULE
+                    2 -> {
+                        if (teamSchedule.upcomingOrLive.isEmpty() && teamSchedule.recentCompleted.isEmpty()) {
+                            item(key = "schedule_empty") {
+                                StateMessage(
+                                    message = "No recent or upcoming games available",
+                                    icon = PhosphorIcons.Basketball,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 36.dp)
+                                )
+                            }
+                        } else {
+                            if (teamSchedule.upcomingOrLive.isNotEmpty()) {
+                                item(key = "schedule_upcoming_header") {
+                                    TeamDetailSectionHeader("UPCOMING & LIVE (${teamSchedule.upcomingOrLive.size})")
+                                }
+                                item(key = "schedule_upcoming_card") {
+                                    TeamScheduleCard(
+                                        teamId = team.id,
+                                        teamAbbr = team.abbreviation,
+                                        games = teamSchedule.upcomingOrLive.take(15),
+                                        timeZone = timeZone,
+                                        onGameClick = onGameClick
+                                    )
+                                }
+                            }
+                            if (teamSchedule.recentCompleted.isNotEmpty()) {
+                                item(key = "schedule_recent_header") {
+                                    TeamDetailSectionHeader("RECENT RESULTS (${teamSchedule.recentCompleted.size})")
+                                }
+                                item(key = "schedule_recent_card") {
+                                    TeamScheduleCard(
+                                        teamId = team.id,
+                                        teamAbbr = team.abbreviation,
+                                        games = teamSchedule.recentCompleted.take(15),
+                                        timeZone = timeZone,
+                                        onGameClick = onGameClick
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // 3 = COMPLETE FRANCHISE HISTORY (1946-2027)
+                    3 -> {
+                        if (franchiseHistory == null) {
+                            item(key = "history_empty") {
+                                StateMessage(
+                                    message = "Franchise history data unavailable",
+                                    icon = PhosphorIcons.Ranking,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 36.dp)
+                                )
+                            }
+                        } else {
+                            item(key = "history_subtabs") {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                TeamSegmentedPillBar(
+                                    tabs = listOf("Seasons", "Leaders & Awards", "Lineage & #s"),
+                                    selectedIndex = historySubTab,
+                                    onSelect = { historySubTab = it }
+                                )
+                            }
+
+                            when (historySubTab) {
+                                0 -> {
+                                    item(key = "history_alltime_banner") {
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        FranchiseAllTimeBannerCard(history = franchiseHistory)
+                                    }
+
+                                    item(key = "history_decade_filters") {
+                                        LazyRow(
+                                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            items(historyFilters, key = { it }) { filter ->
+                                                TeamFilterChip(
+                                                    label = filter,
+                                                    selected = selectedHistoryFilter == filter,
+                                                    onClick = { selectedHistoryFilter = filter }
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    item(key = "history_seasons_count") {
+                                        Text(
+                                            text = "${filteredHistoricalSeasons.size} SEASONS • TAP ANY SEASON FOR FULL STATS",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            letterSpacing = 0.4.sp,
+                                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)
+                                        )
+                                    }
+
+                                    items(
+                                        filteredHistoricalSeasons,
+                                        key = { "${it.season}_${it.league}_${it.abbr}" }
+                                    ) { seasonStats ->
+                                        HistoricalSeasonRowCard(
+                                            season = seasonStats,
+                                            currentTeamName = team.displayName,
+                                            onClick = { onOpenSeasonStats(seasonStats.season) }
+                                        )
+                                    }
+                                }
+
+                                1 -> {
+                                    item(key = "history_records") {
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        FranchiseRecordsCard(records = franchiseHistory.records)
+                                    }
+
+                                    item(key = "history_leaders") {
+                                        Spacer(modifier = Modifier.height(10.dp))
+                                        FranchiseLeadersCard(
+                                            leadersMap = franchiseHistory.leaders,
+                                            selectedCategory = selectedLeaderCategory,
+                                            onSelectCategory = { selectedLeaderCategory = it }
+                                        )
+                                    }
+
+                                    if (franchiseHistory.awards.isNotEmpty()) {
+                                        item(key = "history_awards") {
+                                            Spacer(modifier = Modifier.height(10.dp))
+                                            FranchiseAwardsCard(awards = franchiseHistory.awards)
+                                        }
+                                    }
+
+                                    if (franchiseHistory.allStars.isNotEmpty()) {
+                                        item(key = "history_allstars") {
+                                            Spacer(modifier = Modifier.height(10.dp))
+                                            FranchiseAllStarsCard(allStars = franchiseHistory.allStars)
+                                        }
+                                    }
+                                }
+
+                                else -> {
+                                    if (franchiseHistory.eras.isNotEmpty()) {
+                                        item(key = "history_lineage") {
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                            FranchiseLineageCard(eras = franchiseHistory.eras)
+                                        }
+                                    }
+
+                                    item(key = "history_retired") {
+                                        Spacer(modifier = Modifier.height(10.dp))
+                                        FranchiseRetiredNumbersCard(
+                                            retired = franchiseHistory.retiredNumbers,
+                                            accentColor = teamAccent
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 4 = MEDIA (JERSEYS & LOGOS)
+                    else -> {
+                        item(key = "media_subtabs") {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            TeamSegmentedPillBar(
+                                tabs = listOf("Jerseys", "Logo Evolution"),
+                                selectedIndex = mediaSubTab,
+                                onSelect = { mediaSubTab = it }
+                            )
+                        }
+
+                        if (mediaSubTab == 0) {
+                            if (currentJerseys.isNotEmpty()) {
+                                item(key = "jerseys_current_header") {
+                                    TeamDetailSectionHeader("CURRENT & ALTERNATE JERSEYS")
+                                }
+                                items(
+                                    currentJerseys.chunked(2),
+                                    key = { pair -> "cur_${pair.first().name}_${pair.first().years}" }
+                                ) { pair ->
+                                    TeamJerseyGridRow(
+                                        jerseys = pair,
+                                        onSelect = { expandedJersey = it }
+                                    )
+                                }
+                            }
+
+                            if (classicAlternateJerseys.isNotEmpty()) {
+                                item(key = "jerseys_alt_header") {
+                                    TeamDetailSectionHeader("CLASSIC ALTERNATES")
+                                }
+                                items(
+                                    classicAlternateJerseys.chunked(2),
+                                    key = { pair -> "alt_${pair.first().name}_${pair.first().years}_${pair.first().imageUrl.hashCode()}" }
+                                ) { pair ->
+                                    TeamJerseyGridRow(
+                                        jerseys = pair,
+                                        onSelect = { expandedJersey = it }
+                                    )
+                                }
+                            }
+
+                            if (eraJerseys.isNotEmpty()) {
+                                item(key = "jerseys_era_header") {
+                                    TeamDetailSectionHeader("ERA JERSEYS (OLD TO MODERN)")
+                                }
+                                items(
+                                    eraJerseys.chunked(2),
+                                    key = { pair -> "era_${pair.first().name}_${pair.first().years}_${pair.first().imageUrl.hashCode()}" }
+                                ) { pair ->
+                                    TeamJerseyGridRow(
+                                        jerseys = pair,
+                                        onSelect = { expandedJersey = it }
+                                    )
+                                }
+                            }
+                        } else {
+                            item(key = "logo_history_header") {
+                                TeamDetailSectionHeader("LOGO EVOLUTION (OLD TO CURRENT)")
+                            }
+                            items(logoHistory, key = { "${it.years}_${it.label}" }) { era ->
+                                TeamLogoEraCard(
+                                    era = era,
+                                    onClick = { expandedLogoEra = era }
+                                )
                             }
                         }
                     }
@@ -349,23 +616,14 @@ fun TeamDetailScreen(
             onDismiss = { expandedJersey = null }
         )
     }
-
-    val activePlayer = selectedPlayer
-    if (activePlayer != null) {
-        PlayerProfileBottomSheet(
-            player = activePlayer,
-            team = team,
-            onDismiss = { selectedPlayer = null }
-        )
-    }
 }
 
 @Composable
-private fun TeamSectionSegmentedBar(
-    selectedSection: Int,
+private fun TeamSegmentedPillBar(
+    tabs: List<String>,
+    selectedIndex: Int,
     onSelect: (Int) -> Unit
 ) {
-    val tabs = listOf("Players", "Schedule", "Jerseys", "Logos")
     val trackShape = RoundedCornerShape(14.dp)
     Row(
         modifier = Modifier
@@ -375,10 +633,10 @@ private fun TeamSectionSegmentedBar(
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, trackShape)
             .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         tabs.forEachIndexed { index, title ->
-            val isSelected = selectedSection == index
+            val isSelected = selectedIndex == index
             val pillShape = RoundedCornerShape(10.dp)
             val pillBg by animateColorAsState(
                 targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
@@ -394,19 +652,22 @@ private fun TeamSectionSegmentedBar(
                     .clip(pillShape)
                     .background(pillBg)
                     .clickable { onSelect(index) }
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = 8.dp, horizontal = 3.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontSize = if (tabs.size >= 5) 11.sp else 12.sp
+                    ),
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                     color = if (isSelected) {
                         MaterialTheme.colorScheme.onPrimary
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -414,12 +675,41 @@ private fun TeamSectionSegmentedBar(
 }
 
 @Composable
+private fun TeamFilterChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
+            .border(
+                width = 1.dp,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                shape = CircleShape
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground
+        )
+    }
+}
+
+@Composable
 private fun TeamHeroCard(
     team: NbaTeamInfo,
     achievement: TeamAchievement,
-    onOpenSeasonStats: (() -> Unit)?
+    liveExtras: TeamLiveProfileExtras,
+    accentColor: Color,
+    onOpenSeasonStats: () -> Unit
 ) {
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = RoundedCornerShape(20.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -437,28 +727,126 @@ private fun TeamHeroCard(
         ) {
             val logo = team.logos.firstOrNull()?.href.orEmpty()
             if (logo.isNotEmpty()) {
-                AsyncImage(
-                    model = logo,
-                    contentDescription = team.displayName,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(58.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(accentColor.copy(alpha = 0.10f))
+                        .border(1.dp, accentColor.copy(alpha = 0.28f), RoundedCornerShape(16.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AsyncImage(
+                        model = logo,
+                        contentDescription = team.displayName,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(48.dp)
+                    )
+                }
             }
+
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text(
                     text = team.displayName,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
+                val standingOrFounded = liveExtras.standingSummary.ifBlank {
+                    "${team.abbreviation} • Est. ${achievement.foundedYear}"
+                }
                 Text(
-                    text = "${team.abbreviation} • Est. ${achievement.foundedYear}",
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = standingOrFounded,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                val metaParts = listOfNotNull(
+                    liveExtras.arenaName.takeIf { it.isNotBlank() },
+                    liveExtras.headCoach.takeIf { it.isNotBlank() }?.let { "Coach: $it" },
+                    "Est. ${achievement.foundedYear}"
+                )
+                Text(
+                    text = metaParts.joinToString(" • "),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            if (liveExtras.overallRecord.isNotBlank()) {
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = liveExtras.overallRecord,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    if (liveExtras.streak.isNotBlank()) {
+                        val isWinStreak = liveExtras.streak.startsWith("W")
+                        val stColor = if (isWinStreak) Color(0xFF22C55E) else MaterialTheme.colorScheme.onSurfaceVariant
+                        Text(
+                            text = liveExtras.streak,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            fontWeight = FontWeight.Bold,
+                            color = stColor,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(stColor.copy(alpha = 0.14f))
+                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Quick current-season stat strip (PPG / OPP / DIFF / HOME / ROAD)
+        if (liveExtras.ppg.isNotBlank() || liveExtras.homeRecord.isNotBlank()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.background)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
+                    .padding(vertical = 8.dp, horizontal = 6.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                val quickTiles = listOfNotNull(
+                    liveExtras.ppg.takeIf { it.isNotBlank() }?.let { "PPG" to it },
+                    liveExtras.oppPpg.takeIf { it.isNotBlank() }?.let { "OPP" to it },
+                    liveExtras.pointDiff.takeIf { it.isNotBlank() }?.let { "DIFF" to it },
+                    liveExtras.homeRecord.takeIf { it.isNotBlank() }?.let { "HOME" to it },
+                    liveExtras.roadRecord.takeIf { it.isNotBlank() }?.let { "ROAD" to it }
+                )
+                quickTiles.forEach { (label, value) ->
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = value,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1
+                        )
+                    }
+                }
             }
         }
 
@@ -469,6 +857,7 @@ private fun TeamHeroCard(
         ) {
             Row(
                 modifier = Modifier
+                    .weight(1f, fill = false)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
                     .padding(horizontal = 10.dp, vertical = 5.dp),
@@ -485,33 +874,166 @@ private fun TeamHeroCard(
                     text = achievement.highlightBadge,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
-            if (onOpenSeasonStats != null) {
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.background)
+                    .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                    .clickable(onClick = onOpenSeasonStats)
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = "Season Stats",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Icon(
+                    imageVector = PhosphorIcons.CaretRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(13.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TeamCurrentSeasonStatsCard(
+    liveExtras: TeamLiveProfileExtras,
+    accentColor: Color
+) {
+    val cardShape = RoundedCornerShape(18.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(cardShape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = "2026–27 TEAM STATS & NBA RANKS",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            letterSpacing = 0.5.sp
+        )
+
+        if (liveExtras.shootingMetrics.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                liveExtras.shootingMetrics.forEach { m ->
+                    val pct = m.value.removeSuffix("%").toFloatOrNull()?.coerceIn(0f, 100f) ?: 0f
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = m.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = m.value,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
+                                if (m.rank.isNotBlank()) {
+                                    Text(
+                                        text = m.rank,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(7.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth((pct / 100f).coerceIn(0.03f, 1f))
+                                    .fillMaxHeight()
+                                    .clip(CircleShape)
+                                    .background(accentColor)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        val combined = liveExtras.offenseMetrics + liveExtras.defenseMetrics
+        if (combined.isNotEmpty()) {
+            HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+            combined.chunked(4).forEach { rowItems ->
                 Row(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.background)
-                        .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
-                        .clickable(onClick = onOpenSeasonStats)
-                        .padding(horizontal = 12.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(
-                        text = "Season Stats",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Icon(
-                        imageVector = PhosphorIcons.CaretRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(13.dp)
-                    )
+                    rowItems.forEach { m ->
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.background)
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(1.dp)
+                        ) {
+                            Text(
+                                text = m.label,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = m.value,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                maxLines = 1
+                            )
+                            if (m.rank.isNotBlank()) {
+                                Text(
+                                    text = m.rank,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+                    repeat(4 - rowItems.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
                 }
             }
         }
@@ -519,15 +1041,18 @@ private fun TeamHeroCard(
 }
 
 @Composable
-private fun TeamAchievementsSection(achievement: TeamAchievement) {
+private fun TeamFranchiseSnapshotCard(
+    achievement: TeamAchievement,
+    history: FranchiseHistory?
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
-            text = "FRANCHISE ACHIEVEMENTS",
+            text = "FRANCHISE LEGACY",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -550,35 +1075,810 @@ private fun TeamAchievementsSection(achievement: TeamAchievement) {
                 modifier = Modifier.weight(1f)
             )
             AchievementStatCard(
-                value = "${achievement.nbaCupTitles}",
-                label = "NBA Cup",
+                value = history?.playoffAppearances?.toString() ?: "${achievement.nbaCupTitles}",
+                label = if (history != null) "Playoffs" else "NBA Cup",
+                modifier = Modifier.weight(1f)
+            )
+            AchievementStatCard(
+                value = history?.allTimeWinPct ?: "-",
+                label = "All-Time %",
                 modifier = Modifier.weight(1f)
             )
         }
 
-        if (achievement.championshipYears != "None") {
-            val shape = RoundedCornerShape(16.dp)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(shape)
-                    .background(MaterialTheme.colorScheme.surface)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+        val shape = RoundedCornerShape(16.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+                .padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (history != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "ALL-TIME RECORD",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "${formatCommaNumber(history.totalWins.toString())}-${formatCommaNumber(history.totalLosses.toString())} (${history.totalSeasons} seasons)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+            }
+            if (achievement.championshipYears != "None") {
+                if (history != null) {
+                    HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "CHAMPIONSHIP YEARS",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        letterSpacing = 0.4.sp
+                    )
+                    Text(
+                        text = achievement.championshipYears,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TeamQuickLeadersPreviewCard(
+    history: FranchiseHistory,
+    onSeeFullHistory: () -> Unit
+) {
+    val cardShape = RoundedCornerShape(18.dp)
+    val categories = listOf("PTS" to "Points", "REB" to "Rebounds", "AST" to "Assists", "STL" to "Steals", "BLK" to "Blocks", "3PM" to "3-Pointers")
+    val topEntries = categories.mapNotNull { (key, label) ->
+        history.leaders[key]?.firstOrNull()?.let { leader -> Triple(key, label, leader) }
+    }
+    if (topEntries.isEmpty()) return
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(cardShape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "ALL-TIME FRANCHISE LEADERS",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                letterSpacing = 0.5.sp
+            )
+            Text(
+                text = "Full History →",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clickable(onClick = onSeeFullHistory)
+            )
+        }
+
+        topEntries.chunked(2).forEach { pair ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                pair.forEach { (_, label, leader) ->
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.background)
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+                            .padding(horizontal = 10.dp, vertical = 9.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = label.uppercase(Locale.US),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = leader.name,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = formatCommaNumber(leader.value.toString()),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+                if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun TeamCoachCard(coachName: String) {
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "HEAD COACH",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            letterSpacing = 0.5.sp
+        )
+        Text(
+            text = coachName,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+    }
+}
+
+@Composable
+private fun FranchiseAllTimeBannerCard(history: FranchiseHistory) {
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            text = "FRANCHISE HISTORY (${history.firstSeason - 1}–2027)",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            letterSpacing = 0.5.sp
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            HistoryBannerStat("ALL-TIME", "${formatCommaNumber(history.totalWins.toString())}-${formatCommaNumber(history.totalLosses.toString())}", Modifier.weight(1.3f), highlight = true)
+            HistoryBannerStat("WIN %", history.allTimeWinPct, Modifier.weight(0.8f))
+            HistoryBannerStat("SEASONS", "${history.totalSeasons}", Modifier.weight(0.8f))
+            HistoryBannerStat("PLAYOFFS", "${history.playoffAppearances}", Modifier.weight(0.9f))
+        }
+    }
+}
+
+@Composable
+private fun HistoryBannerStat(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    highlight: Boolean = false
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun HistoricalSeasonRowCard(
+    season: HistoricalSeasonStats,
+    currentTeamName: String,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(16.dp)
+    val goldColor = Color(0xFFD97706)
+    val borderColor = if (season.isChampion) goldColor.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, borderColor, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.weight(1f)
             ) {
                 Text(
-                    text = "CHAMPIONSHIP YEARS",
-                    style = MaterialTheme.typography.labelSmall,
+                    text = season.seasonLabel,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    letterSpacing = 0.4.sp
-                )
-                Text(
-                    text = achievement.championshipYears,
-                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
+                if (season.league != "NBA") {
+                    Text(
+                        text = season.league,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+                if (season.isChampion) {
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(goldColor.copy(alpha = 0.16f))
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Icon(
+                            imageVector = PhosphorIcons.TrophyFill,
+                            contentDescription = null,
+                            tint = goldColor,
+                            modifier = Modifier.size(10.dp)
+                        )
+                        Text(
+                            text = season.championshipLabel.uppercase(Locale.US),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                            fontWeight = FontWeight.Bold,
+                            color = goldColor
+                        )
+                    }
+                } else if (season.madePlayoffs) {
+                    Text(
+                        text = "PLAYOFFS",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                    )
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = season.recordText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Text(
+                    text = season.winPctText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Icon(
+                    imageVector = PhosphorIcons.CaretRight,
+                    contentDescription = "Season details",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+        }
+
+        if (season.teamName.isNotBlank() && !season.teamName.equals(currentTeamName, ignoreCase = true)) {
+            Text(
+                text = season.teamName,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+
+        val statChips = listOfNotNull(
+            season.ppg?.let { "PPG $it" },
+            season.oppPpg?.let { "OPP $it" },
+            season.netRtg?.let { nr ->
+                val sign = if (nr > 0) "+" else ""
+                "NRtg $sign$nr"
+            },
+            season.fgPct?.let { "FG $it%" },
+            season.threePct?.let { "3P $it%" },
+            season.pace?.let { "Pace $it" }
+        )
+        if (statChips.isNotEmpty()) {
+            Text(
+                text = statChips.joinToString(" • "),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun FranchiseRecordsCard(records: FranchiseRecords) {
+    val cardShape = RoundedCornerShape(18.dp)
+    val itemsList = listOfNotNull(
+        records.bestSeason.takeIf { it.isNotBlank() }?.let { "Best Record" to it },
+        records.highestPpg.takeIf { it.isNotBlank() }?.let { "Highest Scoring" to it },
+        records.bestDefense.takeIf { it.isNotBlank() }?.let { "Best Defense" to it },
+        records.bestNetRating.takeIf { it.isNotBlank() }?.let { "Best Net Rating" to it }
+    )
+    if (itemsList.isEmpty()) return
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(cardShape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = "SINGLE-SEASON FRANCHISE RECORDS",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            letterSpacing = 0.5.sp
+        )
+        itemsList.forEachIndexed { idx, (label, value) ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            }
+            if (idx < itemsList.lastIndex) {
+                HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FranchiseLeadersCard(
+    leadersMap: Map<String, List<FranchiseLeader>>,
+    selectedCategory: String,
+    onSelectCategory: (String) -> Unit
+) {
+    val cardShape = RoundedCornerShape(18.dp)
+    val categories = listOf("PTS", "REB", "AST", "STL", "BLK", "3PM", "GP")
+    val activeLeaders = leadersMap[selectedCategory].orEmpty()
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(cardShape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            text = "ALL-TIME FRANCHISE LEADERS",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            letterSpacing = 0.5.sp
+        )
+
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(categories, key = { it }) { cat ->
+                TeamFilterChip(
+                    label = cat,
+                    selected = selectedCategory == cat,
+                    onClick = { onSelectCategory(cat) }
+                )
+            }
+        }
+
+        if (activeLeaders.isEmpty()) {
+            Text(
+                text = "No leaders recorded in this category",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            activeLeaders.forEachIndexed { idx, leader ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${idx + 1}",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = if (idx == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.width(24.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = leader.name,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        if (leader.years.isNotBlank()) {
+                            Text(
+                                text = leader.years,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Text(
+                        text = formatCommaNumber(leader.value.toString()),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (idx == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
+                    )
+                }
+                if (idx < activeLeaders.lastIndex) {
+                    HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FranchiseAwardsCard(awards: List<FranchiseAward>) {
+    val cardShape = RoundedCornerShape(18.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(cardShape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = PhosphorIcons.TrophyFill,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(14.dp)
+            )
+            Text(
+                text = "FRANCHISE AWARD WINNERS",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                letterSpacing = 0.5.sp
+            )
+        }
+        awards.forEachIndexed { idx, aw ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 3.dp),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = aw.player,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Text(
+                        text = "${aw.award} • ${aw.years}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (aw.count > 1) {
+                    Text(
+                        text = "${aw.count}x",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(start = 8.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                }
+            }
+            if (idx < awards.lastIndex) {
+                HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FranchiseAllStarsCard(allStars: List<FranchiseAllStar>) {
+    val cardShape = RoundedCornerShape(18.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(cardShape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = PhosphorIcons.StarFill,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(14.dp)
+            )
+            Text(
+                text = "MOST ALL-STAR SELECTIONS",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                letterSpacing = 0.5.sp
+            )
+        }
+        allStars.forEachIndexed { idx, star ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 3.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = star.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Text(
+                    text = "${star.count}x All-Star",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            if (idx < allStars.lastIndex) {
+                HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FranchiseLineageCard(eras: List<FranchiseEra>) {
+    val cardShape = RoundedCornerShape(18.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(cardShape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            text = "FRANCHISE TIMELINE & ERAS",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            letterSpacing = 0.5.sp
+        )
+        eras.forEachIndexed { idx, era ->
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = era.name,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "${era.years} (${era.league})",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Text(
+                    text = "Record: ${formatCommaNumber(era.wins.toString())}-${formatCommaNumber(era.losses.toString())}" +
+                        if (era.arenas.isNotEmpty()) " • ${era.arenas.joinToString(", ")}" else "",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (idx < eras.lastIndex) {
+                HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FranchiseRetiredNumbersCard(
+    retired: List<RetiredNumber>,
+    accentColor: Color
+) {
+    val cardShape = RoundedCornerShape(18.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(cardShape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            text = "RETIRED JERSEY NUMBERS (${retired.size})",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            letterSpacing = 0.5.sp
+        )
+        if (retired.isEmpty()) {
+            Text(
+                text = "No jersey numbers retired by this franchise yet.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            retired.forEachIndexed { idx, item ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(accentColor.copy(alpha = 0.14f))
+                            .border(1.dp, accentColor.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = item.number,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = accentColor,
+                            maxLines = 1
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Text(
+                                text = item.name,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            if (item.hof) {
+                                Text(
+                                    text = "HOF",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFD97706),
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(Color(0xFFD97706).copy(alpha = 0.15f))
+                                        .padding(horizontal = 6.dp, vertical = 1.dp)
+                                )
+                            }
+                        }
+                        val meta = listOfNotNull(
+                            item.position.takeIf { it.isNotBlank() },
+                            item.years.takeIf { it.isNotBlank() }
+                        ).joinToString(" • ")
+                        if (meta.isNotEmpty()) {
+                            Text(
+                                text = meta,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+                if (idx < retired.lastIndex) {
+                    HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                }
             }
         }
     }
@@ -596,19 +1896,20 @@ private fun AchievementStatCard(
             .clip(shape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-            .padding(vertical = 11.dp, horizontal = 8.dp),
+            .padding(vertical = 11.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(
             text = value,
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1
         )
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1
         )
@@ -626,6 +1927,7 @@ private fun RosterPlayerRow(
         } else {
             ""
         }
+    val injury = player.injuries.firstOrNull()
 
     Row(
         modifier = Modifier
@@ -640,14 +1942,14 @@ private fun RosterPlayerRow(
                 contentDescription = player.displayName,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(42.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant)
             )
         } else {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(42.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center
@@ -664,23 +1966,51 @@ private fun RosterPlayerRow(
         Spacer(modifier = Modifier.width(12.dp))
 
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = player.displayName,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = player.displayName,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (injury != null && injury.status.isNotBlank()) {
+                    Text(
+                        text = injury.status.uppercase(Locale.US),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFEF4444),
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Color(0xFFEF4444).copy(alpha = 0.14f))
+                            .padding(horizontal = 6.dp, vertical = 1.dp)
+                    )
+                }
+            }
+            val expLabel = when (val yrs = player.experience?.years) {
+                null -> null
+                0 -> "Rookie"
+                1 -> "1 yr"
+                else -> "$yrs yrs"
+            }
             val meta = listOfNotNull(
                 player.position?.abbreviation?.takeIf { it.isNotBlank() },
-                player.displayHeight.takeIf { it.isNotBlank() }
+                player.displayHeight.takeIf { it.isNotBlank() },
+                player.age?.let { "Age $it" },
+                expLabel
             ).joinToString(" • ")
             if (meta.isNotEmpty()) {
                 Text(
                     text = meta,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -1131,149 +2461,5 @@ private fun JerseyPreviewDialog(
                     .padding(8.dp)
             )
         }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun PlayerProfileBottomSheet(
-    player: RosterAthlete,
-    team: NbaTeamInfo,
-    onDismiss: () -> Unit
-) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val avatarUrl = player.headshot?.href?.ifBlank { null }
-        ?: if (player.id.isNotBlank()) {
-            "https://a.espncdn.com/i/headshots/nba/players/full/${player.id}.png"
-        } else {
-            ""
-        }
-    val expText = when (val years = player.experience?.years) {
-        null -> "-"
-        0 -> "Rookie"
-        1 -> "1 yr"
-        else -> "$years yrs"
-    }
-    val birthPlaceText = listOfNotNull(
-        player.birthPlace?.city?.takeIf { it.isNotBlank() },
-        player.birthPlace?.state?.takeIf { it.isNotBlank() },
-        player.birthPlace?.country?.takeIf { it.isNotBlank() && it != "USA" }
-    ).joinToString(", ").ifBlank { "-" }
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.background
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            if (avatarUrl.isNotEmpty()) {
-                AsyncImage(
-                    model = avatarUrl,
-                    contentDescription = player.displayName,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(84.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(84.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = PhosphorIcons.User,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(40.dp)
-                    )
-                }
-            }
-
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                Text(
-                    text = player.displayName,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    textAlign = TextAlign.Center
-                )
-                val posLabel = player.position?.displayName?.ifBlank {
-                    player.position.abbreviation
-                }.orEmpty().ifBlank { "-" }
-                Text(
-                    text = "${team.displayName} • #${player.jersey.ifBlank { "-" }} • $posLabel",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-            }
-
-            val cardShape = RoundedCornerShape(18.dp)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(cardShape)
-                    .background(MaterialTheme.colorScheme.surface)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    ProfileStatItem("HEIGHT", player.displayHeight.ifBlank { "-" }, Modifier.weight(1f))
-                    ProfileStatItem("WEIGHT", player.displayWeight.ifBlank { "-" }, Modifier.weight(1f))
-                    ProfileStatItem("AGE", player.age?.toString() ?: "-", Modifier.weight(1f))
-                }
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    ProfileStatItem("EXPERIENCE", expText, Modifier.weight(1f))
-                    ProfileStatItem("COLLEGE", player.college?.name?.ifBlank { "-" } ?: "-", Modifier.weight(1f))
-                    ProfileStatItem("STATUS", player.status?.name?.ifBlank { "Active" } ?: "Active", Modifier.weight(1f))
-                }
-                if (birthPlaceText != "-") {
-                    ProfileStatItem("BIRTHPLACE", birthPlaceText, Modifier.fillMaxWidth())
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ProfileStatItem(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onBackground,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }

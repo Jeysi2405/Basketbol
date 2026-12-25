@@ -250,9 +250,10 @@ class BracketResolutionTest {
     }
 
     @Test
-    fun `formatNbaSeasonLabel formats current and 2000 seasons cleanly`() {
+    fun `formatNbaSeasonLabel formats current and historical seasons cleanly`() {
         assertEquals("2026-27", formatNbaSeasonLabel(2027))
         assertEquals("1999-00", formatNbaSeasonLabel(2000))
-        assertEquals(2000, AVAILABLE_STANDINGS_SEASONS.last())
+        assertEquals("1946-47", formatNbaSeasonLabel(1947))
+        assertEquals(1947, AVAILABLE_STANDINGS_SEASONS.last())
     }
 }
