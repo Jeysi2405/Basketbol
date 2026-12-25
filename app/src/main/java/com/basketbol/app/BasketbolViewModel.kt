@@ -24,6 +24,7 @@ import java.util.TimeZone
 enum class BasketbolTab(val label: String) {
     GAMES("Games"),
     STANDINGS("Standings"),
+    EXPLORE("Explore"),
     TEAMS("Teams"),
     SETTINGS("Settings")
 }
@@ -36,6 +37,20 @@ data class ReleaseChangelog(
 )
 
 val APP_CHANGELOGS = listOf(
+    ReleaseChangelog(
+        version = "6.0",
+        date = "Dec 2026",
+        added = listOf(
+            "Explore tab with Global Search for any NBA player or team, plus a quick search button in Games",
+            "League Leaders tab showing top NBA players across PPG, RPG, APG, SPG, BPG, 3PM, shooting splits, and PER",
+            "NBA News and League-Wide Injury Report hubs with status filters and tappable player profiles",
+            "Player and Team Comparison tool to compare any two players or two teams side by side across current stats, career averages, and all-time history",
+            "Multi-favorite teams and players plus custom alert controls for tipoff, live start, close 4th quarter games, and final scores",
+            "Game Flow lead-change chart inside Game Details and All-Time Win % trend chart inside Team History",
+            "One-tap Share Stat Cards to export game scores and player stat lines as clean images"
+        ),
+        changed = emptyList()
+    ),
     ReleaseChangelog(
         version = "5.0",
         date = "Dec 2026",
@@ -301,6 +316,27 @@ data class BasketbolUiState(
     val selectedPlayerDetails: PlayerProfileDetails? = null,
     val isPlayerProfileLoading: Boolean = false,
     val playerProfileError: String? = null,
+    val leaders: List<NbaLeaderCategory> = emptyList(),
+    val isLeadersLoading: Boolean = false,
+    val newsArticles: List<NbaNewsArticle> = emptyList(),
+    val isNewsLoading: Boolean = false,
+    val injuryGroups: List<TeamInjuryGroup> = emptyList(),
+    val isInjuriesLoading: Boolean = false,
+    val globalSearchQuery: String = "",
+    val globalSearchPlayers: List<PlayerProfileTarget> = emptyList(),
+    val isGlobalSearching: Boolean = false,
+    val compareLeftPlayer: PlayerProfileDetails? = null,
+    val compareRightPlayer: PlayerProfileDetails? = null,
+    val isComparePlayerLoading: Boolean = false,
+    val compareLeftTeam: NbaTeamInfo? = null,
+    val compareRightTeam: NbaTeamInfo? = null,
+    val compareLeftTeamLive: TeamLiveProfileExtras = TeamLiveProfileExtras(),
+    val compareRightTeamLive: TeamLiveProfileExtras = TeamLiveProfileExtras(),
+    val compareLeftTeamHistory: FranchiseHistory? = null,
+    val compareRightTeamHistory: FranchiseHistory? = null,
+    val isCompareTeamLoading: Boolean = false,
+    val comparePickerResults: List<PlayerProfileTarget> = emptyList(),
+    val isComparePickerSearching: Boolean = false,
     val profilePickerRoster: List<RosterAthlete> = emptyList(),
     val isProfileRosterLoading: Boolean = false,
     val settings: AppSettings = AppSettings(),
@@ -354,6 +390,8 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
 
     private var pollingJob: Job? = null
     private var gameDetailPollingJob: Job? = null
+    private var globalSearchJob: Job? = null
+    private var compareSearchJob: Job? = null
     private var isScoreboardFetchInFlight = false
     private var hasLoadedFullWindow = false
     private var isAppInForeground = true
@@ -1153,8 +1191,252 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update { it.copy(selectedTab = tab) }
         when (tab) {
             BasketbolTab.STANDINGS -> if (_uiState.value.conferences.isEmpty()) fetchStandings()
+            BasketbolTab.EXPLORE -> fetchExploreHub(force = false)
             BasketbolTab.TEAMS -> if (_uiState.value.teams.isEmpty()) fetchTeams()
             BasketbolTab.GAMES, BasketbolTab.SETTINGS -> Unit
+        }
+    }
+
+    fun openGlobalSearch() {
+        _uiState.update {
+            it.copy(
+                selectedTab = BasketbolTab.EXPLORE,
+                selectedPlayerTarget = null,
+                selectedEvent = null,
+                selectedTeam = null,
+                selectedStandingsTeam = null,
+                isProfileOpen = false
+            )
+        }
+        fetchExploreHub(force = false)
+    }
+
+    fun fetchExploreHub(force: Boolean = false) {
+        if (_uiState.value.teams.isEmpty()) fetchTeams()
+        val needLeaders = force || _uiState.value.leaders.isEmpty()
+        val needNews = force || _uiState.value.newsArticles.isEmpty()
+        val needInjuries = force || _uiState.value.injuryGroups.isEmpty()
+        if (!needLeaders && !needNews && !needInjuries) return
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isLeadersLoading = needLeaders || it.isLeadersLoading,
+                    isNewsLoading = needNews || it.isNewsLoading,
+                    isInjuriesLoading = needInjuries || it.isInjuriesLoading
+                )
+            }
+            coroutineScope {
+                if (needLeaders) {
+                    launch {
+                        val cats = runCatching {
+                            RetrofitClient.espnWebApi.getLeagueLeaders().leaders?.categories.orEmpty()
+                        }.getOrDefault(emptyList())
+                        _uiState.update {
+                            it.copy(
+                                leaders = cats.ifEmpty { it.leaders },
+                                isLeadersLoading = false
+                            )
+                        }
+                    }
+                }
+                if (needNews) {
+                    launch {
+                        val articles = runCatching {
+                            RetrofitClient.withEspnFallback { it.getNbaNews(limit = 30) }.articles
+                        }.getOrDefault(emptyList())
+                        _uiState.update {
+                            it.copy(
+                                newsArticles = articles.ifEmpty { it.newsArticles },
+                                isNewsLoading = false
+                            )
+                        }
+                    }
+                }
+                if (needInjuries) {
+                    launch {
+                        val groups = runCatching {
+                            RetrofitClient.withEspnFallback { it.getLeagueInjuries() }.injuries
+                        }.getOrDefault(emptyList())
+                        _uiState.update {
+                            it.copy(
+                                injuryGroups = groups.ifEmpty { it.injuryGroups },
+                                isInjuriesLoading = false
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fun updateGlobalSearchQuery(query: String) {
+        _uiState.update { it.copy(globalSearchQuery = query) }
+        globalSearchJob?.cancel()
+        val trimmed = query.trim()
+        if (trimmed.length < 2) {
+            _uiState.update { it.copy(globalSearchPlayers = emptyList(), isGlobalSearching = false) }
+            return
+        }
+        globalSearchJob = viewModelScope.launch {
+            _uiState.update { it.copy(isGlobalSearching = true) }
+            delay(250)
+            val players = withContext(Dispatchers.IO) {
+                runCatching {
+                    RetrofitClient.espnWebApi.searchNbaPlayers(trimmed, limit = 15)
+                        .items
+                        .filter { it.id.isNotBlank() && it.displayName.isNotBlank() }
+                        .map { it.toPlayerProfileTarget() }
+                }.getOrDefault(emptyList())
+            }
+            if (_uiState.value.globalSearchQuery.trim() == trimmed) {
+                _uiState.update {
+                    it.copy(
+                        globalSearchPlayers = players,
+                        isGlobalSearching = false
+                    )
+                }
+            }
+        }
+    }
+
+    fun searchComparePlayers(query: String) {
+        compareSearchJob?.cancel()
+        val trimmed = query.trim()
+        if (trimmed.length < 2) {
+            _uiState.update { it.copy(comparePickerResults = emptyList(), isComparePickerSearching = false) }
+            return
+        }
+        compareSearchJob = viewModelScope.launch {
+            _uiState.update { it.copy(isComparePickerSearching = true) }
+            val results = withContext(Dispatchers.IO) {
+                runCatching {
+                    RetrofitClient.espnWebApi.searchNbaPlayers(trimmed, limit = 12)
+                        .items
+                        .filter { it.id.isNotBlank() && it.displayName.isNotBlank() }
+                        .map { it.toPlayerProfileTarget() }
+                }.getOrDefault(emptyList())
+            }
+            _uiState.update {
+                it.copy(
+                    comparePickerResults = results,
+                    isComparePickerSearching = false
+                )
+            }
+        }
+    }
+
+    fun selectComparePlayer(slot: Int, target: PlayerProfileTarget) {
+        val cached = playerProfileCache[target.id]
+        if (cached != null) {
+            _uiState.update {
+                if (slot == 0) it.copy(compareLeftPlayer = cached) else it.copy(compareRightPlayer = cached)
+            }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isComparePlayerLoading = true) }
+            val loaded = withContext(Dispatchers.IO) {
+                coroutineScope {
+                    val bioDef = async {
+                        runCatching { RetrofitClient.espnWebApi.getAthleteBio(target.id).athlete }.getOrNull()
+                    }
+                    val overviewDef = async {
+                        runCatching { RetrofitClient.espnWebApi.getAthleteOverview(target.id) }.getOrNull()
+                    }
+                    val regStatsDef = async {
+                        runCatching { RetrofitClient.espnWebApi.getAthleteStats(target.id) }.getOrNull()
+                    }
+                    buildPlayerProfileDetails(
+                        target = target,
+                        bio = bioDef.await(),
+                        overview = overviewDef.await(),
+                        regularStats = regStatsDef.await(),
+                        playoffStats = null,
+                        gameLog = null
+                    )
+                }
+            }
+            playerProfileCache[target.id] = loaded
+            _uiState.update {
+                if (slot == 0) {
+                    it.copy(compareLeftPlayer = loaded, isComparePlayerLoading = false)
+                } else {
+                    it.copy(compareRightPlayer = loaded, isComparePlayerLoading = false)
+                }
+            }
+        }
+    }
+
+    fun swapComparePlayers() {
+        _uiState.update {
+            it.copy(
+                compareLeftPlayer = it.compareRightPlayer,
+                compareRightPlayer = it.compareLeftPlayer
+            )
+        }
+    }
+
+    fun selectCompareTeam(slot: Int, team: NbaTeamInfo) {
+        _uiState.update {
+            if (slot == 0) {
+                it.copy(compareLeftTeam = team, isCompareTeamLoading = true)
+            } else {
+                it.copy(compareRightTeam = team, isCompareTeamLoading = true)
+            }
+        }
+        viewModelScope.launch {
+            val history = withContext(Dispatchers.IO) {
+                TeamHistoryRepository.getForTeam(getApplication(), team.abbreviation)
+            }
+            val live = teamLiveExtrasCache[team.id] ?: withContext(Dispatchers.IO) {
+                coroutineScope {
+                    val detailDef = async {
+                        runCatching { RetrofitClient.withEspnFallback { it.getTeamDetail(team.id) }.team }.getOrNull()
+                    }
+                    val siteStatsDef = async {
+                        runCatching { RetrofitClient.withEspnFallback { it.getTeamStatistics(team.id) } }.getOrNull()
+                    }
+                    val coreStatsDef = async {
+                        runCatching { RetrofitClient.espnCoreApi.getCoreTeamStatistics(CURRENT_NBA_SEASON_YEAR, team.id) }.getOrNull()
+                    }
+                    buildTeamLiveProfileExtras(
+                        detail = detailDef.await(),
+                        coach = null,
+                        siteStats = siteStatsDef.await(),
+                        coreStats = coreStatsDef.await(),
+                        scheduleEvents = emptyList()
+                    ).also { teamLiveExtrasCache[team.id] = it }
+                }
+            }
+            _uiState.update {
+                if (slot == 0) {
+                    it.copy(
+                        compareLeftTeamLive = live,
+                        compareLeftTeamHistory = history,
+                        isCompareTeamLoading = false
+                    )
+                } else {
+                    it.copy(
+                        compareRightTeamLive = live,
+                        compareRightTeamHistory = history,
+                        isCompareTeamLoading = false
+                    )
+                }
+            }
+        }
+    }
+
+    fun swapCompareTeams() {
+        _uiState.update {
+            it.copy(
+                compareLeftTeam = it.compareRightTeam,
+                compareRightTeam = it.compareLeftTeam,
+                compareLeftTeamLive = it.compareRightTeamLive,
+                compareRightTeamLive = it.compareLeftTeamLive,
+                compareLeftTeamHistory = it.compareRightTeamHistory,
+                compareRightTeamHistory = it.compareLeftTeamHistory
+            )
         }
     }
 
@@ -1418,6 +1700,31 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
             ?: favoritePlayer?.id?.takeIf { it.isNotBlank() }
                 ?.let { "https://a.espncdn.com/i/headshots/nba/players/full/$it.png" }
                 .orEmpty()
+        val initialTeams = if (favoriteTeam != null) {
+            listOf(
+                FavoriteTeamItem(
+                    id = favoriteTeam.id,
+                    name = favoriteTeam.displayName,
+                    abbr = favoriteTeam.abbreviation,
+                    logo = favoriteTeam.logos.firstOrNull()?.href.orEmpty()
+                )
+            )
+        } else {
+            emptyList()
+        }
+        val initialPlayers = if (favoritePlayer != null) {
+            listOf(
+                FavoritePlayerItem(
+                    id = favoritePlayer.id,
+                    name = favoritePlayer.displayName,
+                    teamId = favoritePlayerTeam?.id.orEmpty(),
+                    teamAbbr = favoritePlayerTeam?.abbreviation.orEmpty(),
+                    avatar = avatar
+                )
+            )
+        } else {
+            emptyList()
+        }
         val profile = UserProfile(
             displayName = trimmed,
             favoriteTeamId = favoriteTeam?.id.orEmpty(),
@@ -1429,6 +1736,8 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
             favoritePlayerTeamId = favoritePlayerTeam?.id.orEmpty(),
             favoritePlayerTeamAbbr = favoritePlayerTeam?.abbreviation.orEmpty(),
             favoritePlayerAvatar = avatar,
+            favoriteTeams = initialTeams,
+            favoritePlayers = initialPlayers,
             notifyOnGame = notifyOnGame
         )
         profileRepository.save(profile)
@@ -1452,13 +1761,146 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update { it.copy(userProfile = updated, profileMessage = null) }
     }
 
+    fun addFavoriteTeam(team: NbaTeamInfo) {
+        val current = _uiState.value.userProfile ?: return
+        val existing = current.resolvedFavoriteTeams()
+        if (existing.any { it.id == team.id }) return
+        val nextList = existing + FavoriteTeamItem(
+            id = team.id,
+            name = team.displayName,
+            abbr = team.abbreviation,
+            logo = team.logos.firstOrNull()?.href.orEmpty()
+        )
+        val primary = nextList.first()
+        val updated = current.copy(
+            favoriteTeamId = primary.id,
+            favoriteTeamName = primary.name,
+            favoriteTeamAbbr = primary.abbr,
+            favoriteTeamLogo = primary.logo,
+            favoriteTeams = nextList
+        )
+        profileRepository.save(updated)
+        _uiState.update { it.copy(userProfile = updated, profileMessage = null) }
+        HoopLiveWidgetProvider.updateAllWidgets(getApplication())
+        GameNotificationHelper.checkAndNotify(
+            getApplication(),
+            updated,
+            _uiState.value.events,
+            _uiState.value.settings.timezone.resolveTimeZone()
+        )
+    }
+
+    fun removeFavoriteTeam(teamId: String) {
+        val current = _uiState.value.userProfile ?: return
+        val nextList = current.resolvedFavoriteTeams().filterNot { it.id == teamId }
+        val primary = nextList.firstOrNull()
+        val updated = current.copy(
+            favoriteTeamId = primary?.id.orEmpty(),
+            favoriteTeamName = primary?.name.orEmpty(),
+            favoriteTeamAbbr = primary?.abbr.orEmpty(),
+            favoriteTeamLogo = primary?.logo.orEmpty(),
+            favoriteTeams = nextList
+        )
+        profileRepository.save(updated)
+        _uiState.update { it.copy(userProfile = updated, profileMessage = null) }
+        HoopLiveWidgetProvider.updateAllWidgets(getApplication())
+    }
+
+    fun addFavoritePlayer(player: RosterAthlete, team: NbaTeamInfo?) {
+        val current = _uiState.value.userProfile ?: return
+        val existing = current.resolvedFavoritePlayers()
+        if (existing.any { it.id == player.id }) return
+        val avatar = player.headshot?.href?.ifBlank { null }
+            ?: player.id.takeIf { it.isNotBlank() }
+                ?.let { "https://a.espncdn.com/i/headshots/nba/players/full/$it.png" }
+                .orEmpty()
+        val nextList = existing + FavoritePlayerItem(
+            id = player.id,
+            name = player.displayName,
+            teamId = team?.id.orEmpty(),
+            teamAbbr = team?.abbreviation.orEmpty(),
+            avatar = avatar
+        )
+        val primary = nextList.first()
+        val updated = current.copy(
+            favoritePlayerId = primary.id,
+            favoritePlayerName = primary.name,
+            favoritePlayerTeamId = primary.teamId,
+            favoritePlayerTeamAbbr = primary.teamAbbr,
+            favoritePlayerAvatar = primary.avatar,
+            favoritePlayers = nextList
+        )
+        profileRepository.save(updated)
+        _uiState.update { it.copy(userProfile = updated, profileMessage = null) }
+        GameNotificationHelper.checkAndNotify(
+            getApplication(),
+            updated,
+            _uiState.value.events,
+            _uiState.value.settings.timezone.resolveTimeZone()
+        )
+    }
+
+    fun removeFavoritePlayer(playerId: String) {
+        val current = _uiState.value.userProfile ?: return
+        val nextList = current.resolvedFavoritePlayers().filterNot { it.id == playerId }
+        val primary = nextList.firstOrNull()
+        val updated = current.copy(
+            favoritePlayerId = primary?.id.orEmpty(),
+            favoritePlayerName = primary?.name.orEmpty(),
+            favoritePlayerTeamId = primary?.teamId.orEmpty(),
+            favoritePlayerTeamAbbr = primary?.teamAbbr.orEmpty(),
+            favoritePlayerAvatar = primary?.avatar.orEmpty(),
+            favoritePlayers = nextList
+        )
+        profileRepository.save(updated)
+        _uiState.update { it.copy(userProfile = updated, profileMessage = null) }
+    }
+
+    fun updateAlertPreferences(
+        tipoff: Boolean,
+        liveStart: Boolean,
+        closeFourth: Boolean,
+        finalScore: Boolean
+    ) {
+        val current = _uiState.value.userProfile ?: return
+        val updated = current.copy(
+            notifyTipoff = tipoff,
+            notifyLiveStart = liveStart,
+            notifyCloseFourth = closeFourth,
+            notifyFinalScore = finalScore
+        )
+        profileRepository.save(updated)
+        _uiState.update { it.copy(userProfile = updated, profileMessage = null) }
+        if (updated.notifyOnGame) {
+            GameNotificationHelper.checkAndNotify(
+                getApplication(),
+                updated,
+                _uiState.value.events,
+                _uiState.value.settings.timezone.resolveTimeZone()
+            )
+        }
+    }
+
     fun updateFavoriteTeam(team: NbaTeamInfo?) {
         val current = _uiState.value.userProfile ?: return
+        val nextList = if (team != null) {
+            listOf(
+                FavoriteTeamItem(
+                    id = team.id,
+                    name = team.displayName,
+                    abbr = team.abbreviation,
+                    logo = team.logos.firstOrNull()?.href.orEmpty()
+                )
+            )
+        } else {
+            emptyList()
+        }
         val updated = current.copy(
             favoriteTeamId = team?.id.orEmpty(),
             favoriteTeamName = team?.displayName.orEmpty(),
             favoriteTeamAbbr = team?.abbreviation.orEmpty(),
-            favoriteTeamLogo = team?.logos?.firstOrNull()?.href.orEmpty()
+            favoriteTeamLogo = team?.logos?.firstOrNull()?.href.orEmpty(),
+            favoriteTeams = nextList
         )
         profileRepository.save(updated)
         _uiState.update { it.copy(userProfile = updated, profileMessage = null) }
@@ -1477,12 +1919,26 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
             ?: player?.id?.takeIf { it.isNotBlank() }
                 ?.let { "https://a.espncdn.com/i/headshots/nba/players/full/$it.png" }
                 .orEmpty()
+        val nextList = if (player != null) {
+            listOf(
+                FavoritePlayerItem(
+                    id = player.id,
+                    name = player.displayName,
+                    teamId = team?.id.orEmpty(),
+                    teamAbbr = team?.abbreviation.orEmpty(),
+                    avatar = avatar
+                )
+            )
+        } else {
+            emptyList()
+        }
         val updated = current.copy(
             favoritePlayerId = player?.id.orEmpty(),
             favoritePlayerName = player?.displayName.orEmpty(),
             favoritePlayerTeamId = team?.id.orEmpty(),
             favoritePlayerTeamAbbr = team?.abbreviation.orEmpty(),
-            favoritePlayerAvatar = avatar
+            favoritePlayerAvatar = avatar,
+            favoritePlayers = nextList
         )
         profileRepository.save(updated)
         _uiState.update { it.copy(userProfile = updated, profileMessage = null) }

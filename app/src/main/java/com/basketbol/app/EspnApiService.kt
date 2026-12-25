@@ -51,6 +51,14 @@ interface EspnApiService {
     suspend fun getTeamRoster(
         @Path("teamId") teamId: String
     ): TeamRosterResponse
+
+    @GET("apis/site/v2/sports/basketball/nba/news")
+    suspend fun getNbaNews(
+        @Query("limit") limit: Int = 30
+    ): NbaNewsResponse
+
+    @GET("apis/site/v2/sports/basketball/nba/injuries")
+    suspend fun getLeagueInjuries(): NbaInjuriesResponse
 }
 
 interface EspnWebApiService {
@@ -75,6 +83,18 @@ interface EspnWebApiService {
     suspend fun getAthleteGameLog(
         @Path("athleteId") athleteId: String
     ): AthleteGameLogResponse
+
+    @GET("apis/site/v3/sports/basketball/nba/leaders")
+    suspend fun getLeagueLeaders(): NbaLeadersResponse
+
+    @GET("apis/common/v3/search")
+    suspend fun searchNbaPlayers(
+        @Query("query") query: String,
+        @Query("limit") limit: Int = 15,
+        @Query("type") type: String = "player",
+        @Query("sport") sport: String = "basketball",
+        @Query("league") league: String = "nba"
+    ): EspnSearchResponse
 }
 
 interface EspnCoreApiService {

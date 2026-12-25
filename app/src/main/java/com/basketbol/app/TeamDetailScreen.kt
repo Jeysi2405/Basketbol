@@ -440,6 +440,14 @@ fun TeamDetailScreen(
                                         FranchiseAllTimeBannerCard(history = franchiseHistory)
                                     }
 
+                                    item(key = "history_win_trend_chart") {
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        FranchiseWinTrendChartCard(
+                                            seasons = franchiseHistory.seasons,
+                                            accentColor = teamAccent
+                                        )
+                                    }
+
                                     item(key = "history_decade_filters") {
                                         LazyRow(
                                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),

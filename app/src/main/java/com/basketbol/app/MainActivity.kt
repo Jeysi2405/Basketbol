@@ -326,8 +326,23 @@ class MainActivity : ComponentActivity() {
                                 onSelectFavoritePlayer = { player, team ->
                                     viewModel.updateFavoritePlayer(player, team)
                                 },
+                                onAddFavoriteTeam = { team ->
+                                    viewModel.addFavoriteTeam(team)
+                                },
+                                onRemoveFavoriteTeam = { teamId ->
+                                    viewModel.removeFavoriteTeam(teamId)
+                                },
+                                onAddFavoritePlayer = { player, team ->
+                                    viewModel.addFavoritePlayer(player, team)
+                                },
+                                onRemoveFavoritePlayer = { playerId ->
+                                    viewModel.removeFavoritePlayer(playerId)
+                                },
                                 onToggleNotifyOnGame = { enabled ->
                                     viewModel.updateNotifyOnGame(enabled)
+                                },
+                                onUpdateAlertPreferences = { tipoff, liveStart, closeFourth, finalScore ->
+                                    viewModel.updateAlertPreferences(tipoff, liveStart, closeFourth, finalScore)
                                 },
                                 onLoadTeamRoster = { teamId ->
                                     viewModel.loadProfilePickerRoster(teamId)
@@ -337,30 +352,24 @@ class MainActivity : ComponentActivity() {
                                     viewModel.setProfileMessage(msg)
                                 },
                                 onDeleteProfile = { viewModel.deleteLocalProfile() },
-                                onViewFavoriteTeam = {
-                                    val prof = uiState.userProfile
-                                    if (prof != null && prof.favoriteTeamId.isNotBlank()) {
-                                        viewModel.openTeamByReference(
-                                            teamId = prof.favoriteTeamId,
-                                            displayName = prof.favoriteTeamName,
-                                            abbreviation = prof.favoriteTeamAbbr,
-                                            logoUrl = prof.favoriteTeamLogo
-                                        )
-                                    }
+                                onOpenTeamItem = { favTeam ->
+                                    viewModel.openTeamByReference(
+                                        teamId = favTeam.id,
+                                        displayName = favTeam.name,
+                                        abbreviation = favTeam.abbr,
+                                        logoUrl = favTeam.logo
+                                    )
                                 },
-                                onViewFavoritePlayer = {
-                                    val prof = uiState.userProfile
-                                    if (prof != null && prof.favoritePlayerId.isNotBlank()) {
-                                        viewModel.openPlayerProfile(
-                                            PlayerProfileTarget(
-                                                id = prof.favoritePlayerId,
-                                                displayName = prof.favoritePlayerName,
-                                                headshotUrl = prof.favoritePlayerAvatar,
-                                                teamId = prof.favoritePlayerTeamId,
-                                                teamAbbr = prof.favoritePlayerTeamAbbr
-                                            )
+                                onOpenPlayerItem = { favPlayer ->
+                                    viewModel.openPlayerProfile(
+                                        PlayerProfileTarget(
+                                            id = favPlayer.id,
+                                            displayName = favPlayer.name,
+                                            headshotUrl = favPlayer.avatar,
+                                            teamId = favPlayer.teamId,
+                                            teamAbbr = favPlayer.teamAbbr
                                         )
-                                    }
+                                    )
                                 },
                                 onBack = { viewModel.closeProfile() }
                             )
@@ -376,6 +385,7 @@ class MainActivity : ComponentActivity() {
                                 val (regularIcon, filledIcon) = when (tab) {
                                     BasketbolTab.GAMES -> PhosphorIcons.Basketball to PhosphorIcons.BasketballFill
                                     BasketbolTab.STANDINGS -> PhosphorIcons.Ranking to PhosphorIcons.RankingFill
+                                    BasketbolTab.EXPLORE -> PhosphorIcons.Compass to PhosphorIcons.CompassFill
                                     BasketbolTab.TEAMS -> PhosphorIcons.Heart to PhosphorIcons.HeartFill
                                     BasketbolTab.SETTINGS -> PhosphorIcons.GearSix to PhosphorIcons.GearSixFill
                                 }
@@ -405,9 +415,11 @@ class MainActivity : ComponentActivity() {
                                                     isRefreshing = uiState.isScoreboardRefreshing,
                                                     statusMessage = uiState.scoreboardMessage,
                                                     favoriteTeamId = favoriteTeamId,
+                                                    favoriteTeamIds = uiState.userProfile?.allFavoriteTeamIds().orEmpty(),
                                                     userProfile = uiState.userProfile,
                                                     timeZone = activeTimeZone,
                                                     onOpenProfile = { viewModel.openProfile() },
+                                                    onOpenSearch = { viewModel.openGlobalSearch() },
                                                     onRefresh = { viewModel.fetchScoreboard(isManualRefresh = true) },
                                                     onGameClick = { selected -> viewModel.openGame(selected) },
                                                     onTeamClick = { clickedTeam ->
@@ -418,6 +430,42 @@ class MainActivity : ComponentActivity() {
                                                             logoUrl = clickedTeam.logo
                                                         )
                                                     }
+                                                )
+                                                BasketbolTab.EXPLORE -> ExploreScreen(
+                                                    teams = uiState.teams,
+                                                    events = uiState.events,
+                                                    leaders = uiState.leaders,
+                                                    isLeadersLoading = uiState.isLeadersLoading,
+                                                    newsArticles = uiState.newsArticles,
+                                                    isNewsLoading = uiState.isNewsLoading,
+                                                    injuryGroups = uiState.injuryGroups,
+                                                    isInjuriesLoading = uiState.isInjuriesLoading,
+                                                    searchQuery = uiState.globalSearchQuery,
+                                                    searchPlayers = uiState.globalSearchPlayers,
+                                                    isSearching = uiState.isGlobalSearching,
+                                                    compareLeftPlayer = uiState.compareLeftPlayer,
+                                                    compareRightPlayer = uiState.compareRightPlayer,
+                                                    isComparePlayerLoading = uiState.isComparePlayerLoading,
+                                                    compareLeftTeam = uiState.compareLeftTeam,
+                                                    compareRightTeam = uiState.compareRightTeam,
+                                                    compareLeftTeamLive = uiState.compareLeftTeamLive,
+                                                    compareRightTeamLive = uiState.compareRightTeamLive,
+                                                    compareLeftTeamHistory = uiState.compareLeftTeamHistory,
+                                                    compareRightTeamHistory = uiState.compareRightTeamHistory,
+                                                    isCompareTeamLoading = uiState.isCompareTeamLoading,
+                                                    comparePickerResults = uiState.comparePickerResults,
+                                                    isComparePickerSearching = uiState.isComparePickerSearching,
+                                                    timeZone = activeTimeZone,
+                                                    onSearchQueryChange = { viewModel.updateGlobalSearchQuery(it) },
+                                                    onRefreshExplore = { viewModel.fetchExploreHub(force = true) },
+                                                    onTeamClick = { team -> viewModel.openTeam(team) },
+                                                    onPlayerClick = { target -> viewModel.openPlayerProfile(target) },
+                                                    onGameClick = { ev -> viewModel.openGame(ev) },
+                                                    onSearchComparePlayers = { q -> viewModel.searchComparePlayers(q) },
+                                                    onSelectComparePlayer = { slot, target -> viewModel.selectComparePlayer(slot, target) },
+                                                    onSwapComparePlayers = { viewModel.swapComparePlayers() },
+                                                    onSelectCompareTeam = { slot, team -> viewModel.selectCompareTeam(slot, team) },
+                                                    onSwapCompareTeams = { viewModel.swapCompareTeams() }
                                                 )
                                                 BasketbolTab.STANDINGS -> StandingsScreen(
                                                     conferences = uiState.conferences,

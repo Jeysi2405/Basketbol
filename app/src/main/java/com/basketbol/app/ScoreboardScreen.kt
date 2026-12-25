@@ -78,9 +78,11 @@ fun ScoreboardScreen(
     isRefreshing: Boolean = false,
     statusMessage: String? = null,
     favoriteTeamId: String = "",
+    favoriteTeamIds: Set<String> = emptySet(),
     userProfile: UserProfile? = null,
     timeZone: TimeZone = PH_TIME_ZONE,
     onOpenProfile: () -> Unit = {},
+    onOpenSearch: () -> Unit = {},
     onRefresh: () -> Unit = {},
     onGameClick: (NbaEvent) -> Unit,
     onTeamClick: (TeamInfo) -> Unit = {}
@@ -126,7 +128,14 @@ fun ScoreboardScreen(
         }.keys
     }
 
-    val dayEvents = remember(eventsByDayKey, selectedDayKey, favoriteTeamId) {
+    val effectiveFavoriteIds = remember(favoriteTeamId, favoriteTeamIds) {
+        buildSet {
+            if (favoriteTeamId.isNotBlank()) add(favoriteTeamId)
+            addAll(favoriteTeamIds)
+        }
+    }
+
+    val dayEvents = remember(eventsByDayKey, selectedDayKey, effectiveFavoriteIds) {
         val forDay = eventsByDayKey[selectedDayKey].orEmpty()
             .sortedWith(
                 compareBy<NbaEvent>(
@@ -140,12 +149,12 @@ fun ScoreboardScreen(
                     { parseEspnIsoDateMillis(it.date) ?: Long.MAX_VALUE }
                 )
             )
-        if (favoriteTeamId.isEmpty()) {
+        if (effectiveFavoriteIds.isEmpty()) {
             forDay
         } else {
             val (pinned, rest) = forDay.partition { event ->
                 event.competitions.firstOrNull()?.competitors
-                    ?.any { it.team.id == favoriteTeamId } == true
+                    ?.any { it.team.id in effectiveFavoriteIds } == true
             }
             pinned + rest
         }
@@ -199,6 +208,14 @@ fun ScoreboardScreen(
             BasketbolTopBar(
                 title = "HoopLive",
                 actions = {
+                    IconButton(onClick = onOpenSearch) {
+                        Icon(
+                            imageVector = PhosphorIcons.MagnifyingGlass,
+                            contentDescription = "Search players and teams",
+                            tint = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                     if (userProfile != null) {
                         Row(
                             modifier = Modifier

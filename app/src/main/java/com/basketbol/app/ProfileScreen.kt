@@ -81,13 +81,18 @@ fun ProfileScreen(
     onUpdateDisplayName: (String) -> Unit,
     onSelectFavoriteTeam: (NbaTeamInfo?) -> Unit,
     onSelectFavoritePlayer: (RosterAthlete?, NbaTeamInfo?) -> Unit,
+    onAddFavoriteTeam: (NbaTeamInfo) -> Unit = {},
+    onRemoveFavoriteTeam: (String) -> Unit = {},
+    onAddFavoritePlayer: (RosterAthlete, NbaTeamInfo?) -> Unit = { _, _ -> },
+    onRemoveFavoritePlayer: (String) -> Unit = {},
     onToggleNotifyOnGame: (Boolean) -> Unit,
+    onUpdateAlertPreferences: (tipoff: Boolean, liveStart: Boolean, closeFourth: Boolean, finalScore: Boolean) -> Unit = { _, _, _, _ -> },
     onLoadTeamRoster: (String) -> Unit = {},
     onRetryTeams: () -> Unit = {},
     onProfileMessage: (String?) -> Unit,
     onDeleteProfile: () -> Unit,
-    onViewFavoriteTeam: (() -> Unit)? = null,
-    onViewFavoritePlayer: (() -> Unit)? = null,
+    onOpenTeamItem: (FavoriteTeamItem) -> Unit = {},
+    onOpenPlayerItem: (FavoritePlayerItem) -> Unit = {},
     onBack: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
@@ -165,6 +170,10 @@ fun ProfileScreen(
                     onUpdateDisplayName = onUpdateDisplayName,
                     onSelectFavoriteTeam = onSelectFavoriteTeam,
                     onSelectFavoritePlayer = onSelectFavoritePlayer,
+                    onAddFavoriteTeam = onAddFavoriteTeam,
+                    onRemoveFavoriteTeam = onRemoveFavoriteTeam,
+                    onAddFavoritePlayer = onAddFavoritePlayer,
+                    onRemoveFavoritePlayer = onRemoveFavoritePlayer,
                     onToggleNotifyOnGame = { enabled ->
                         if (enabled) {
                             ensureNotificationPermission { onToggleNotifyOnGame(true) }
@@ -172,11 +181,12 @@ fun ProfileScreen(
                             onToggleNotifyOnGame(false)
                         }
                     },
+                    onUpdateAlertPreferences = onUpdateAlertPreferences,
                     onLoadTeamRoster = onLoadTeamRoster,
                     onRetryTeams = onRetryTeams,
                     onDeleteProfile = onDeleteProfile,
-                    onViewFavoriteTeam = onViewFavoriteTeam,
-                    onViewFavoritePlayer = onViewFavoritePlayer
+                    onOpenTeamItem = onOpenTeamItem,
+                    onOpenPlayerItem = onOpenPlayerItem
                 )
             }
         }
@@ -453,17 +463,25 @@ private fun ActiveProfileContent(
     onUpdateDisplayName: (String) -> Unit,
     onSelectFavoriteTeam: (NbaTeamInfo?) -> Unit,
     onSelectFavoritePlayer: (RosterAthlete?, NbaTeamInfo?) -> Unit,
+    onAddFavoriteTeam: (NbaTeamInfo) -> Unit,
+    onRemoveFavoriteTeam: (String) -> Unit,
+    onAddFavoritePlayer: (RosterAthlete, NbaTeamInfo?) -> Unit,
+    onRemoveFavoritePlayer: (String) -> Unit,
     onToggleNotifyOnGame: (Boolean) -> Unit,
+    onUpdateAlertPreferences: (Boolean, Boolean, Boolean, Boolean) -> Unit,
     onLoadTeamRoster: (String) -> Unit,
     onRetryTeams: () -> Unit,
     onDeleteProfile: () -> Unit,
-    onViewFavoriteTeam: (() -> Unit)? = null,
-    onViewFavoritePlayer: (() -> Unit)? = null
+    onOpenTeamItem: (FavoriteTeamItem) -> Unit,
+    onOpenPlayerItem: (FavoritePlayerItem) -> Unit
 ) {
     var showEditNameDialog by remember { mutableStateOf(false) }
     var showTeamPicker by remember { mutableStateOf(false) }
     var showPlayerPicker by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+
+    val followedTeams = remember(profile) { profile.resolvedFavoriteTeams() }
+    val followedPlayers = remember(profile) { profile.resolvedFavoritePlayers() }
 
     val initial = profile.displayName.firstOrNull()?.uppercaseChar()?.toString() ?: "H"
 
@@ -567,167 +585,195 @@ private fun ActiveProfileContent(
             }
         }
 
-        // Favorites & Alerts Group
-        ProfileSectionHeader("FAVORITES & ALERTS")
+        // Followed Teams Group (Multi-Favorite)
+        ProfileSectionHeader("FOLLOWED TEAMS (${followedTeams.size})")
         ProfileCardGroup {
+            followedTeams.forEachIndexed { idx, favTeam ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenTeamItem(favTeam) }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (favTeam.logo.isNotEmpty()) {
+                        AsyncImage(
+                            model = favTeam.logo,
+                            contentDescription = favTeam.name,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(26.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = favTeam.name.ifBlank { favTeam.abbr },
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = if (idx == 0) "Primary • Pinned on Games & Widget" else "Followed • Pinned & Alerts",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(
+                        imageVector = PhosphorIcons.X,
+                        contentDescription = "Remove team",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        modifier = Modifier
+                            .size(20.dp)
+                            .clickable { onRemoveFavoriteTeam(favTeam.id) }
+                    )
+                }
+                ProfileCardDivider()
+            }
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { showTeamPicker = true }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 16.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                if (profile.favoriteTeamLogo.isNotEmpty()) {
-                    AsyncImage(
-                        model = profile.favoriteTeamLogo,
-                        contentDescription = profile.favoriteTeamName,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(26.dp)
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = profile.favoriteTeamName.ifEmpty { "Select a favorite team" },
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Medium,
-                        color = if (profile.favoriteTeamName.isNotEmpty()) {
-                            MaterialTheme.colorScheme.onBackground
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
-                    )
-                    Text(
-                        text = "Pins games to top and highlights standings",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (profile.favoriteTeamId.isNotBlank() && onViewFavoriteTeam != null) {
-                    Text(
-                        text = "View",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .padding(end = 8.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-                            .clickable(onClick = onViewFavoriteTeam)
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
                 Icon(
-                    imageVector = PhosphorIcons.CaretRight,
+                    imageVector = PhosphorIcons.Plus,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp)
                 )
+                Text(
+                    text = if (followedTeams.isEmpty()) "Add favorite team" else "Follow another team",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
+        }
 
-            ProfileCardDivider()
+        // Followed Players Group (Multi-Favorite)
+        ProfileSectionHeader("FOLLOWED PLAYERS (${followedPlayers.size})")
+        ProfileCardGroup {
+            followedPlayers.forEachIndexed { idx, favPlayer ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenPlayerItem(favPlayer) }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (favPlayer.avatar.isNotEmpty()) {
+                        AsyncImage(
+                            model = favPlayer.avatar,
+                            contentDescription = favPlayer.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = favPlayer.name,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = favPlayer.teamAbbr.takeIf { it.isNotBlank() }?.let { "$it • Tap for stats" }
+                                ?: "Tap for player stats",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(
+                        imageVector = PhosphorIcons.X,
+                        contentDescription = "Remove player",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        modifier = Modifier
+                            .size(20.dp)
+                            .clickable { onRemoveFavoritePlayer(favPlayer.id) }
+                    )
+                }
+                ProfileCardDivider()
+            }
 
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { showPlayerPicker = true }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 16.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                if (profile.favoritePlayerAvatar.isNotEmpty()) {
-                    AsyncImage(
-                        model = profile.favoritePlayerAvatar,
-                        contentDescription = profile.favoritePlayerName,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    val playerTitle = if (profile.favoritePlayerName.isNotEmpty()) {
-                        if (profile.favoritePlayerTeamAbbr.isNotEmpty()) {
-                            "${profile.favoritePlayerName} (${profile.favoritePlayerTeamAbbr})"
-                        } else {
-                            profile.favoritePlayerName
-                        }
-                    } else {
-                        "Select a favorite player"
-                    }
-                    Text(
-                        text = playerTitle,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Medium,
-                        color = if (profile.favoritePlayerName.isNotEmpty()) {
-                            MaterialTheme.colorScheme.onBackground
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
-                    )
-                    Text(
-                        text = "Track your favorite player's games",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (profile.favoritePlayerId.isNotBlank() && onViewFavoritePlayer != null) {
-                    Text(
-                        text = "Stats",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .padding(end = 8.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-                            .clickable(onClick = onViewFavoritePlayer)
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
                 Icon(
-                    imageVector = PhosphorIcons.CaretRight,
+                    imageVector = PhosphorIcons.Plus,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp)
                 )
+                Text(
+                    text = if (followedPlayers.isEmpty()) "Add favorite player" else "Follow another player",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
+        }
 
-            ProfileCardDivider()
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onToggleNotifyOnGame(!profile.notifyOnGame) }
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 12.dp)
-                ) {
-                    Text(
-                        text = "Game day & live alerts",
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = "Notify when your favorite team or player plays",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Switch(
-                    checked = profile.notifyOnGame,
-                    onCheckedChange = onToggleNotifyOnGame,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                        checkedTrackColor = MaterialTheme.colorScheme.primary
-                    )
+        // Custom Alert Controls Group
+        ProfileSectionHeader("CUSTOM GAME ALERTS")
+        ProfileCardGroup {
+            ProfileAlertToggleRow(
+                title = "Game alerts",
+                subtitle = "Master switch for all followed teams & players",
+                checked = profile.notifyOnGame,
+                onCheckedChange = onToggleNotifyOnGame
+            )
+            if (profile.notifyOnGame) {
+                ProfileCardDivider()
+                ProfileAlertToggleRow(
+                    title = "Game-day tipoff reminder",
+                    subtitle = "Heads-up on game day before tipoff",
+                    checked = profile.notifyTipoff,
+                    onCheckedChange = {
+                        onUpdateAlertPreferences(it, profile.notifyLiveStart, profile.notifyCloseFourth, profile.notifyFinalScore)
+                    }
+                )
+                ProfileCardDivider()
+                ProfileAlertToggleRow(
+                    title = "Live game start",
+                    subtitle = "Notify when a followed game tips off live",
+                    checked = profile.notifyLiveStart,
+                    onCheckedChange = {
+                        onUpdateAlertPreferences(profile.notifyTipoff, it, profile.notifyCloseFourth, profile.notifyFinalScore)
+                    }
+                )
+                ProfileCardDivider()
+                ProfileAlertToggleRow(
+                    title = "Close 4th quarter & OT",
+                    subtitle = "Crunch-time alert when within 6 points in Q4/OT",
+                    checked = profile.notifyCloseFourth,
+                    onCheckedChange = {
+                        onUpdateAlertPreferences(profile.notifyTipoff, profile.notifyLiveStart, it, profile.notifyFinalScore)
+                    }
+                )
+                ProfileCardDivider()
+                ProfileAlertToggleRow(
+                    title = "Final score",
+                    subtitle = "Send final score once the buzzer sounds",
+                    checked = profile.notifyFinalScore,
+                    onCheckedChange = {
+                        onUpdateAlertPreferences(profile.notifyTipoff, profile.notifyLiveStart, profile.notifyCloseFourth, it)
+                    }
                 )
             }
         }
@@ -841,7 +887,11 @@ private fun ActiveProfileContent(
             isTeamsLoading = isTeamsLoading,
             selectedTeamId = profile.favoriteTeamId,
             onSelect = { team ->
-                onSelectFavoriteTeam(team)
+                if (team != null) {
+                    onAddFavoriteTeam(team)
+                } else {
+                    onSelectFavoriteTeam(null)
+                }
                 showTeamPicker = false
             },
             onRetryTeams = onRetryTeams,
@@ -860,10 +910,57 @@ private fun ActiveProfileContent(
             onLoadTeamRoster = onLoadTeamRoster,
             onRetryTeams = onRetryTeams,
             onSelect = { player, team ->
-                onSelectFavoritePlayer(player, team)
+                if (player != null) {
+                    onAddFavoritePlayer(player, team)
+                } else {
+                    onSelectFavoritePlayer(null, null)
+                }
                 showPlayerPicker = false
             },
             onDismiss = { showPlayerPicker = false }
+        )
+    }
+}
+
+@Composable
+private fun ProfileAlertToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .padding(horizontal = 16.dp, vertical = 11.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 12.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                checkedTrackColor = MaterialTheme.colorScheme.primary
+            )
         )
     }
 }

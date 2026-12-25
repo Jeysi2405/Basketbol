@@ -34,10 +34,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -169,6 +171,26 @@ fun PlayerInfoScreen(
             gameDetailExtras.teamComparisons.isNotEmpty() ||
             gameDetailExtras.plays.isNotEmpty()
         )
+    val context = LocalContext.current
+
+    fun topScorerSummary(teamId: String, abbr: String): String {
+        val teamBlock = teamPlayers.find { it.team.id == teamId } ?: return ""
+        val group = teamBlock.statistics.firstOrNull() ?: return ""
+        val ptsIdx = group.names.indexOf("PTS")
+        val rebIdx = group.names.indexOf("REB")
+        val astIdx = group.names.indexOf("AST")
+        if (ptsIdx == -1) return ""
+        val best = group.athletes.maxByOrNull { it.stats.getOrNull(ptsIdx)?.toIntOrNull() ?: -1 } ?: return ""
+        val pts = best.stats.getOrNull(ptsIdx).orEmpty()
+        val reb = if (rebIdx != -1) best.stats.getOrNull(rebIdx).orEmpty() else ""
+        val ast = if (astIdx != -1) best.stats.getOrNull(astIdx).orEmpty() else ""
+        val statLine = buildList {
+            if (pts.isNotBlank()) add("$pts PTS")
+            if (reb.isNotBlank()) add("$reb REB")
+            if (ast.isNotBlank()) add("$ast AST")
+        }.joinToString(" • ")
+        return "$abbr Leader: ${best.athlete.displayName} ($statLine)"
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -176,7 +198,33 @@ fun PlayerInfoScreen(
         topBar = {
             BasketbolTopBar(
                 title = gameTitle,
-                onBack = onBack
+                onBack = onBack,
+                actions = {
+                    if (hasScores) {
+                        IconButton(
+                            onClick = {
+                                ShareCardExporter.shareGameScoreCard(
+                                    context = context,
+                                    awayAbbr = awayTeamAbbr.ifEmpty { "AWY" },
+                                    homeAbbr = homeTeamAbbr.ifEmpty { "HME" },
+                                    awayScore = awayScore,
+                                    homeScore = homeScore,
+                                    statusLabel = statusLabel,
+                                    quarterScores = gameDetailExtras.quarterScores,
+                                    awayLeaderLine = topScorerSummary(awayTeamId, awayTeamAbbr),
+                                    homeLeaderLine = topScorerSummary(homeTeamId, homeTeamAbbr)
+                                )
+                            }
+                        ) {
+                            Icon(
+                                imageVector = PhosphorIcons.ShareNetwork,
+                                contentDescription = "Share game score card",
+                                tint = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
             )
         }
     ) { padding ->
@@ -271,7 +319,8 @@ fun PlayerInfoScreen(
                         TeamStatsComparisonTab(
                             awayAbbr = awayTeamAbbr.ifEmpty { "AWY" },
                             homeAbbr = homeTeamAbbr.ifEmpty { "HME" },
-                            comparisons = gameDetailExtras.teamComparisons
+                            comparisons = gameDetailExtras.teamComparisons,
+                            plays = gameDetailExtras.plays
                         )
                     }
                     showGameTabs && selectedDetailTab == GameDetailTab.PLAY_BY_PLAY -> {
@@ -1110,9 +1159,10 @@ private fun QuarterScoreRow(
 private fun TeamStatsComparisonTab(
     awayAbbr: String,
     homeAbbr: String,
-    comparisons: List<TeamStatComparisonRow>
+    comparisons: List<TeamStatComparisonRow>,
+    plays: List<GamePlay> = emptyList()
 ) {
-    if (comparisons.isEmpty()) {
+    if (comparisons.isEmpty() && plays.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize()) {
             StateMessage(
                 message = "Team stats not available yet",
@@ -1129,12 +1179,21 @@ private fun TeamStatsComparisonTab(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        TeamComparisonCard(
-            title = "TEAM COMPARISON",
-            awayAbbr = awayAbbr,
-            homeAbbr = homeAbbr,
-            comparisons = comparisons
-        )
+        if (plays.isNotEmpty()) {
+            GameScoreFlowChartCard(
+                awayAbbr = awayAbbr,
+                homeAbbr = homeAbbr,
+                plays = plays
+            )
+        }
+        if (comparisons.isNotEmpty()) {
+            TeamComparisonCard(
+                title = "TEAM COMPARISON",
+                awayAbbr = awayAbbr,
+                homeAbbr = homeAbbr,
+                comparisons = comparisons
+            )
+        }
         Spacer(modifier = Modifier.height(12.dp))
     }
 }
