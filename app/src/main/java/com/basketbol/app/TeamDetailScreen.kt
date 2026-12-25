@@ -1,5 +1,7 @@
 package com.basketbol.app
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,8 +23,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,17 +42,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import com.basketbol.app.ui.components.BasketbolTopBar
-import com.basketbol.app.ui.components.FilterTabRow
 import com.basketbol.app.ui.components.PhosphorIcons
+import com.basketbol.app.ui.components.RosterListSkeleton
 import com.basketbol.app.ui.components.StateMessage
+import com.basketbol.app.ui.theme.BasketbolMotion
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,6 +65,7 @@ fun TeamDetailScreen(
     isLoading: Boolean,
     errorMessage: String? = null,
     onRefresh: () -> Unit,
+    onOpenSeasonStats: (() -> Unit)? = null,
     onBack: () -> Unit
 ) {
     val achievement = remember(team.abbreviation) {
@@ -82,7 +89,7 @@ fun TeamDetailScreen(
     val eraJerseys = remember(jerseys) {
         jerseys.filter { it.category == JerseyCategory.ERA }
     }
-    var selectedSection by remember(team.id) { mutableIntStateOf(0) } // 0 = Players, 1 = Jerseys, 2 = Logo History
+    var selectedSection by remember(team.id) { mutableIntStateOf(0) } // 0 = Players, 1 = Jerseys, 2 = Logos
     var expandedLogoEra by remember { mutableStateOf<TeamLogoEra?>(null) }
     var expandedJersey by remember { mutableStateOf<TeamJersey?>(null) }
     var selectedPlayer by remember { mutableStateOf<RosterAthlete?>(null) }
@@ -104,13 +111,18 @@ fun TeamDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .navigationBarsPadding()
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 24.dp)
+                contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp)
             ) {
                 item(key = "team_hero") {
-                    TeamHeroHeader(team = team, achievement = achievement)
+                    TeamHeroCard(
+                        team = team,
+                        achievement = achievement,
+                        onOpenSeasonStats = onOpenSeasonStats
+                    )
                 }
 
                 item(key = "team_achievements") {
@@ -118,17 +130,9 @@ fun TeamDetailScreen(
                 }
 
                 item(key = "team_section_tabs") {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    FilterTabRow(
-                        items = listOf(0, 1, 2),
-                        selectedItem = selectedSection,
-                        label = {
-                            when (it) {
-                                0 -> "Players"
-                                1 -> "Jerseys"
-                                else -> "Logo History"
-                            }
-                        },
+                    Spacer(modifier = Modifier.height(8.dp))
+                    TeamSectionSegmentedBar(
+                        selectedSection = selectedSection,
                         onSelect = { selectedSection = it }
                     )
                 }
@@ -136,7 +140,7 @@ fun TeamDetailScreen(
                 if (selectedSection == 1) {
                     if (currentJerseys.isNotEmpty()) {
                         item(key = "jerseys_current_header") {
-                            JerseySectionHeader("CURRENT & ALTERNATE JERSEYS")
+                            TeamDetailSectionHeader("CURRENT & ALTERNATE JERSEYS")
                         }
                         items(
                             currentJerseys.chunked(2),
@@ -151,7 +155,7 @@ fun TeamDetailScreen(
 
                     if (classicAlternateJerseys.isNotEmpty()) {
                         item(key = "jerseys_alt_header") {
-                            JerseySectionHeader("CLASSIC ALTERNATES")
+                            TeamDetailSectionHeader("CLASSIC ALTERNATES")
                         }
                         items(
                             classicAlternateJerseys.chunked(2),
@@ -166,7 +170,7 @@ fun TeamDetailScreen(
 
                     if (eraJerseys.isNotEmpty()) {
                         item(key = "jerseys_era_header") {
-                            JerseySectionHeader("ERA JERSEYS (OLD TO MODERN)")
+                            TeamDetailSectionHeader("ERA JERSEYS (OLD TO MODERN)")
                         }
                         items(
                             eraJerseys.chunked(2),
@@ -180,18 +184,7 @@ fun TeamDetailScreen(
                     }
                 } else if (selectedSection == 2) {
                     item(key = "logo_history_header") {
-                        Text(
-                            text = "LOGO EVOLUTION (OLD TO CURRENT)",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(
-                                start = 20.dp,
-                                end = 20.dp,
-                                top = 14.dp,
-                                bottom = 6.dp
-                            )
-                        )
+                        TeamDetailSectionHeader("LOGO EVOLUTION (OLD TO CURRENT)")
                     }
                     items(logoHistory, key = { "${it.years}_${it.label}" }) { era ->
                         TeamLogoEraCard(
@@ -204,19 +197,20 @@ fun TeamDetailScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 8.dp),
+                                .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 6.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "CURRENT PLAYERS",
+                                text = "CURRENT ROSTER",
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                letterSpacing = 0.5.sp
                             )
                             if (roster.isNotEmpty()) {
                                 Text(
-                                    text = "${roster.size} Players",
+                                    text = "${roster.size} players",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -227,17 +221,7 @@ fun TeamDetailScreen(
                     when {
                         isLoading && roster.isEmpty() -> {
                             item(key = "roster_loading") {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 48.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    CircularProgressIndicator(
-                                        color = MaterialTheme.colorScheme.primary,
-                                        strokeWidth = 2.dp
-                                    )
-                                }
+                                RosterListSkeleton()
                             }
                         }
                         errorMessage != null && roster.isEmpty() -> {
@@ -256,7 +240,7 @@ fun TeamDetailScreen(
                         roster.isEmpty() -> {
                             item(key = "roster_empty") {
                                 StateMessage(
-                                    message = "No current roster available",
+                                    message = "No roster available right now",
                                     icon = PhosphorIcons.User,
                                     actionLabel = "Refresh",
                                     onAction = onRefresh,
@@ -267,14 +251,30 @@ fun TeamDetailScreen(
                             }
                         }
                         else -> {
-                            items(
-                                roster,
-                                key = { player -> player.id.ifEmpty { player.displayName } }
-                            ) { player ->
-                                RosterPlayerRow(
-                                    player = player,
-                                    onClick = { selectedPlayer = player }
-                                )
+                            item(key = "roster_card") {
+                                val cardShape = RoundedCornerShape(18.dp)
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp)
+                                        .clip(cardShape)
+                                        .background(MaterialTheme.colorScheme.surface)
+                                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
+                                ) {
+                                    roster.forEachIndexed { index, player ->
+                                        RosterPlayerRow(
+                                            player = player,
+                                            onClick = { selectedPlayer = player }
+                                        )
+                                        if (index < roster.lastIndex) {
+                                            HorizontalDivider(
+                                                thickness = 1.dp,
+                                                color = MaterialTheme.colorScheme.outlineVariant,
+                                                modifier = Modifier.padding(start = 66.dp, end = 14.dp)
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -310,46 +310,117 @@ fun TeamDetailScreen(
 }
 
 @Composable
-private fun TeamHeroHeader(
-    team: NbaTeamInfo,
-    achievement: TeamAchievement
+private fun TeamSectionSegmentedBar(
+    selectedSection: Int,
+    onSelect: (Int) -> Unit
 ) {
+    val tabs = listOf("Players", "Jerseys", "Logos")
+    val trackShape = RoundedCornerShape(14.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .clip(trackShape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, trackShape)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        val logo = team.logos.firstOrNull()?.href.orEmpty()
-        if (logo.isNotEmpty()) {
-            AsyncImage(
-                model = logo,
-                contentDescription = team.displayName,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.size(62.dp)
+        tabs.forEachIndexed { index, title ->
+            val isSelected = selectedSection == index
+            val pillShape = RoundedCornerShape(10.dp)
+            val pillBg by animateColorAsState(
+                targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                animationSpec = tween(
+                    durationMillis = BasketbolMotion.DURATION_MICRO,
+                    easing = BasketbolMotion.StandardEmphasized
+                ),
+                label = "team_detail_tab_bg"
             )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(pillShape)
+                    .background(pillBg)
+                    .clickable { onSelect(index) }
+                    .padding(vertical = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1
+                )
+            }
         }
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+    }
+}
+
+@Composable
+private fun TeamHeroCard(
+    team: NbaTeamInfo,
+    achievement: TeamAchievement,
+    onOpenSeasonStats: (() -> Unit)?
+) {
+    val cardShape = RoundedCornerShape(18.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .clip(cardShape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text(
-                text = team.displayName,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Text(
-                text = "${team.abbreviation} | Est. ${achievement.foundedYear}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            val logo = team.logos.firstOrNull()?.href.orEmpty()
+            if (logo.isNotEmpty()) {
+                AsyncImage(
+                    model = logo,
+                    contentDescription = team.displayName,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(58.dp)
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = team.displayName,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Text(
+                    text = "${team.abbreviation} • Est. ${achievement.foundedYear}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
@@ -357,7 +428,7 @@ private fun TeamHeroHeader(
                     imageVector = PhosphorIcons.TrophyFill,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(14.dp)
+                    modifier = Modifier.size(13.dp)
                 )
                 Text(
                     text = achievement.highlightBadge,
@@ -365,6 +436,32 @@ private fun TeamHeroHeader(
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary
                 )
+            }
+
+            if (onOpenSeasonStats != null) {
+                Row(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.background)
+                        .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                        .clickable(onClick = onOpenSeasonStats)
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Season Stats",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Icon(
+                        imageVector = PhosphorIcons.CaretRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(13.dp)
+                    )
+                }
             }
         }
     }
@@ -375,14 +472,16 @@ private fun TeamAchievementsSection(achievement: TeamAchievement) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 6.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
             text = "FRANCHISE ACHIEVEMENTS",
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            letterSpacing = 0.5.sp,
+            modifier = Modifier.padding(horizontal = 2.dp)
         )
 
         Row(
@@ -407,24 +506,22 @@ private fun TeamAchievementsSection(achievement: TeamAchievement) {
         }
 
         if (achievement.championshipYears != "None") {
+            val shape = RoundedCornerShape(16.dp)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.small)
+                    .clip(shape)
                     .background(MaterialTheme.colorScheme.surface)
-                    .border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                        shape = MaterialTheme.shapes.small
-                    )
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
                     text = "CHAMPIONSHIP YEARS",
                     style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    letterSpacing = 0.4.sp
                 )
                 Text(
                     text = achievement.championshipYears,
@@ -442,16 +539,13 @@ private fun AchievementStatCard(
     label: String,
     modifier: Modifier = Modifier
 ) {
+    val shape = RoundedCornerShape(16.dp)
     Column(
         modifier = modifier
-            .clip(MaterialTheme.shapes.small)
+            .clip(shape)
             .background(MaterialTheme.colorScheme.surface)
-            .border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant,
-                shape = MaterialTheme.shapes.small
-            )
-            .padding(vertical = 10.dp, horizontal = 8.dp),
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .padding(vertical = 11.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
@@ -486,7 +580,7 @@ private fun RosterPlayerRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (avatarUrl.isNotEmpty()) {
@@ -495,14 +589,14 @@ private fun RosterPlayerRow(
                 contentDescription = player.displayName,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant)
             )
         } else {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center
@@ -511,38 +605,68 @@ private fun RosterPlayerRow(
                     imageVector = PhosphorIcons.User,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        Text(
-            text = player.displayName,
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = player.displayName,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            val meta = listOfNotNull(
+                player.position?.abbreviation?.takeIf { it.isNotBlank() },
+                player.displayHeight.takeIf { it.isNotBlank() }
+            ).joinToString(" • ")
+            if (meta.isNotEmpty()) {
+                Text(
+                    text = meta,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
 
         if (player.jersey.isNotBlank()) {
             Text(
                 text = "#${player.jersey}",
                 style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(modifier = Modifier.width(4.dp))
+            Spacer(modifier = Modifier.width(6.dp))
         }
         Icon(
             imageVector = PhosphorIcons.CaretRight,
             contentDescription = "View player profile",
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(18.dp)
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+            modifier = Modifier.size(16.dp)
         )
     }
+}
+
+@Composable
+private fun TeamDetailSectionHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        letterSpacing = 0.5.sp,
+        modifier = Modifier.padding(
+            start = 18.dp,
+            end = 18.dp,
+            top = 14.dp,
+            bottom = 6.dp
+        )
+    )
 }
 
 @Composable
@@ -555,7 +679,7 @@ private fun TeamLogoEraCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 5.dp)
+            .padding(horizontal = 16.dp, vertical = 5.dp)
             .clip(cardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
@@ -568,7 +692,7 @@ private fun TeamLogoEraCard(
             model = era.logoUrl,
             contentDescription = era.label,
             contentScale = ContentScale.Fit,
-            modifier = Modifier.size(64.dp)
+            modifier = Modifier.size(60.dp)
         )
         Column(
             modifier = Modifier.weight(1f),
@@ -591,10 +715,11 @@ private fun TeamLogoEraCard(
                 color = MaterialTheme.colorScheme.onBackground
             )
         }
-        Text(
-            text = "Expand",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.primary
+        Icon(
+            imageVector = PhosphorIcons.CaretRight,
+            contentDescription = "Expand",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+            modifier = Modifier.size(18.dp)
         )
     }
 }
@@ -608,9 +733,9 @@ private fun LogoPreviewDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(22.dp))
                 .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(22.dp))
                 .padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -656,22 +781,6 @@ private fun LogoPreviewDialog(
 }
 
 @Composable
-private fun JerseySectionHeader(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(
-            start = 20.dp,
-            end = 20.dp,
-            top = 14.dp,
-            bottom = 6.dp
-        )
-    )
-}
-
-@Composable
 private fun TeamJerseyGridRow(
     jerseys: List<TeamJersey>,
     onSelect: (TeamJersey) -> Unit
@@ -679,7 +788,7 @@ private fun TeamJerseyGridRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 5.dp),
+            .padding(horizontal = 16.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         jerseys.forEach { jersey ->
@@ -771,9 +880,9 @@ private fun JerseyPreviewDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(22.dp))
                 .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(22.dp))
                 .padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -898,7 +1007,7 @@ private fun PlayerProfileBottomSheet(
                     player.position.abbreviation
                 }.orEmpty().ifBlank { "-" }
                 Text(
-                    text = "${team.displayName}  #${player.jersey.ifBlank { "-" }}  $posLabel",
+                    text = "${team.displayName} • #${player.jersey.ifBlank { "-" }} • $posLabel",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center

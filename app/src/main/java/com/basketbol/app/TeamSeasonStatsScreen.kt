@@ -11,12 +11,12 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -33,6 +33,7 @@ import coil.compose.AsyncImage
 import com.basketbol.app.ui.components.BasketbolSelectBox
 import com.basketbol.app.ui.components.BasketbolTopBar
 import com.basketbol.app.ui.components.PhosphorIcons
+import com.basketbol.app.ui.components.SeasonStatsSkeleton
 import com.basketbol.app.ui.components.StateMessage
 
 const val CURRENT_NBA_SEASON_YEAR = 2027
@@ -71,6 +72,7 @@ fun TeamSeasonStatsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .navigationBarsPadding()
         ) {
             // Team Header
             Row(
@@ -146,11 +148,7 @@ fun TeamSeasonStatsScreen(
             ) {
                 when {
                     isLoading -> {
-                        CircularProgressIndicator(
-                            modifier = Modifier.align(Alignment.Center),
-                            color = MaterialTheme.colorScheme.primary,
-                            strokeWidth = 2.dp
-                        )
+                        SeasonStatsSkeleton()
                     }
                     errorMessage != null -> {
                         StateMessage(

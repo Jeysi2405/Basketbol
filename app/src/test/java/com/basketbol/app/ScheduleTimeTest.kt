@@ -196,4 +196,16 @@ class ScheduleTimeTest {
         assertEquals("YESTERDAY Fri, Dec 4", days[1].fullLabel)
         assertEquals("TOMORROW Sun, Dec 6", days[3].fullLabel)
     }
+
+    @Test
+    fun `formatScheduleTime and formatDayKey honor selected ET and PHT timezones`() {
+        val etZone = TimezonePreference.ET.resolveTimeZone()
+        val phtZone = TimezonePreference.PHT.resolveTimeZone()
+
+        // 2026-12-05T00:00Z = Dec 4 7:00 PM EST (ET), Dec 5 8:00 AM PHT
+        assertEquals("7:00 PM", formatScheduleTime("2026-12-05T00:00Z", etZone))
+        assertEquals("2026-12-04", formatDayKey("2026-12-05T00:00Z", etZone))
+        assertEquals("8:00 AM", formatScheduleTime("2026-12-05T00:00Z", phtZone))
+        assertEquals("2026-12-05", formatDayKey("2026-12-05T00:00Z", phtZone))
+    }
 }

@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +51,7 @@ import com.basketbol.app.ui.components.EastConferenceIcon
 import com.basketbol.app.ui.components.LocalFloatingNavBarBottomPadding
 import com.basketbol.app.ui.components.PhosphorIcons
 import com.basketbol.app.ui.components.StateMessage
+import com.basketbol.app.ui.components.TeamsGridSkeleton
 import com.basketbol.app.ui.components.WestConferenceIcon
 import com.basketbol.app.ui.theme.BasketbolMotion
 
@@ -174,11 +174,7 @@ fun TeamsScreen(
             ) {
                 when {
                     isLoading && teams.isEmpty() -> {
-                        CircularProgressIndicator(
-                            modifier = Modifier.align(Alignment.Center),
-                            color = MaterialTheme.colorScheme.primary,
-                            strokeWidth = 2.dp
-                        )
+                        TeamsGridSkeleton()
                     }
                     teams.isEmpty() -> {
                         StateMessage(

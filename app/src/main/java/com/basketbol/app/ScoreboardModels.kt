@@ -170,15 +170,28 @@ internal fun parseEspnIsoDateMillis(isoDate: String): Long? {
     return null
 }
 
-internal fun formatPhScheduleTime(isoDate: String): String {
+internal fun formatScheduleTime(
+    isoDate: String,
+    timeZone: TimeZone = PH_TIME_ZONE
+): String {
     if (isoDate.isBlank()) return ""
-    phTimeCache[isoDate]?.let { return it }
+    val cacheKey = "${timeZone.id}|$isoDate"
+    phTimeCache[cacheKey]?.let { return it }
     val millis = parseEspnIsoDateMillis(isoDate) ?: return ""
-    val formatted = phTimeFormatter.get()?.format(Date(millis)).orEmpty()
+    val formatted = if (timeZone.id == PH_TIME_ZONE.id) {
+        phTimeFormatter.get()?.format(Date(millis)).orEmpty()
+    } else {
+        SimpleDateFormat("h:mm a", Locale.US).apply {
+            this.timeZone = timeZone
+        }.format(Date(millis))
+    }
     if (phTimeCache.size > 2000) phTimeCache.clear()
-    phTimeCache[isoDate] = formatted
+    phTimeCache[cacheKey] = formatted
     return formatted
 }
+
+internal fun formatPhScheduleTime(isoDate: String): String =
+    formatScheduleTime(isoDate, PH_TIME_ZONE)
 
 internal fun formatPhDateHeader(
     isoDate: String,
@@ -324,34 +337,60 @@ data class CalendarDayItem(
     val isToday: Boolean
 )
 
-internal fun formatPhDayKey(isoDate: String): String {
+internal fun formatDayKey(
+    isoDate: String,
+    timeZone: TimeZone = PH_TIME_ZONE
+): String {
     if (isoDate.isBlank()) return ""
-    phDayKeyCache[isoDate]?.let { return it }
+    val cacheKey = "${timeZone.id}|$isoDate"
+    phDayKeyCache[cacheKey]?.let { return it }
     val millis = parseEspnIsoDateMillis(isoDate) ?: return ""
-    val key = phDayKeyFormatter.get()?.format(Date(millis)).orEmpty()
+    val key = if (timeZone.id == PH_TIME_ZONE.id) {
+        phDayKeyFormatter.get()?.format(Date(millis)).orEmpty()
+    } else {
+        SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            this.timeZone = timeZone
+        }.format(Date(millis))
+    }
     if (phDayKeyCache.size > 2000) phDayKeyCache.clear()
-    phDayKeyCache[isoDate] = key
+    phDayKeyCache[cacheKey] = key
     return key
 }
 
-internal fun todayPhDayKey(nowMillis: Long = System.currentTimeMillis()): String {
-    return phDayKeyFormatter.get()?.format(Date(nowMillis)).orEmpty()
+internal fun formatPhDayKey(isoDate: String): String =
+    formatDayKey(isoDate, PH_TIME_ZONE)
+
+internal fun todayDayKey(
+    nowMillis: Long = System.currentTimeMillis(),
+    timeZone: TimeZone = PH_TIME_ZONE
+): String {
+    return if (timeZone.id == PH_TIME_ZONE.id) {
+        phDayKeyFormatter.get()?.format(Date(nowMillis)).orEmpty()
+    } else {
+        SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            this.timeZone = timeZone
+        }.format(Date(nowMillis))
+    }
 }
+
+internal fun todayPhDayKey(nowMillis: Long = System.currentTimeMillis()): String =
+    todayDayKey(nowMillis, PH_TIME_ZONE)
 
 internal fun buildCalendarDays(
     events: List<NbaEvent>,
     nowMillis: Long = System.currentTimeMillis(),
     daysBefore: Int = 14,
-    daysAfter: Int = 14
+    daysAfter: Int = 14,
+    timeZone: TimeZone = PH_TIME_ZONE
 ): List<CalendarDayItem> {
-    val keyFormatter = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = PH_TIME_ZONE }
-    val weekdayFormatter = SimpleDateFormat("EEE", Locale.US).apply { timeZone = PH_TIME_ZONE }
-    val dayNumFormatter = SimpleDateFormat("d", Locale.US).apply { timeZone = PH_TIME_ZONE }
-    val monthFormatter = SimpleDateFormat("MMM", Locale.US).apply { timeZone = PH_TIME_ZONE }
-    val fullDateFormatter = SimpleDateFormat("EEE, MMM d", Locale.US).apply { timeZone = PH_TIME_ZONE }
-    val fullWeekdayFormatter = SimpleDateFormat("EEEE", Locale.US).apply { timeZone = PH_TIME_ZONE }
+    val keyFormatter = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { this.timeZone = timeZone }
+    val weekdayFormatter = SimpleDateFormat("EEE", Locale.US).apply { this.timeZone = timeZone }
+    val dayNumFormatter = SimpleDateFormat("d", Locale.US).apply { this.timeZone = timeZone }
+    val monthFormatter = SimpleDateFormat("MMM", Locale.US).apply { this.timeZone = timeZone }
+    val fullDateFormatter = SimpleDateFormat("EEE, MMM d", Locale.US).apply { this.timeZone = timeZone }
+    val fullWeekdayFormatter = SimpleDateFormat("EEEE", Locale.US).apply { this.timeZone = timeZone }
 
-    val baseCal = Calendar.getInstance(PH_TIME_ZONE).apply {
+    val baseCal = Calendar.getInstance(timeZone).apply {
         timeInMillis = nowMillis
         set(Calendar.HOUR_OF_DAY, 0)
         set(Calendar.MINUTE, 0)
@@ -365,7 +404,7 @@ internal fun buildCalendarDays(
     val dayMs = 24L * 60 * 60 * 1000
     for (event in events) {
         val millis = parseEspnIsoDateMillis(event.date) ?: continue
-        val eventCal = Calendar.getInstance(PH_TIME_ZONE).apply {
+        val eventCal = Calendar.getInstance(timeZone).apply {
             timeInMillis = millis
             set(Calendar.HOUR_OF_DAY, 0)
             set(Calendar.MINUTE, 0)

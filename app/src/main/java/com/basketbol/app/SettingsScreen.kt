@@ -80,6 +80,7 @@ fun SettingsScreen(
     onSelectTheme: (ThemePreference) -> Unit,
     onSelectRefreshInterval: (RefreshInterval) -> Unit,
     onSelectDefaultStartTab: (StartTabOption) -> Unit,
+    onSelectTimezone: (TimezonePreference) -> Unit = {},
     onToggleNotifyOnUpdate: (Boolean) -> Unit = {},
     onCheckForUpdates: () -> Unit,
     onDownloadUpdate: (ReleaseInfo) -> Unit,
@@ -155,6 +156,15 @@ fun SettingsScreen(
                     selected = settings.defaultStartTab,
                     label = { it.label },
                     onSelect = onSelectDefaultStartTab
+                )
+                SettingsCardDivider()
+                SettingsSegmentRow(
+                    title = "Time zone",
+                    subtitle = "Display game times and calendar dates",
+                    items = TimezonePreference.entries,
+                    selected = settings.timezone,
+                    label = { it.label },
+                    onSelect = onSelectTimezone
                 )
             }
 

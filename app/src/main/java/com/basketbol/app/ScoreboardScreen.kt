@@ -28,7 +28,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -55,11 +54,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.basketbol.app.ui.components.BasketbolTopBar
+import com.basketbol.app.ui.components.GamesListSkeleton
 import com.basketbol.app.ui.components.LocalFloatingNavBarBottomPadding
 import com.basketbol.app.ui.components.PhosphorIcons
 import com.basketbol.app.ui.components.StateMessage
 import com.basketbol.app.ui.theme.BasketbolMotion
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.abs
 
 private enum class GameStatusFilter(val label: String) {
@@ -78,16 +79,18 @@ fun ScoreboardScreen(
     statusMessage: String? = null,
     favoriteTeamId: String = "",
     userProfile: UserProfile? = null,
+    timeZone: TimeZone = PH_TIME_ZONE,
     onOpenProfile: () -> Unit = {},
     onRefresh: () -> Unit = {},
-    onGameClick: (NbaEvent) -> Unit
+    onGameClick: (NbaEvent) -> Unit,
+    onTeamClick: (TeamInfo) -> Unit = {}
 ) {
-    val todayKey = remember { todayPhDayKey() }
-    var selectedDayKey by remember { mutableStateOf(todayKey) }
+    val todayKey = remember(timeZone.id) { todayDayKey(timeZone = timeZone) }
+    var selectedDayKey by remember(timeZone.id) { mutableStateOf(todayKey) }
     var selectedFilter by remember(selectedDayKey) { mutableStateOf(GameStatusFilter.ALL) }
 
-    val calendarDays = remember(events, todayKey) {
-        buildCalendarDays(events)
+    val calendarDays = remember(events, todayKey, timeZone.id) {
+        buildCalendarDays(events, timeZone = timeZone)
     }
     val todayIndex = remember(calendarDays) {
         calendarDays.indexOfFirst { it.isToday }.coerceAtLeast(0)
@@ -113,8 +116,8 @@ fun ScoreboardScreen(
         calendarDays.getOrNull(selectedDayIndex)
     }
 
-    val eventsByDayKey = remember(events) {
-        events.groupBy { formatPhDayKey(it.date) }
+    val eventsByDayKey = remember(events, timeZone.id) {
+        events.groupBy { formatDayKey(it.date, timeZone) }
     }
 
     val liveDayKeys = remember(eventsByDayKey) {
@@ -546,11 +549,7 @@ fun ScoreboardScreen(
                 ) {
                     when {
                         isLoading && events.isEmpty() -> {
-                            CircularProgressIndicator(
-                                modifier = Modifier.align(Alignment.Center),
-                                color = MaterialTheme.colorScheme.primary,
-                                strokeWidth = 2.dp
-                            )
+                            GamesListSkeleton()
                         }
                         filteredEvents.isEmpty() -> {
                             val isEmptyAll = events.isEmpty()
@@ -626,8 +625,10 @@ fun ScoreboardScreen(
                                         GameScoreCard(
                                             event = event,
                                             favoriteTeamId = favoriteTeamId,
+                                            timeZone = timeZone,
                                             lastGameLeaderIndex = lastGameLeaderIndex,
-                                            onClick = { onGameClick(event) }
+                                            onClick = { onGameClick(event) },
+                                            onTeamClick = onTeamClick
                                         )
                                     }
                                 }
@@ -731,8 +732,10 @@ private fun GameSectionLabel(
 private fun GameScoreCard(
     event: NbaEvent,
     favoriteTeamId: String,
+    timeZone: TimeZone,
     lastGameLeaderIndex: Map<String, List<CompletedGameLeader>>,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onTeamClick: (TeamInfo) -> Unit
 ) {
     val competition = event.competitions.firstOrNull()
     val competitors = competition?.competitors.orEmpty()
@@ -753,7 +756,7 @@ private fun GameScoreCard(
     val isHomeFavorite = favoriteTeamId.isNotEmpty() && homeTeam?.team?.id == favoriteTeamId
     val hasFavorite = isAwayFavorite || isHomeFavorite
 
-    val scheduledTime = formatPhScheduleTime(event.date)
+    val scheduledTime = formatScheduleTime(event.date, timeZone)
     val venueOrContext = remember(competition, homeTeam) {
         val seriesSummary = competition?.series?.summary?.trim().orEmpty()
         val venueName = competition?.venue?.fullName?.trim().orEmpty()
@@ -873,7 +876,8 @@ private fun GameScoreCard(
             isFavorite = isAwayFavorite,
             showScore = hasScores,
             isLeading = awayLeading,
-            isTrailing = hasScores && homeLeading
+            isTrailing = hasScores && homeLeading,
+            onTeamLogoClick = { awayTeam?.team?.let(onTeamClick) }
         )
 
         Spacer(modifier = Modifier.height(9.dp))
@@ -886,7 +890,8 @@ private fun GameScoreCard(
             isFavorite = isHomeFavorite,
             showScore = hasScores,
             isLeading = homeLeading,
-            isTrailing = hasScores && awayLeading
+            isTrailing = hasScores && awayLeading,
+            onTeamLogoClick = { homeTeam?.team?.let(onTeamClick) }
         )
 
         // Compact Top Performers / Players to Watch Strip
@@ -927,31 +932,43 @@ private fun TeamScoreRow(
     isFavorite: Boolean,
     showScore: Boolean,
     isLeading: Boolean,
-    isTrailing: Boolean
+    isTrailing: Boolean,
+    onTeamLogoClick: () -> Unit
 ) {
     val contentAlpha = if (isTrailing) 0.62f else 1f
+    val canTapTeam = !competitor?.team?.id.isNullOrBlank() || !competitor?.team?.abbreviation.isNullOrBlank()
 
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
         val logo = competitor?.team?.logo.orEmpty()
-        if (logo.isNotEmpty()) {
-            AsyncImage(
-                model = logo,
-                contentDescription = competitor?.team?.displayName,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .size(30.dp)
-                    .alpha(if (isTrailing) 0.78f else 1f)
-            )
-        } else {
-            Box(
-                modifier = Modifier
-                    .size(30.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-            )
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .then(
+                    if (canTapTeam) Modifier.clickable(onClick = onTeamLogoClick) else Modifier
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            if (logo.isNotEmpty()) {
+                AsyncImage(
+                    model = logo,
+                    contentDescription = competitor?.team?.displayName,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .size(30.dp)
+                        .alpha(if (isTrailing) 0.78f else 1f)
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                )
+            }
         }
 
         Spacer(modifier = Modifier.width(12.dp))

@@ -24,7 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -58,10 +57,12 @@ import com.basketbol.app.ui.components.NbaCupTrophyIcon
 import com.basketbol.app.ui.components.PhosphorIcons
 import com.basketbol.app.ui.components.PlayoffBracketSection
 import com.basketbol.app.ui.components.PlayoffsBadgeIcon
+import com.basketbol.app.ui.components.StandingsListSkeleton
 import com.basketbol.app.ui.components.StateMessage
 import com.basketbol.app.ui.components.WestConferenceIcon
 import com.basketbol.app.ui.theme.BasketbolMotion
 import com.basketbol.app.ui.theme.BasketbolTheme
+import java.util.TimeZone
 
 private enum class StandingsMode(val label: String) {
     EAST("East"),
@@ -88,8 +89,10 @@ fun StandingsScreen(
     isLoading: Boolean,
     errorMessage: String? = null,
     favoriteTeamId: String = "",
+    timeZone: TimeZone = PH_TIME_ZONE,
     onRefresh: () -> Unit,
-    onTeamClick: (StandingsEntry) -> Unit = {}
+    onTeamClick: (StandingsEntry) -> Unit = {},
+    onBracketTeamClick: (BracketTeamSlot) -> Unit = {}
 ) {
     var selectedMode by remember { mutableStateOf(StandingsMode.EAST) }
 
@@ -150,11 +153,7 @@ fun StandingsScreen(
             ) {
                 when {
                     isLoading && entries.isEmpty() && nbaCupConferences.isEmpty() -> {
-                        CircularProgressIndicator(
-                            modifier = Modifier.align(Alignment.Center),
-                            color = MaterialTheme.colorScheme.primary,
-                            strokeWidth = 2.dp
-                        )
+                        StandingsListSkeleton()
                     }
                     safeMode == StandingsMode.NBA_CUP -> {
                         if (nbaCupConferences.isEmpty()) {
@@ -170,7 +169,9 @@ fun StandingsScreen(
                                 cupConferences = nbaCupConferences,
                                 events = events,
                                 favoriteTeamId = favoriteTeamId,
-                                onTeamClick = onTeamClick
+                                timeZone = timeZone,
+                                onTeamClick = onTeamClick,
+                                onBracketTeamClick = onBracketTeamClick
                             )
                         }
                     }
@@ -192,7 +193,9 @@ fun StandingsScreen(
                             ) {
                                 PlayoffBracketSection(
                                     conferences = conferences,
-                                    events = events
+                                    events = events,
+                                    timeZone = timeZone,
+                                    onTeamClick = onBracketTeamClick
                                 )
                                 Spacer(modifier = Modifier.height(navBottomPadding + 16.dp))
                             }
@@ -599,7 +602,9 @@ private fun NbaCupStandingsContent(
     cupConferences: List<ConferenceStandings>,
     events: List<NbaEvent>,
     favoriteTeamId: String,
-    onTeamClick: (StandingsEntry) -> Unit = {}
+    timeZone: TimeZone = PH_TIME_ZONE,
+    onTeamClick: (StandingsEntry) -> Unit = {},
+    onBracketTeamClick: (BracketTeamSlot) -> Unit = {}
 ) {
     var selectedView by remember { mutableStateOf(NbaCupViewMode.BRACKET) }
     val eastConf = remember(cupConferences) {
@@ -667,7 +672,9 @@ private fun NbaCupStandingsContent(
                 ) {
                     NbaCupBracketSection(
                         cupConferences = cupConferences,
-                        events = events
+                        events = events,
+                        timeZone = timeZone,
+                        onTeamClick = onBracketTeamClick
                     )
                     Spacer(modifier = Modifier.height(navBottomPadding + 16.dp))
                 }

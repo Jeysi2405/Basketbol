@@ -1,6 +1,7 @@
 package com.basketbol.app
 
 import com.basketbol.app.ui.components.computeNbaCupSeeds
+import java.util.TimeZone
 
 data class BracketTeamSlot(
     val id: String = "",
@@ -101,7 +102,8 @@ private fun resolveSingleEliminationMatchup(
     slotB: BracketTeamSlot?,
     events: List<NbaEvent>,
     defaultLabel: String,
-    allowSingleTeamMatch: Boolean = false
+    allowSingleTeamMatch: Boolean = false,
+    timeZone: TimeZone = PH_TIME_ZONE
 ): BracketMatchup {
     val idA = slotA?.id.orEmpty()
     val idB = slotB?.id.orEmpty()
@@ -178,7 +180,7 @@ private fun resolveSingleEliminationMatchup(
     val statusText = when {
         isLive -> matchedEvent.status?.type?.shortDetail?.ifBlank { "LIVE" } ?: "LIVE"
         isPost -> "FINAL"
-        else -> formatPhScheduleTime(matchedEvent.date).ifBlank {
+        else -> formatScheduleTime(matchedEvent.date, timeZone).ifBlank {
             matchedEvent.status?.type?.shortDetail?.ifBlank { defaultLabel } ?: defaultLabel
         }
     }
@@ -195,7 +197,8 @@ private fun resolveSingleEliminationMatchup(
 
 fun resolveNbaCupBracket(
     cupConferences: List<ConferenceStandings>,
-    events: List<NbaEvent>
+    events: List<NbaEvent>,
+    timeZone: TimeZone = PH_TIME_ZONE
 ): NbaCupBracketState {
     val westConf = cupConferences.find { it.name.contains("West", ignoreCase = true) }
         ?: cupConferences.getOrNull(1)
@@ -230,24 +233,26 @@ fun resolveNbaCupBracket(
     val east3 = eastSeeds.getOrNull(2).toBracketSlot(3)
     val east4 = eastSeeds.getOrNull(3).toBracketSlot(4)
 
-    val westQf1 = resolveSingleEliminationMatchup(west1, west4, qfEvents, "QF 1")
-    val westQf2 = resolveSingleEliminationMatchup(west2, west3, qfEvents, "QF 2")
-    val eastQf1 = resolveSingleEliminationMatchup(east1, east4, qfEvents, "QF 1")
-    val eastQf2 = resolveSingleEliminationMatchup(east2, east3, qfEvents, "QF 2")
+    val westQf1 = resolveSingleEliminationMatchup(west1, west4, qfEvents, "QF 1", timeZone = timeZone)
+    val westQf2 = resolveSingleEliminationMatchup(west2, west3, qfEvents, "QF 2", timeZone = timeZone)
+    val eastQf1 = resolveSingleEliminationMatchup(east1, east4, qfEvents, "QF 1", timeZone = timeZone)
+    val eastQf2 = resolveSingleEliminationMatchup(east2, east3, qfEvents, "QF 2", timeZone = timeZone)
 
     val westSemifinal = resolveSingleEliminationMatchup(
         slotA = westQf1.winner,
         slotB = westQf2.winner,
         events = sfEvents,
         defaultLabel = "QF 1 vs QF 2",
-        allowSingleTeamMatch = true
+        allowSingleTeamMatch = true,
+        timeZone = timeZone
     )
     val eastSemifinal = resolveSingleEliminationMatchup(
         slotA = eastQf1.winner,
         slotB = eastQf2.winner,
         events = sfEvents,
         defaultLabel = "QF 1 vs QF 2",
-        allowSingleTeamMatch = true
+        allowSingleTeamMatch = true,
+        timeZone = timeZone
     )
 
     val championship = resolveSingleEliminationMatchup(
@@ -255,7 +260,8 @@ fun resolveNbaCupBracket(
         slotB = eastSemifinal.winner,
         events = champEvents,
         defaultLabel = "WEST vs EAST",
-        allowSingleTeamMatch = true
+        allowSingleTeamMatch = true,
+        timeZone = timeZone
     )
 
     return NbaCupBracketState(
@@ -379,7 +385,8 @@ private fun resolvePlayoffConference(
     playInEvents: List<NbaEvent>,
     round1Events: List<NbaEvent>,
     semiEvents: List<NbaEvent>,
-    confFinalsEvents: List<NbaEvent>
+    confFinalsEvents: List<NbaEvent>,
+    timeZone: TimeZone = PH_TIME_ZONE
 ): PlayoffConferenceState {
     val seeds = sortStandingsEntries(conf?.standings?.entries.orEmpty()).take(10)
     fun seedSlot(index: Int) = seeds.getOrNull(index).toBracketSlot(index + 1)
@@ -395,8 +402,8 @@ private fun resolvePlayoffConference(
     val s9 = seedSlot(8)
     val s10 = seedSlot(9)
 
-    val game78 = resolveSingleEliminationMatchup(s7, s8, playInEvents, "7 vs 8")
-    val game910 = resolveSingleEliminationMatchup(s9, s10, playInEvents, "9 vs 10")
+    val game78 = resolveSingleEliminationMatchup(s7, s8, playInEvents, "7 vs 8", timeZone = timeZone)
+    val game910 = resolveSingleEliminationMatchup(s9, s10, playInEvents, "9 vs 10", timeZone = timeZone)
 
     val game78Loser = when {
         !game78.isCompleted -> null
@@ -408,7 +415,8 @@ private fun resolvePlayoffConference(
         slotB = game910.winner,
         events = playInEvents,
         defaultLabel = "8th Seed",
-        allowSingleTeamMatch = game78Loser != null || game910.winner != null
+        allowSingleTeamMatch = game78Loser != null || game910.winner != null,
+        timeZone = timeZone
     )
 
     val effectiveSeed7 = game78.winner ?: s7
@@ -460,7 +468,8 @@ private fun resolvePlayoffConference(
 
 fun resolvePlayoffBracket(
     conferences: List<ConferenceStandings>,
-    events: List<NbaEvent>
+    events: List<NbaEvent>,
+    timeZone: TimeZone = PH_TIME_ZONE
 ): PlayoffBracketState {
     val eastConf = conferences.find { it.name.contains("East", ignoreCase = true) }
         ?: conferences.getOrNull(0)
@@ -501,7 +510,8 @@ fun resolvePlayoffBracket(
         playInEvents = playInEvents,
         round1Events = round1Events,
         semiEvents = semiEvents,
-        confFinalsEvents = confFinalsEvents
+        confFinalsEvents = confFinalsEvents,
+        timeZone = timeZone
     )
     val eastState = resolvePlayoffConference(
         conf = eastConf,
@@ -509,7 +519,8 @@ fun resolvePlayoffBracket(
         playInEvents = playInEvents,
         round1Events = round1Events,
         semiEvents = semiEvents,
-        confFinalsEvents = confFinalsEvents
+        confFinalsEvents = confFinalsEvents,
+        timeZone = timeZone
     )
 
     val finals = resolvePlayoffSeriesMatchup(

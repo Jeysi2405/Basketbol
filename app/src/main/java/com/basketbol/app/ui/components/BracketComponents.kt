@@ -55,6 +55,7 @@ import com.basketbol.app.BracketMatchup
 import com.basketbol.app.BracketTeamSlot
 import com.basketbol.app.ConferenceStandings
 import com.basketbol.app.NbaEvent
+import com.basketbol.app.PH_TIME_ZONE
 import com.basketbol.app.PlayInConferenceState
 import com.basketbol.app.PlayoffConferenceState
 import com.basketbol.app.R
@@ -67,6 +68,7 @@ import com.basketbol.app.resolvePlayoffBracket
 import com.basketbol.app.sortStandingsEntries
 import com.basketbol.app.ui.theme.BasketbolMotion
 import com.basketbol.app.ui.theme.BasketbolTheme
+import java.util.TimeZone
 
 internal fun computeNbaCupSeeds(conference: ConferenceStandings?): List<StandingsEntry> {
     if (conference == null || conference.children.isEmpty()) return emptyList()
@@ -102,10 +104,12 @@ internal fun computeNbaCupSeeds(conference: ConferenceStandings?): List<Standing
 fun NbaCupBracketSection(
     cupConferences: List<ConferenceStandings>,
     events: List<NbaEvent> = emptyList(),
+    timeZone: TimeZone = PH_TIME_ZONE,
+    onTeamClick: (BracketTeamSlot) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val bracket = remember(cupConferences, events) {
-        resolveNbaCupBracket(cupConferences, events)
+    val bracket = remember(cupConferences, events, timeZone.id) {
+        resolveNbaCupBracket(cupConferences, events, timeZone)
     }
     val lineColor = MaterialTheme.colorScheme.outlineVariant
 
@@ -124,6 +128,7 @@ fun NbaCupBracketSection(
             champion = bracket.champion,
             leftFallback = "WEST\nCHAMP",
             rightFallback = "EAST\nCHAMP",
+            onTeamClick = onTeamClick,
             trophy = {
                 NbaCupTrophyIcon(
                     modifier = Modifier.size(width = 46.dp, height = 72.dp)
@@ -141,7 +146,8 @@ fun NbaCupBracketSection(
             qf2 = bracket.westQf2,
             semifinal = bracket.westSemifinal,
             semiTitle = "WEST SEMIFINAL",
-            lineColor = lineColor
+            lineColor = lineColor,
+            onTeamClick = onTeamClick
         )
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -154,7 +160,8 @@ fun NbaCupBracketSection(
             qf2 = bracket.eastQf2,
             semifinal = bracket.eastSemifinal,
             semiTitle = "EAST SEMIFINAL",
-            lineColor = lineColor
+            lineColor = lineColor,
+            onTeamClick = onTeamClick
         )
     }
 }
@@ -167,7 +174,8 @@ private fun ConferenceBracketBlock(
     qf2: BracketMatchup,
     semifinal: BracketMatchup,
     semiTitle: String,
-    lineColor: Color
+    lineColor: Color,
+    onTeamClick: (BracketTeamSlot) -> Unit
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -198,11 +206,13 @@ private fun ConferenceBracketBlock(
             BracketMatchupCard(
                 matchup = qf1,
                 roundLabel = "QF 1",
+                onTeamClick = onTeamClick,
                 modifier = Modifier.weight(1f)
             )
             BracketMatchupCard(
                 matchup = qf2,
                 roundLabel = "QF 2",
+                onTeamClick = onTeamClick,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -218,6 +228,7 @@ private fun ConferenceBracketBlock(
         BracketMatchupCard(
             matchup = semifinal,
             roundLabel = semiTitle,
+            onTeamClick = onTeamClick,
             modifier = Modifier.fillMaxWidth(0.76f)
         )
     }
@@ -233,10 +244,12 @@ private enum class PlayoffViewMode(val label: String) {
 fun PlayoffBracketSection(
     conferences: List<ConferenceStandings>,
     events: List<NbaEvent> = emptyList(),
+    timeZone: TimeZone = PH_TIME_ZONE,
+    onTeamClick: (BracketTeamSlot) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val bracket = remember(conferences, events) {
-        resolvePlayoffBracket(conferences, events)
+    val bracket = remember(conferences, events, timeZone.id) {
+        resolvePlayoffBracket(conferences, events, timeZone)
     }
     var selectedView by remember { mutableStateOf(PlayoffViewMode.FINALS) }
     val lineColor = MaterialTheme.colorScheme.outlineVariant
@@ -303,6 +316,7 @@ fun PlayoffBracketSection(
                     champion = bracket.champion,
                     leftFallback = "WEST\nCHAMP",
                     rightFallback = "EAST\nCHAMP",
+                    onTeamClick = onTeamClick,
                     trophy = {
                         NbaChampionshipTrophyIcon(
                             modifier = Modifier.size(width = 48.dp, height = 74.dp)
@@ -321,11 +335,13 @@ fun PlayoffBracketSection(
                     BracketMatchupCard(
                         matchup = bracket.west.confFinals,
                         roundLabel = "WEST FINALS",
+                        onTeamClick = onTeamClick,
                         modifier = Modifier.weight(1f)
                     )
                     BracketMatchupCard(
                         matchup = bracket.east.confFinals,
                         roundLabel = "EAST FINALS",
+                        onTeamClick = onTeamClick,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -345,11 +361,13 @@ fun PlayoffBracketSection(
                         BracketMatchupCard(
                             matchup = bracket.west.semi1,
                             roundLabel = "WCSF 1",
+                            onTeamClick = onTeamClick,
                             modifier = Modifier.fillMaxWidth()
                         )
                         BracketMatchupCard(
                             matchup = bracket.west.semi2,
                             roundLabel = "WCSF 2",
+                            onTeamClick = onTeamClick,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -360,11 +378,13 @@ fun PlayoffBracketSection(
                         BracketMatchupCard(
                             matchup = bracket.east.semi1,
                             roundLabel = "ECSF 1",
+                            onTeamClick = onTeamClick,
                             modifier = Modifier.fillMaxWidth()
                         )
                         BracketMatchupCard(
                             matchup = bracket.east.semi2,
                             roundLabel = "ECSF 2",
+                            onTeamClick = onTeamClick,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -398,7 +418,8 @@ fun PlayoffBracketSection(
                     icon = { WestConferenceIcon(modifier = Modifier.size(20.dp)) },
                     state = bracket.west,
                     isProjected = bracket.isProjected,
-                    lineColor = lineColor
+                    lineColor = lineColor,
+                    onTeamClick = onTeamClick
                 )
             }
 
@@ -409,7 +430,8 @@ fun PlayoffBracketSection(
                     icon = { EastConferenceIcon(modifier = Modifier.size(20.dp)) },
                     state = bracket.east,
                     isProjected = bracket.isProjected,
-                    lineColor = lineColor
+                    lineColor = lineColor,
+                    onTeamClick = onTeamClick
                 )
             }
         }
@@ -464,7 +486,8 @@ private fun ConferencePlayoffTree(
     icon: @Composable () -> Unit,
     state: PlayoffConferenceState,
     isProjected: Boolean,
-    lineColor: Color
+    lineColor: Color,
+    onTeamClick: (BracketTeamSlot) -> Unit
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -509,7 +532,7 @@ private fun ConferencePlayoffTree(
         // Play-In Tournament
         BracketRoundHeading(title = "PLAY-IN TOURNAMENT")
         Spacer(modifier = Modifier.height(8.dp))
-        PlayInSection(playIn = state.playIn)
+        PlayInSection(playIn = state.playIn, onTeamClick = onTeamClick)
 
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -527,12 +550,14 @@ private fun ConferencePlayoffTree(
                 BracketMatchupCard(
                     matchup = state.r1_1v8,
                     roundLabel = "1 vs 8",
+                    onTeamClick = onTeamClick,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 BracketMatchupCard(
                     matchup = state.r1_4v5,
                     roundLabel = "4 vs 5",
+                    onTeamClick = onTeamClick,
                     modifier = Modifier.fillMaxWidth()
                 )
                 VerticalStemConnector(
@@ -542,6 +567,7 @@ private fun ConferencePlayoffTree(
                 BracketMatchupCard(
                     matchup = state.semi1,
                     roundLabel = "${conferenceShort.first()}CSF 1",
+                    onTeamClick = onTeamClick,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -553,12 +579,14 @@ private fun ConferencePlayoffTree(
                 BracketMatchupCard(
                     matchup = state.r1_3v6,
                     roundLabel = "3 vs 6",
+                    onTeamClick = onTeamClick,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 BracketMatchupCard(
                     matchup = state.r1_2v7,
                     roundLabel = "2 vs 7",
+                    onTeamClick = onTeamClick,
                     modifier = Modifier.fillMaxWidth()
                 )
                 VerticalStemConnector(
@@ -568,6 +596,7 @@ private fun ConferencePlayoffTree(
                 BracketMatchupCard(
                     matchup = state.semi2,
                     roundLabel = "${conferenceShort.first()}CSF 2",
+                    onTeamClick = onTeamClick,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -584,6 +613,7 @@ private fun ConferencePlayoffTree(
         BracketMatchupCard(
             matchup = state.confFinals,
             roundLabel = "$conferenceShort FINALS",
+            onTeamClick = onTeamClick,
             modifier = Modifier.fillMaxWidth(0.76f)
         )
     }
@@ -591,7 +621,8 @@ private fun ConferencePlayoffTree(
 
 @Composable
 private fun PlayInSection(
-    playIn: PlayInConferenceState
+    playIn: PlayInConferenceState,
+    onTeamClick: (BracketTeamSlot) -> Unit
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -605,11 +636,13 @@ private fun PlayInSection(
             BracketMatchupCard(
                 matchup = playIn.game78,
                 roundLabel = "7 vs 8 · #7 Seed",
+                onTeamClick = onTeamClick,
                 modifier = Modifier.weight(1f)
             )
             BracketMatchupCard(
                 matchup = playIn.game910,
                 roundLabel = "9 vs 10 · Elimination",
+                onTeamClick = onTeamClick,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -617,6 +650,7 @@ private fun PlayInSection(
             BracketMatchupCard(
                 matchup = playIn.game8thSeed,
                 roundLabel = "8th Seed Game",
+                onTeamClick = onTeamClick,
                 modifier = Modifier.fillMaxWidth(0.76f)
             )
         }
@@ -641,6 +675,7 @@ private fun BracketRoundHeading(title: String) {
 private fun BracketMatchupCard(
     matchup: BracketMatchup,
     roundLabel: String = "",
+    onTeamClick: (BracketTeamSlot) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val cardShape = RoundedCornerShape(14.dp)
@@ -700,12 +735,12 @@ private fun BracketMatchupCard(
             }
         }
 
-        BracketTeamRow(slot = matchup.top)
+        BracketTeamRow(slot = matchup.top, onClick = onTeamClick)
         HorizontalDivider(
             thickness = 1.dp,
             color = MaterialTheme.colorScheme.outlineVariant
         )
-        BracketTeamRow(slot = matchup.bottom)
+        BracketTeamRow(slot = matchup.bottom, onClick = onTeamClick)
 
         if (showStatus) {
             Text(
@@ -726,13 +761,21 @@ private fun BracketMatchupCard(
 }
 
 @Composable
-private fun BracketTeamRow(slot: BracketTeamSlot?) {
+private fun BracketTeamRow(
+    slot: BracketTeamSlot?,
+    onClick: (BracketTeamSlot) -> Unit
+) {
     val contentAlpha = if (slot?.isEliminated == true) 0.45f else 1f
+    val canTap = slot != null && (slot.id.isNotBlank() || slot.abbreviation != "TBD")
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .then(
+                if (canTap && slot != null) Modifier.clickable { onClick(slot) } else Modifier
+            )
             .alpha(contentAlpha)
-            .padding(vertical = 1.dp),
+            .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (slot?.seed != null) {
@@ -792,6 +835,7 @@ private fun ChampionshipShowcaseCard(
     champion: BracketTeamSlot?,
     leftFallback: String,
     rightFallback: String,
+    onTeamClick: (BracketTeamSlot) -> Unit,
     trophy: @Composable () -> Unit
 ) {
     val cardShape = RoundedCornerShape(18.dp)
@@ -828,9 +872,17 @@ private fun ChampionshipShowcaseCard(
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            ChampionshipFinalistNode(slot = matchup.top, fallbackLabel = leftFallback)
+            ChampionshipFinalistNode(
+                slot = matchup.top,
+                fallbackLabel = leftFallback,
+                onTeamClick = onTeamClick
+            )
             trophy()
-            ChampionshipFinalistNode(slot = matchup.bottom, fallbackLabel = rightFallback)
+            ChampionshipFinalistNode(
+                slot = matchup.bottom,
+                fallbackLabel = rightFallback,
+                onTeamClick = onTeamClick
+            )
         }
         if (champion != null) {
             Spacer(modifier = Modifier.height(10.dp))
@@ -861,12 +913,14 @@ private fun ChampionshipShowcaseCard(
 @Composable
 private fun ChampionshipFinalistNode(
     slot: BracketTeamSlot?,
-    fallbackLabel: String
+    fallbackLabel: String,
+    onTeamClick: (BracketTeamSlot) -> Unit
 ) {
     if (slot == null) {
         BracketEmptyNode(label = fallbackLabel)
     } else {
         val nodeShape = RoundedCornerShape(14.dp)
+        val canTap = slot.id.isNotBlank() || slot.abbreviation != "TBD"
         Column(
             modifier = Modifier
                 .width(78.dp)
@@ -881,6 +935,9 @@ private fun ChampionshipFinalistNode(
                         MaterialTheme.colorScheme.outlineVariant
                     },
                     shape = nodeShape
+                )
+                .then(
+                    if (canTap) Modifier.clickable { onTeamClick(slot) } else Modifier
                 )
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

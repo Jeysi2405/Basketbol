@@ -37,6 +37,18 @@ data class ReleaseChangelog(
 
 val APP_CHANGELOGS = listOf(
     ReleaseChangelog(
+        version = "4.0",
+        date = "Dec 2026",
+        added = listOf(
+            "Tap team logos in Games, Game Details, and Brackets to jump straight to team profiles and season stats",
+            "Time zone setting in Settings to switch between Device Time, PHT, and ET",
+            "Animated shimmer skeleton loaders across Games, Standings, Teams, Roster, Profile pickers, and Game Details"
+        ),
+        changed = listOf(
+            "Unified Game Detail, Team Detail, and Profile screens with grouped cards, segmented pill tabs, and compact search bars"
+        )
+    ),
+    ReleaseChangelog(
         version = "3.7",
         date = "Dec 2026",
         added = emptyList(),
@@ -429,7 +441,8 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
                 GameNotificationHelper.checkAndNotify(
                     context = getApplication(),
                     profile = _uiState.value.userProfile,
-                    events = sortedEvents
+                    events = sortedEvents,
+                    timeZone = _uiState.value.settings.timezone.resolveTimeZone()
                 )
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -516,6 +529,56 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
             )
         }
         fetchTeamRoster(team.id)
+    }
+
+    fun openTeamByReference(
+        teamId: String,
+        displayName: String,
+        abbreviation: String,
+        logoUrl: String
+    ) {
+        if (teamId.isBlank() && abbreviation.isBlank()) return
+        val existing = _uiState.value.teams.find {
+            (teamId.isNotBlank() && it.id == teamId) ||
+                (abbreviation.isNotBlank() && it.abbreviation.equals(abbreviation, ignoreCase = true))
+        }
+        val resolved = existing ?: NbaTeamInfo(
+            id = teamId,
+            displayName = displayName.ifBlank { abbreviation },
+            abbreviation = abbreviation,
+            logos = if (logoUrl.isNotBlank()) listOf(TeamLogo(logoUrl)) else emptyList()
+        )
+        openTeam(resolved)
+    }
+
+    fun openStandingsTeamByReference(
+        teamId: String,
+        displayName: String,
+        abbreviation: String,
+        logoUrl: String
+    ) {
+        if (teamId.isBlank() && abbreviation.isBlank()) return
+        val baseTeam = StandingsTeam(
+            id = teamId,
+            displayName = displayName.ifBlank { abbreviation },
+            abbreviation = abbreviation,
+            logos = if (logoUrl.isNotBlank()) listOf(TeamLogo(logoUrl)) else emptyList()
+        )
+        val currentMatch = findTeamInConferences(_uiState.value.conferences, baseTeam)
+        if (currentMatch != null) {
+            openStandingsTeam(currentMatch)
+        } else {
+            _uiState.update {
+                it.copy(
+                    selectedStandingsTeam = baseTeam,
+                    selectedStandingsSeason = CURRENT_NBA_SEASON_YEAR,
+                    selectedSeasonTeamStats = null,
+                    isSeasonStatsLoading = true,
+                    seasonStatsError = null
+                )
+            }
+            selectStandingsSeason(CURRENT_NBA_SEASON_YEAR)
+        }
     }
 
     fun refreshTeamRoster() {
@@ -822,6 +885,10 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
         updateSettings { it.copy(defaultStartTab = startTab) }
     }
 
+    fun updateTimezone(timezone: TimezonePreference) {
+        updateSettings { it.copy(timezone = timezone) }
+    }
+
     fun updateNotifyOnUpdate(enabled: Boolean) {
         updateSettings { it.copy(notifyOnUpdate = enabled) }
         if (enabled) {
@@ -905,7 +972,12 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
         )
         profileRepository.save(profile)
         _uiState.update { it.copy(userProfile = profile, profileMessage = null) }
-        GameNotificationHelper.checkAndNotify(getApplication(), profile, _uiState.value.events)
+        GameNotificationHelper.checkAndNotify(
+            getApplication(),
+            profile,
+            _uiState.value.events,
+            _uiState.value.settings.timezone.resolveTimeZone()
+        )
     }
 
     fun updateDisplayName(newName: String) {
@@ -927,7 +999,12 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
         )
         profileRepository.save(updated)
         _uiState.update { it.copy(userProfile = updated, profileMessage = null) }
-        GameNotificationHelper.checkAndNotify(getApplication(), updated, _uiState.value.events)
+        GameNotificationHelper.checkAndNotify(
+            getApplication(),
+            updated,
+            _uiState.value.events,
+            _uiState.value.settings.timezone.resolveTimeZone()
+        )
     }
 
     fun updateFavoritePlayer(player: RosterAthlete?, team: NbaTeamInfo?) {
@@ -945,7 +1022,12 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
         )
         profileRepository.save(updated)
         _uiState.update { it.copy(userProfile = updated, profileMessage = null) }
-        GameNotificationHelper.checkAndNotify(getApplication(), updated, _uiState.value.events)
+        GameNotificationHelper.checkAndNotify(
+            getApplication(),
+            updated,
+            _uiState.value.events,
+            _uiState.value.settings.timezone.resolveTimeZone()
+        )
     }
 
     fun updateNotifyOnGame(enabled: Boolean) {
@@ -954,7 +1036,12 @@ class BasketbolViewModel(application: Application) : AndroidViewModel(applicatio
         profileRepository.save(updated)
         _uiState.update { it.copy(userProfile = updated, profileMessage = null) }
         if (enabled) {
-            GameNotificationHelper.checkAndNotify(getApplication(), updated, _uiState.value.events)
+            GameNotificationHelper.checkAndNotify(
+            getApplication(),
+            updated,
+            _uiState.value.events,
+            _uiState.value.settings.timezone.resolveTimeZone()
+        )
         }
     }
 

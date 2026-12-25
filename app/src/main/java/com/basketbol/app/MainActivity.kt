@@ -145,22 +145,23 @@ class MainActivity : ComponentActivity() {
                     val currentStandingsTeam = uiState.selectedStandingsTeam
                     val isProfileOpen = uiState.isProfileOpen
                     val favoriteTeamId = uiState.userProfile?.favoriteTeamId.orEmpty()
+                    val activeTimeZone = uiState.settings.timezone.resolveTimeZone()
                     val context = LocalContext.current
 
-                    if (currentEvent != null) {
-                        BackHandler { viewModel.closeGame() }
-                    } else if (currentStandingsTeam != null) {
+                    if (currentStandingsTeam != null) {
                         BackHandler { viewModel.closeStandingsTeam() }
                     } else if (currentTeam != null) {
                         BackHandler { viewModel.closeTeam() }
+                    } else if (currentEvent != null) {
+                        BackHandler { viewModel.closeGame() }
                     } else if (isProfileOpen) {
                         BackHandler { viewModel.closeProfile() }
                     }
 
                     val screenKey = when {
-                        currentEvent != null -> "game_${currentEvent.id}"
                         currentStandingsTeam != null -> "standings_team_${currentStandingsTeam.id}"
                         currentTeam != null -> "team_${currentTeam.id}"
+                        currentEvent != null -> "game_${currentEvent.id}"
                         isProfileOpen -> "profile"
                         else -> "main"
                     }
@@ -170,16 +171,44 @@ class MainActivity : ComponentActivity() {
                         transitionSpec = { BasketbolMotion.screenTransition() },
                         label = "screen_transition"
                     ) { key ->
-                        val event = if (key.startsWith("game_")) currentEvent else null
                         val standingsTeam = if (key.startsWith("standings_team_")) currentStandingsTeam else null
                         val team = if (key.startsWith("team_")) currentTeam else null
-                        if (event != null) {
+                        val event = if (key.startsWith("game_")) currentEvent else null
+                        if (standingsTeam != null) {
+                            TeamSeasonStatsScreen(
+                                baseTeam = standingsTeam,
+                                selectedSeason = uiState.selectedStandingsSeason,
+                                seasonEntry = uiState.selectedSeasonTeamStats,
+                                isLoading = uiState.isSeasonStatsLoading,
+                                errorMessage = uiState.seasonStatsError,
+                                onSelectSeason = { yr -> viewModel.selectStandingsSeason(yr) },
+                                onRetry = { viewModel.selectStandingsSeason(uiState.selectedStandingsSeason) },
+                                onBack = { viewModel.closeStandingsTeam() }
+                            )
+                        } else if (team != null) {
+                            TeamDetailScreen(
+                                team = team,
+                                roster = uiState.selectedTeamRoster,
+                                isLoading = uiState.isRosterLoading,
+                                errorMessage = uiState.rosterErrorMessage,
+                                onRefresh = { viewModel.refreshTeamRoster() },
+                                onOpenSeasonStats = {
+                                    viewModel.openStandingsTeamByReference(
+                                        teamId = team.id,
+                                        displayName = team.displayName,
+                                        abbreviation = team.abbreviation,
+                                        logoUrl = team.logos.firstOrNull()?.href.orEmpty()
+                                    )
+                                },
+                                onBack = { viewModel.closeTeam() }
+                            )
+                        } else if (event != null) {
                             val competitors = event.competitions.firstOrNull()?.competitors.orEmpty()
                             val awayCompetitor = competitors.find { it.homeAway == "away" }
                             val homeCompetitor = competitors.find { it.homeAway == "home" }
                             val eventState = event.status?.type?.state.orEmpty()
                             val detailStatus = if (eventState == "pre") {
-                                formatPhScheduleTime(event.date)
+                                formatScheduleTime(event.date, activeTimeZone)
                                     .ifEmpty { event.status?.type?.shortDetail ?: "Scheduled" }
                             } else {
                                 event.status?.type?.shortDetail ?: "Scheduled"
@@ -204,27 +233,16 @@ class MainActivity : ComponentActivity() {
                                 isLoading = uiState.isPlayerLoading,
                                 errorMessage = uiState.playerErrorMessage,
                                 onRefresh = { viewModel.refreshPlayerInfo() },
+                                onTeamClick = { clickedId, clickedAbbr, clickedLogo ->
+                                    val comp = if (clickedId == awayCompetitor?.team?.id) awayCompetitor else homeCompetitor
+                                    viewModel.openTeamByReference(
+                                        teamId = clickedId,
+                                        displayName = comp?.team?.displayName.orEmpty(),
+                                        abbreviation = clickedAbbr,
+                                        logoUrl = clickedLogo
+                                    )
+                                },
                                 onBack = { viewModel.closeGame() }
-                            )
-                        } else if (standingsTeam != null) {
-                            TeamSeasonStatsScreen(
-                                baseTeam = standingsTeam,
-                                selectedSeason = uiState.selectedStandingsSeason,
-                                seasonEntry = uiState.selectedSeasonTeamStats,
-                                isLoading = uiState.isSeasonStatsLoading,
-                                errorMessage = uiState.seasonStatsError,
-                                onSelectSeason = { yr -> viewModel.selectStandingsSeason(yr) },
-                                onRetry = { viewModel.selectStandingsSeason(uiState.selectedStandingsSeason) },
-                                onBack = { viewModel.closeStandingsTeam() }
-                            )
-                        } else if (team != null) {
-                            TeamDetailScreen(
-                                team = team,
-                                roster = uiState.selectedTeamRoster,
-                                isLoading = uiState.isRosterLoading,
-                                errorMessage = uiState.rosterErrorMessage,
-                                onRefresh = { viewModel.refreshTeamRoster() },
-                                onBack = { viewModel.closeTeam() }
                             )
                         } else if (key == "profile") {
                             ProfileScreen(
@@ -301,9 +319,18 @@ class MainActivity : ComponentActivity() {
                                                     statusMessage = uiState.scoreboardMessage,
                                                     favoriteTeamId = favoriteTeamId,
                                                     userProfile = uiState.userProfile,
+                                                    timeZone = activeTimeZone,
                                                     onOpenProfile = { viewModel.openProfile() },
                                                     onRefresh = { viewModel.fetchScoreboard(isManualRefresh = true) },
-                                                    onGameClick = { selected -> viewModel.openGame(selected) }
+                                                    onGameClick = { selected -> viewModel.openGame(selected) },
+                                                    onTeamClick = { clickedTeam ->
+                                                        viewModel.openTeamByReference(
+                                                            teamId = clickedTeam.id,
+                                                            displayName = clickedTeam.displayName,
+                                                            abbreviation = clickedTeam.abbreviation,
+                                                            logoUrl = clickedTeam.logo
+                                                        )
+                                                    }
                                                 )
                                                 BasketbolTab.STANDINGS -> StandingsScreen(
                                                     conferences = uiState.conferences,
@@ -312,8 +339,17 @@ class MainActivity : ComponentActivity() {
                                                     isLoading = uiState.isStandingsLoading,
                                                     errorMessage = uiState.standingsErrorMessage,
                                                     favoriteTeamId = favoriteTeamId,
+                                                    timeZone = activeTimeZone,
                                                     onRefresh = { viewModel.fetchStandings() },
-                                                    onTeamClick = { entry -> viewModel.openStandingsTeam(entry) }
+                                                    onTeamClick = { entry -> viewModel.openStandingsTeam(entry) },
+                                                    onBracketTeamClick = { slot ->
+                                                        viewModel.openStandingsTeamByReference(
+                                                            teamId = slot.id,
+                                                            displayName = slot.displayName,
+                                                            abbreviation = slot.abbreviation,
+                                                            logoUrl = slot.logo
+                                                        )
+                                                    }
                                                 )
                                                 BasketbolTab.TEAMS -> TeamsScreen(
                                                     teams = uiState.teams,
@@ -332,6 +368,7 @@ class MainActivity : ComponentActivity() {
                                                     onSelectTheme = { viewModel.updateTheme(it) },
                                                     onSelectRefreshInterval = { viewModel.updateRefreshInterval(it) },
                                                     onSelectDefaultStartTab = { viewModel.updateDefaultStartTab(it) },
+                                                    onSelectTimezone = { viewModel.updateTimezone(it) },
                                                     onToggleNotifyOnUpdate = { viewModel.updateNotifyOnUpdate(it) },
                                                     onCheckForUpdates = { viewModel.checkForUpdates() },
                                                     onDownloadUpdate = { release -> viewModel.downloadUpdate(release) },

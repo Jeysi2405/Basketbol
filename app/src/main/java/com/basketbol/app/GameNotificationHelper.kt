@@ -11,6 +11,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import java.util.TimeZone
 
 object GameNotificationHelper {
 
@@ -34,7 +35,8 @@ object GameNotificationHelper {
     fun checkAndNotify(
         context: Context,
         profile: UserProfile?,
-        events: List<NbaEvent>
+        events: List<NbaEvent>,
+        timeZone: TimeZone = PH_TIME_ZONE
     ) {
         if (profile == null || !profile.notifyOnGame) return
         val favTeamId = profile.favoriteTeamId
@@ -50,12 +52,12 @@ object GameNotificationHelper {
         }
 
         ensureChannel(context)
-        val todayKey = todayPhDayKey()
+        val todayKey = todayDayKey(timeZone = timeZone)
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
         for (event in events) {
             val state = event.status?.type?.state.orEmpty()
-            if (state != "in" && (state != "pre" || formatPhDayKey(event.date) != todayKey)) {
+            if (state != "in" && (state != "pre" || formatDayKey(event.date, timeZone) != todayKey)) {
                 continue
             }
 
@@ -87,7 +89,7 @@ object GameNotificationHelper {
             val body = if (state == "in") {
                 "${away?.score ?: "0"} - ${home?.score ?: "0"} (${event.status?.type?.shortDetail ?: "Live"})"
             } else {
-                val time = formatPhScheduleTime(event.date)
+                val time = formatScheduleTime(event.date, timeZone)
                 if (time.isNotEmpty()) "$awayAbbr @ $homeAbbr at $time" else "$awayAbbr @ $homeAbbr"
             }
 
