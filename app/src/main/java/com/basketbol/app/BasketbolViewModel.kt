@@ -38,6 +38,16 @@ data class ReleaseChangelog(
 
 val APP_CHANGELOGS = listOf(
     ReleaseChangelog(
+        version = "6.9",
+        date = "Dec 2026",
+        added = emptyList(),
+        changed = listOf(
+            "Made cards softer and more rounded across the entire app",
+            "Cleaned up the Games screen with a simpler date bar, segmented status filters, and roomier score cards without bottom clutter",
+            "Cleaned up the Standings screen with simpler tabs, aligned in-card headers, and more breathing room between rows and tiers"
+        )
+    ),
+    ReleaseChangelog(
         version = "6.7",
         date = "Dec 2026",
         added = listOf(

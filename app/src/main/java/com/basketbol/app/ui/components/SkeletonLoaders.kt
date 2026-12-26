@@ -83,8 +83,8 @@ fun GamesListSkeleton(
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         userScrollEnabled = false,
-        contentPadding = PaddingValues(top = 6.dp, bottom = navBottomPadding + 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        contentPadding = PaddingValues(top = BasketbolSpacing.sm, bottom = navBottomPadding + BasketbolSpacing.lg),
+        verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.lg)
     ) {
         items(count) {
             Column(
@@ -139,8 +139,8 @@ fun StandingsListSkeleton(
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         userScrollEnabled = false,
-        contentPadding = PaddingValues(top = 12.dp, bottom = navBottomPadding + 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(top = BasketbolSpacing.sm, bottom = navBottomPadding + BasketbolSpacing.lg),
+        verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.lg)
     ) {
         item {
             Column(

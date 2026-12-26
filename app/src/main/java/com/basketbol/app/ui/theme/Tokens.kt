@@ -19,12 +19,12 @@ object BasketbolSpacing {
 }
 
 /**
- * Restrained 3-tier corner radius scale so cards, inputs, and chips share crisp geometry.
+ * Consistent 3-tier corner radius scale with soft, modern rounded cards.
  */
 object BasketbolRadii {
-    val small = 6.dp
-    val medium = 8.dp
-    val large = 12.dp
+    val small = 10.dp
+    val medium = 14.dp
+    val large = 20.dp
 
     val smallShape = RoundedCornerShape(small)
     val mediumShape = RoundedCornerShape(medium)
@@ -37,9 +37,9 @@ object BasketbolRadii {
 object BasketbolLayout {
     val screenHorizontal = BasketbolSpacing.lg
     val cardHorizontal = BasketbolSpacing.lg
-    val cardVertical = BasketbolSpacing.md
-    val sectionGap = BasketbolSpacing.md
-    val itemGap = BasketbolSpacing.sm
+    val cardVertical = BasketbolSpacing.lg
+    val sectionGap = BasketbolSpacing.lg
+    val itemGap = BasketbolSpacing.md
     val maxReadingWidth = 580.dp
     val maxContentWidth = 680.dp
 }

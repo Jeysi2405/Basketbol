@@ -29,7 +29,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -111,10 +110,6 @@ fun ScoreboardScreen(
         if (calendarDays.isNotEmpty()) {
             calendarListState.animateScrollToItem((selectedDayIndex - 2).coerceAtLeast(0))
         }
-    }
-
-    val lastGameLeaderIndex = remember(events) {
-        buildLastGameLeaderIndex(events)
     }
 
     val selectedDay = remember(calendarDays, selectedDayIndex) {
@@ -277,15 +272,23 @@ fun ScoreboardScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            // Selected Day Header + Inline Today + Prev/Next Day Navigation
+            // Clean Day Header + Return to Today Action
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = BasketbolSpacing.lg, vertical = BasketbolSpacing.xs),
+                    .padding(
+                        start = BasketbolSpacing.lg,
+                        end = BasketbolSpacing.lg,
+                        top = BasketbolSpacing.xs,
+                        bottom = BasketbolSpacing.sm
+                    ),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
                     Text(
                         text = formatReadableDayTitle(selectedDay?.primaryLabel ?: "Games"),
                         style = MaterialTheme.typography.titleLarge,
@@ -301,7 +304,7 @@ fun ScoreboardScreen(
                         if (dateText.isNotEmpty()) {
                             Text(
                                 text = dateText,
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -309,14 +312,14 @@ fun ScoreboardScreen(
                             val countText = if (dayEvents.size == 1) "1 game" else "${dayEvents.size} games"
                             Text(
                                 text = "× $countText",
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         if (liveEvents.isNotEmpty()) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
                             ) {
                                 Box(
                                     modifier = Modifier
@@ -334,59 +337,33 @@ fun ScoreboardScreen(
                     }
                 }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                AnimatedVisibility(
+                    visible = selectedDayKey != todayKey,
+                    enter = fadeIn(tween(BasketbolMotion.DURATION_MICRO)),
+                    exit = fadeOut(tween(BasketbolMotion.DURATION_MICRO))
                 ) {
-                    AnimatedVisibility(
-                        visible = selectedDayKey != todayKey,
-                        enter = fadeIn(tween(BasketbolMotion.DURATION_MICRO)),
-                        exit = fadeOut(tween(BasketbolMotion.DURATION_MICRO))
+                    Box(
+                        modifier = Modifier
+                            .clip(BasketbolRadii.smallShape)
+                            .background(MaterialTheme.colorScheme.primary)
+                            .clickable { selectedDayKey = todayKey }
+                            .padding(horizontal = BasketbolSpacing.md, vertical = BasketbolSpacing.sm)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(BasketbolRadii.smallShape)
-                                .background(MaterialTheme.colorScheme.primary)
-                                .clickable { selectedDayKey = todayKey }
-                                .padding(horizontal = BasketbolSpacing.md, vertical = BasketbolSpacing.xs)
-                        ) {
-                            Text(
-                                text = "Today",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onPrimary
-                            )
-                        }
+                        Text(
+                            text = "Today",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
                     }
-
-                    DayStepButton(
-                        icon = PhosphorIcons.CaretLeft,
-                        contentDescription = "Previous day",
-                        enabled = selectedDayIndex > 0,
-                        onClick = {
-                            calendarDays.getOrNull(selectedDayIndex - 1)?.let {
-                                selectedDayKey = it.dayKey
-                            }
-                        }
-                    )
-                    DayStepButton(
-                        icon = PhosphorIcons.CaretRight,
-                        contentDescription = "Next day",
-                        enabled = selectedDayIndex < calendarDays.lastIndex,
-                        onClick = {
-                            calendarDays.getOrNull(selectedDayIndex + 1)?.let {
-                                selectedDayKey = it.dayKey
-                            }
-                        }
-                    )
                 }
             }
 
-            // Minimal Calendar Day Strip with Game/Live Activity Dots
+            // Airy Calendar Day Strip with Game/Live Activity Dots
             LazyRow(
                 state = calendarListState,
                 contentPadding = PaddingValues(horizontal = BasketbolSpacing.lg, vertical = BasketbolSpacing.xs),
-                horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
+                horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
             ) {
                 items(calendarDays, key = { it.dayKey }, contentType = { "day_pill" }) { day ->
                     val isSelected = day.dayKey == selectedDayKey
@@ -409,7 +386,7 @@ fun ScoreboardScreen(
 
                     Column(
                         modifier = Modifier
-                            .width(52.dp)
+                            .width(56.dp)
                             .clip(pillShape)
                             .background(bgColor)
                             .border(
@@ -424,7 +401,7 @@ fun ScoreboardScreen(
                             .clickable { selectedDayKey = day.dayKey }
                             .padding(vertical = BasketbolSpacing.sm),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs / 2)
+                        verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
                     ) {
                         Text(
                             text = day.weekdayShort,
@@ -454,13 +431,12 @@ fun ScoreboardScreen(
                         )
                         Box(
                             modifier = Modifier
-                                .padding(top = 1.dp)
-                                .size(4.dp)
+                                .size(5.dp)
                                 .clip(CircleShape)
                                 .background(
                                     when {
                                         hasLive -> MaterialTheme.colorScheme.tertiary
-                                        hasGames && isSelected -> MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f)
+                                        hasGames && isSelected -> MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f)
                                         hasGames -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
                                         else -> Color.Transparent
                                     }
@@ -470,14 +446,22 @@ fun ScoreboardScreen(
                 }
             }
 
-            // Contextual Quick Filter Bar (only when a day has multiple game states)
+            // Segmented Status Filter Bar (only when a day has multiple game states)
             if (activeStateBuckets >= 2) {
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            horizontal = BasketbolSpacing.lg,
+                            vertical = BasketbolSpacing.sm
+                        )
+                        .clip(BasketbolRadii.mediumShape)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, BasketbolRadii.mediumShape)
+                        .padding(BasketbolSpacing.xs),
+                    horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
                 ) {
-                    items(availableFilters, key = { it.name }) { filter ->
+                    availableFilters.forEach { filter ->
                         val isSelected = filter == safeFilter
                         val count = when (filter) {
                             GameStatusFilter.ALL -> dayEvents.size
@@ -485,11 +469,11 @@ fun ScoreboardScreen(
                             GameStatusFilter.UPCOMING -> upcomingEvents.size
                             GameStatusFilter.FINAL -> finalEvents.size
                         }
-                        val chipBg by animateColorAsState(
+                        val pillBg by animateColorAsState(
                             targetValue = if (isSelected) {
                                 MaterialTheme.colorScheme.primary
                             } else {
-                                MaterialTheme.colorScheme.surface
+                                Color.Transparent
                             },
                             animationSpec = tween(
                                 durationMillis = BasketbolMotion.DURATION_MICRO,
@@ -499,21 +483,13 @@ fun ScoreboardScreen(
                         )
                         Row(
                             modifier = Modifier
+                                .weight(1f)
                                 .clip(BasketbolRadii.smallShape)
-                                .background(chipBg)
-                                .border(
-                                    width = 1.dp,
-                                    color = if (isSelected) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.outlineVariant
-                                    },
-                                    shape = BasketbolRadii.smallShape
-                                )
+                                .background(pillBg)
                                 .clickable { selectedFilter = filter }
-                                .padding(horizontal = BasketbolSpacing.md, vertical = BasketbolSpacing.xs),
+                                .padding(vertical = BasketbolSpacing.sm, horizontal = BasketbolSpacing.xs),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
+                            horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs, Alignment.CenterHorizontally)
                         ) {
                             if (filter == GameStatusFilter.LIVE) {
                                 Box(
@@ -530,30 +506,22 @@ fun ScoreboardScreen(
                                 )
                             }
                             Text(
-                                text = filter.label,
+                                text = "${filter.label} $count",
                                 style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                                 color = if (isSelected) {
                                     MaterialTheme.colorScheme.onPrimary
                                 } else {
-                                    MaterialTheme.colorScheme.onBackground
-                                }
-                            )
-                            Text(
-                                text = count.toString(),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.78f)
-                                } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
-                                }
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
                 }
             } else {
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(BasketbolSpacing.sm))
             }
 
             Box(
@@ -622,10 +590,10 @@ fun ScoreboardScreen(
                             LazyColumn(
                                 modifier = Modifier.fillMaxSize(),
                                 contentPadding = PaddingValues(
-                                    top = 4.dp,
-                                    bottom = navBottomPadding + 16.dp
+                                    top = BasketbolSpacing.sm,
+                                    bottom = navBottomPadding + BasketbolSpacing.lg
                                 ),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                verticalArrangement = Arrangement.spacedBy(BasketbolSpacing.lg)
                             ) {
                                 groupedSections.forEach { (sectionTitle, sectionEvents) ->
                                     if (sectionTitle != null) {
@@ -643,9 +611,8 @@ fun ScoreboardScreen(
                                     ) { event ->
                                         GameScoreCard(
                                             event = event,
-                                            favoriteTeamId = favoriteTeamId,
+                                            favoriteTeamIds = effectiveFavoriteIds,
                                             timeZone = timeZone,
-                                            lastGameLeaderIndex = lastGameLeaderIndex,
                                             onClick = { onGameClick(event) },
                                             onTeamClick = onTeamClick
                                         )
@@ -689,32 +656,6 @@ private fun formatQuarterClock(status: GameStatus?): String {
 }
 
 @Composable
-private fun DayStepButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    contentDescription: String,
-    enabled: Boolean,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .size(32.dp)
-            .clip(BasketbolRadii.smallShape)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, BasketbolRadii.smallShape)
-            .alpha(if (enabled) 1f else 0.35f)
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.size(16.dp)
-        )
-    }
-}
-
-@Composable
 private fun GameSectionLabel(
     title: String,
     isLive: Boolean
@@ -725,8 +666,7 @@ private fun GameSectionLabel(
             .padding(
                 start = BasketbolSpacing.lg,
                 end = BasketbolSpacing.lg,
-                top = BasketbolSpacing.sm,
-                bottom = BasketbolSpacing.xs
+                top = BasketbolSpacing.xs
             ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
@@ -753,9 +693,8 @@ private fun GameSectionLabel(
 @Composable
 private fun GameScoreCard(
     event: NbaEvent,
-    favoriteTeamId: String,
+    favoriteTeamIds: Set<String>,
     timeZone: TimeZone,
-    lastGameLeaderIndex: Map<String, List<CompletedGameLeader>>,
     onClick: () -> Unit,
     onTeamClick: (TeamInfo) -> Unit
 ) {
@@ -774,26 +713,18 @@ private fun GameScoreCard(
     val awayLeading = hasScores && awayScoreNum > homeScoreNum
     val homeLeading = hasScores && homeScoreNum > awayScoreNum
 
-    val isAwayFavorite = favoriteTeamId.isNotEmpty() && awayTeam?.team?.id == favoriteTeamId
-    val isHomeFavorite = favoriteTeamId.isNotEmpty() && homeTeam?.team?.id == favoriteTeamId
+    val isAwayFavorite = awayTeam?.team?.id?.let { it in favoriteTeamIds } == true
+    val isHomeFavorite = homeTeam?.team?.id?.let { it in favoriteTeamIds } == true
     val hasFavorite = isAwayFavorite || isHomeFavorite
 
     val scheduledTime = formatScheduleTime(event.date, timeZone)
-    val venueOrContext = remember(competition, homeTeam) {
-        val seriesSummary = competition?.series?.summary?.trim().orEmpty()
-        val venueName = competition?.venue?.fullName?.trim().orEmpty()
-        when {
-            seriesSummary.isNotEmpty() -> seriesSummary
-            venueName.isNotEmpty() -> venueName
-            else -> formatCourtLabel(competition, homeTeam)
-        }
+    val seriesContext = remember(competition) {
+        competition?.series?.summary?.trim().orEmpty()
     }
-    val awayPlayer = resolvePlayerToWatch(event, awayTeam, lastGameLeaderIndex)
-    val homePlayer = resolvePlayerToWatch(event, homeTeam, lastGameLeaderIndex)
 
     val cardShape = BasketbolRadii.largeShape
     val borderColor = when {
-        isLive -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.48f)
+        isLive -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f)
         hasFavorite -> MaterialTheme.colorScheme.outline
         else -> MaterialTheme.colorScheme.outlineVariant
     }
@@ -806,9 +737,9 @@ private fun GameScoreCard(
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, borderColor, cardShape)
             .clickable(onClick = onClick)
-            .padding(horizontal = BasketbolSpacing.lg, vertical = BasketbolSpacing.md)
+            .padding(BasketbolSpacing.lg)
     ) {
-        // Clean Status & Venue Meta Header
+        // Minimal Status Row
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -870,11 +801,10 @@ private fun GameScoreCard(
                 }
             }
 
-            if (venueOrContext.isNotEmpty()) {
+            if (seriesContext.isNotEmpty()) {
                 Text(
-                    text = venueOrContext,
+                    text = seriesContext,
                     style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Normal,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -885,13 +815,12 @@ private fun GameScoreCard(
             }
         }
 
-        Spacer(modifier = Modifier.height(BasketbolSpacing.md))
+        Spacer(modifier = Modifier.height(BasketbolSpacing.lg))
 
         // Away Team Row
         TeamScoreRow(
             competitor = awayTeam,
             fallbackName = "Away",
-            roleTag = "AWAY",
             isFavorite = isAwayFavorite,
             showScore = hasScores,
             isLeading = awayLeading,
@@ -899,47 +828,18 @@ private fun GameScoreCard(
             onTeamLogoClick = { awayTeam?.team?.let(onTeamClick) }
         )
 
-        Spacer(modifier = Modifier.height(BasketbolSpacing.sm))
+        Spacer(modifier = Modifier.height(BasketbolSpacing.md))
 
         // Home Team Row
         TeamScoreRow(
             competitor = homeTeam,
             fallbackName = "Home",
-            roleTag = "HOME",
             isFavorite = isHomeFavorite,
             showScore = hasScores,
             isLeading = homeLeading,
             isTrailing = hasScores && awayLeading,
             onTeamLogoClick = { homeTeam?.team?.let(onTeamClick) }
         )
-
-        // Compact Top Performers / Players to Watch Strip
-        if (awayPlayer != null || homePlayer != null) {
-            Spacer(modifier = Modifier.height(BasketbolSpacing.md))
-            HorizontalDivider(
-                thickness = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant
-            )
-            Spacer(modifier = Modifier.height(BasketbolSpacing.sm))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.md)
-            ) {
-                if (awayPlayer != null) {
-                    CompactPlayerStripItem(
-                        player = awayPlayer,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                if (homePlayer != null) {
-                    CompactPlayerStripItem(
-                        player = homePlayer,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -947,14 +847,13 @@ private fun GameScoreCard(
 private fun TeamScoreRow(
     competitor: Competitor?,
     fallbackName: String,
-    roleTag: String,
     isFavorite: Boolean,
     showScore: Boolean,
     isLeading: Boolean,
     isTrailing: Boolean,
     onTeamLogoClick: () -> Unit
 ) {
-    val contentAlpha = if (isTrailing) 0.62f else 1f
+    val contentAlpha = if (isTrailing) 0.6f else 1f
     val canTapTeam = !competitor?.team?.id.isNullOrBlank() || !competitor?.team?.abbreviation.isNullOrBlank()
 
     Row(
@@ -964,7 +863,7 @@ private fun TeamScoreRow(
         val logo = competitor?.team?.logo.orEmpty()
         Box(
             modifier = Modifier
-                .size(34.dp)
+                .size(36.dp)
                 .then(
                     if (canTapTeam) Modifier.clickable(onClick = onTeamLogoClick) else Modifier
                 ),
@@ -976,25 +875,28 @@ private fun TeamScoreRow(
                     contentDescription = competitor?.team?.displayName,
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
-                        .size(30.dp)
+                        .size(34.dp)
                         .alpha(if (isTrailing) 0.78f else 1f)
                 )
             } else {
                 Box(
                     modifier = Modifier
-                        .size(30.dp)
+                        .size(32.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                 )
             }
         }
 
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(BasketbolSpacing.md))
 
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.xs)
             ) {
                 Text(
                     text = competitor?.team?.displayName?.ifEmpty {
@@ -1026,9 +928,8 @@ private fun TeamScoreRow(
             }
         }
 
-        Spacer(modifier = Modifier.width(BasketbolSpacing.md))
-
         if (showScore) {
+            Spacer(modifier = Modifier.width(BasketbolSpacing.md))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(BasketbolSpacing.sm)
@@ -1050,55 +951,6 @@ private fun TeamScoreRow(
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     }
-                )
-            }
-        } else {
-            Text(
-                text = roleTag,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun CompactPlayerStripItem(
-    player: PlayerToWatch,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp)
-    ) {
-        if (player.headshot.isNotEmpty()) {
-            AsyncImage(
-                model = player.headshot,
-                contentDescription = player.playerName,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(22.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-            )
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = player.playerName,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (player.statLine.isNotEmpty()) {
-                Text(
-                    text = player.statLine,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
